@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-28T12:00:01+00:00",
+ "updated": "2026-11-28T20:19:55+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -3327,6 +3327,12 @@
    "id": "UC1e1Xt2nsUy9lqP_R7ES5yA",
    "videos": [
     {
+     "id": "C1FAEDyw1rQ",
+     "title": "Usa Queste 9 Mods su Claude e NON Raggiungerai MAI Più il Limite di Token",
+     "dur": 935,
+     "date": "2026-11-28T12:02:07+00:00"
+    },
+    {
      "id": "iQI-RROL0bA",
      "title": "Dal FALLIMENTO alla CHAMPIONS ⚽️ | Se Fossi il COMO, Userei l'AI Così",
      "dur": 731,
@@ -3391,12 +3397,6 @@
      "title": "L'AI è DAVVERO Fuori Controllo? Facciamo Chiarezza",
      "dur": 1325,
      "date": "2026-09-23T13:36:06+00:00"
-    },
-    {
-     "id": "prhQaUZRFWc",
-     "title": "Un CRM da 30.000€ in 3 Ore con Claude Code (CASO STUDIO)",
-     "dur": 3033,
-     "date": "2026-09-21T10:30:30+00:00"
     }
    ]
   },
@@ -3483,6 +3483,12 @@
    "id": "UCbMlkb79E12CwveGAtdFj-A",
    "videos": [
     {
+     "id": "_sgPpClVXyk",
+     "title": "L'AI ha davvero dimostrato l'ipotesi di Riemann? Con Paolo Caressa",
+     "dur": 3071,
+     "date": "2026-11-28T15:27:02+00:00"
+    },
+    {
      "id": "UADi4NXqa9g",
      "title": "Il futuro è nel looping. GLM 5.4 ce lo conferma!",
      "dur": 1119,
@@ -3547,12 +3553,6 @@
      "title": "Proponi questo strumento AI al tuo capo (ti farà tech lead in 2 minuti)",
      "dur": 951,
      "date": "2026-10-23T12:58:25+00:00"
-    },
-    {
-     "id": "-Teltl_7TOI",
-     "title": "Liquid AI 24B: È il Nuovo RE dei Modelli AI Locali?",
-     "dur": 1017,
-     "date": "2026-10-19T13:56:22+00:00"
     }
    ]
   },
@@ -3560,12 +3560,6 @@
    "name": "Rinascimento Culturale",
    "id": "UCqeIh2DOh4w4iXAGPFtb2Jw",
    "videos": [
-    {
-     "id": "VcZR0cbjrKQ",
-     "title": "HO VISTO LA DOMANDA NELLO SGUARDO DI MIA MADRE (intervista 020)",
-     "dur": 0,
-     "date": "2026-11-27T09:37:23+00:00"
-    },
     {
      "id": "04ox8vJ5pyM",
      "title": "Dario Fabbri: il Nuovo Ordine mondiale in 6 Mappe",
@@ -3631,6 +3625,12 @@
      "title": "La p*dofilia nella Chiesa, spiegata da una teologa",
      "dur": 4763,
      "date": "2025-12-07T19:45:06+00:00"
+    },
+    {
+     "id": "ZssIIJG4OJM",
+     "title": "Dario Fabbri: Lo squarcio nella fine della Storia",
+     "dur": 4729,
+     "date": "2025-11-23T19:40:21+00:00"
     }
    ]
   },
