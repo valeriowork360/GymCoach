@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "121";
+const APP_VERSION = "122";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -415,6 +415,15 @@ function introTimed(){
 }
 
 /* ---------------- gestione input ---------------- */
+/* più serie nello stesso messaggio ("36x5 30x5") e note libere ("ha ceduto la presa") */
+const FAIL_RE=/ced(ut|iment)|presa|non ce l|fallit|esaust|crampo|non riuscivo|non sono riuscito|mollat/i;
+function setPairs(text){ const out=[]; const re=/(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)?\s*[x×*]\s*(\d+)(?!\s*(?:kg|lb))/gi; let m;
+  while((m=re.exec(text))) out.push({kg:+m[1].replace(",","."),unit:m[2]?(/^l/i.test(m[2])?"lb":"kg"):null,reps:+m[3]}); return out; }
+function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCase()+" ";
+  if(ex){ [EX[ex].n,EX[ex].n0].filter(Boolean).forEach(n=>t=t.split(n.toLowerCase()).join(" ")); }
+  t=t.replace(/\d+(?:[.,]\d+)?/g," ").replace(/\b(kg|kili|chili|lbs?|libbre|rip\w*|reps?|rir|x|per|e|con|serie|set|poi|la|il|lo|le|a|di|al|su)\b/g," ").replace(/[×*@,.;:+\-–\/()]/g," ");
+  return t.split(/\s+/).filter(w=>/[a-zà-ù]{3,}/.test(w)); }
+function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(/^[\s\d.,x×*kglbsrip]+/i,"").replace(/\s+/g," ").trim().slice(0,120):""; }
 async function onSend(text){
   text=text.trim(); if(!text||!st.cur) return;
   unlockAudio(); user(text);
@@ -450,6 +459,18 @@ async function onSend(text){
 
   const p=parseSet(text);
   // modalità "tutto a Gemini": l'AI interpreta anche le serie; senza rete si torna al riconoscimento locale
+  // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
+  if(!isQuestion(t) && !isTimeIt(item())){
+    const pairs=setPairs(text), free=freeWords(text), fail=FAIL_RE.test(text);
+    if((pairs.length>=2 || (p.found && free.length>=2)) && aiReady() && navigator.onLine){
+      const ex=findExStrict(text), prev=item()[0];
+      if(ex && ex!==prev){ const k=curList().findIndex(x=>x[0]===ex); if(k>=0) goEx(k); else { swapTo(ex); compareSwap(prev,ex); } }
+      return askAI(text,null,true); }
+    if(pairs.length>=2){ const gr=p.rir!=null&&pairs.every(x=>x.reps!==p.rir)?p.rir:(fail?0:null), note=noteOf(text);
+      st.cur.pending=null; pairs.forEach((x,i)=>{ if(i===pairs.length-1||gr!=null) logSet({...x,rir:gr,note:fail?note:""}); });
+      if(gr==null) bot(`Ho registrato solo l'ultima serie: scrivi le altre una per volta con il RIR.`); return; }
+    if(p.found && fail && p.rir==null && p.reps!=null){ st.cur.pending=null; return logSet({...p,rir:0,note:noteOf(text)}); }
+  }
   if(!isQuestion(t) && p.found){
     const ex=findExStrict(text), prev=item()[0];
     if(ex && ex!==prev && !isTimeIt(item())){        // nella serie è scritto un altro esercizio: passo a quello (in entrambe le modalità)
@@ -500,12 +521,12 @@ function logSet(p){
   if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
   st.cur.pending=null;
   const extra = ws.length>=n || !!st.cur.nextExtra; st.cur.nextExtra=false;
-  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{})};
+  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{})};
   { const a=adjOf(i); if(a.r>1||a.cw) adjustSet(set,a.r,a.cw); }   // carrucola / attacco: il numero sul pacco diventa carico reale
   sets.push(set); save();
   const c=coachSet(it,set), num=ws.length+1, conv=u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(set.kg*10)/10)} kg)</span>`:"";
   let txt = extra ? `Serie extra su <b>${esc(EX[id].n)}</b> registrata: ${setW(set)} × ${set.reps}, RIR ${rirTxt(set.rir)} <span class="muted">(non conta nelle serie allenanti)</span>.`
-                  : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b> <span class="muted">${modeOf(id)}</span>${conv}, RIR ${rirTxt(set.rir)}.<br>${c.why}`;
+                  : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b> <span class="muted">${modeOf(id)}</span>${conv}, RIR ${rirTxt(set.rir)}.${set.note?` <span class="muted">📝 ${esc(set.note)}</span>`:""}<br>${c.why}`;
   const lastOfEx = !extra && num>=n;
   if(!extra && !lastOfEx){
     if(c.v==="ok"||c.v==="near") txt+=` Serie ${num+1}: <b>resta a ${wTxt(val,u)}</b>${c.v==="near"?" e fermati prima":""}.`;
@@ -705,7 +726,7 @@ L'utente si allena in palestre diverse: a volte i pesi sono in kg, a volte in li
 ${COACH_KNOWLEDGE}
 
 FORMATO DELLA RISPOSTA:
-- Se il messaggio comunica una serie appena fatta, rispondi SOLO con questa riga: #SERIE kg=<numero o ?> unita=<kg|lb|?> rip=<numero o ?> rir=<numero o ?>
+- Se il messaggio comunica una o più serie appena fatte, rispondi SOLO con una riga per serie, nell'ordine in cui le ha fatte: #SERIE kg=<numero o ?> unita=<kg|lb|?> rip=<numero o ?> rir=<numero o ?> nota="<breve nota o vuoto>". Esempio: "36x5 30x5 ha ceduto la presa" = due righe, kg=36 rip=5 e kg=30 rip=5, rir=0 se la serie si è fermata per cedimento (anche solo della presa), nota="presa ceduta". Non confondere un carico con il RIR: il RIR è solo il numero indicato con "RIR" o "@". Se il RIR non si capisce metti ?.
 - Se l'utente vuole sostituire l'esercizio corrente (es. macchina occupata), rispondi SOLO con: #CAMBIA <nome dell'esercizio>
 - In tutti gli altri casi rispondi direttamente, senza JSON e senza preamboli. Puoi usare markdown leggero quando aiuta la lettura in palestra: **grassetto** per i numeri chiave, titoletti brevi con "### " (es. "### Oggi — proposta", "### Storico — 30/10"), elenchi puntati con "- " e piccole tabelle markdown (es. | Serie | Carico | Reps | RIR |) per piani o confronti di serie. Per risposte brevi basta il testo.
 
@@ -845,11 +866,14 @@ async function askAI(text,img,viaAll){
   }
   if(!res||!res.out){ bot(esc(errs.length && errs.every(e=>e==="nessuna connessione") ? "Il telefono risulta offline: per le domande serve internet. Le serie le registro anche offline." : "Non sono riuscito a rispondere ("+errs.join("; ")+"). Riprova tra poco; se succede spesso tieni l'app aperta in primo piano mentre aspetti la risposta.")); return; }
   const out=res.out.trim();
-  const ms=out.match(/^#SERIE\b(.*)$/m);
-  if(ms){ const g=k=>{ const m=ms[1].match(new RegExp(k+"\\s*=\\s*([\\w.,]+)")); return m&&m[1]!=="?"?m[1]:null; };
-    if(isTimeIt(item())) return logTimed();
+  const all=[...out.matchAll(/^#SERIE\b(.*)$/gm)];
+  if(all.length){ if(isTimeIt(item())) return logTimed();
     const num=v=>v==null?null:+String(v).replace(",",".");
-    st.cur.pending=null; return logSet({kg:num(g("kg")),unit:g("unita")==="lb"?"lb":g("unita")==="kg"?"kg":null,reps:num(g("rip")),rir:num(g("rir"))}); }
+    const sets=all.map(ms=>{ const g=k=>{ const m=ms[1].match(new RegExp(k+"\\s*=\\s*([\\w.,]+)")); return m&&m[1]!=="?"?m[1]:null; }, nt=(ms[1].match(/nota\s*=\s*"([^"]*)"/)||[])[1]||"";
+      return {kg:num(g("kg")),unit:g("unita")==="lb"?"lb":g("unita")==="kg"?"kg":null,reps:num(g("rip")),rir:num(g("rir")),note:nt.trim()}; });
+    st.cur.pending=null;
+    sets.forEach((x,i)=>{ if(i<sets.length-1 && (x.rir==null||x.reps==null||x.kg==null)) return; logSet(x); });
+    return; }
   const mc=out.match(/^#CAMBIA\s+(.+)$/m);
   if(mc){ bot(md(`Ok, apro il cambio esercizio con **${mc[1].trim()}**: conferma o scegline un altro.`)); return openSwap(mc[1].trim()); }
   let j=null; if(/^\s*\{/.test(out)){ try{ j=JSON.parse(out); }catch(e){} }
