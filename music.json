@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-30T02:01:27+00:00",
+ "updated": "2026-11-30T11:51:51+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -597,6 +597,12 @@
    "id": "UCjnHdA1-dtgx4xVA9QjIz7g",
    "videos": [
     {
+     "id": "tVmlszZtBjU",
+     "title": "Stop Doing Crunches. Do This for Core Stability (10 Minutes).",
+     "dur": 686,
+     "date": "2026-11-30T06:30:20+00:00"
+    },
+    {
      "id": "HMFzSk65EwY",
      "title": "Run Stronger, Move Better: 45 Min. Strength + Mobility",
      "dur": 2802,
@@ -661,12 +667,6 @@
      "title": "Move Better All Day in 5 Minutes (Upper, Mid & Lower Back)",
      "dur": 441,
      "date": "2026-10-22T13:30:25+00:00"
-    },
-    {
-     "id": "IDoGdMZCRxs",
-     "title": "Stretching Feels Too Easy? Try 30 Minutes of Sweaty Full Body Mobility",
-     "dur": 1928,
-     "date": "2026-10-19T05:30:13+00:00"
     }
    ]
   },
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "yrkRjEHhzUc",
+     "title": "Risparmia un botto di token con Code Mode",
+     "dur": 631,
+     "date": "2026-11-30T07:00:08+00:00"
+    },
+    {
      "id": "HFNFnmW5EuU",
      "title": "Claude mods, la novità più importante di Claude [tutorial]",
      "dur": 643,
@@ -1363,12 +1369,6 @@
      "title": "I decision model sono solo hype o c'è altro?  [Marco De Rossi]",
      "dur": 3184,
      "date": "2026-11-13T07:00:21+00:00"
-    },
-    {
-     "id": "uqcFeWDn6Ag",
-     "title": "Un comando utilissimo di Claude Code (che non conosci)",
-     "dur": 647,
-     "date": "2026-11-12T07:00:26+00:00"
     }
    ]
   },
@@ -2547,6 +2547,12 @@
    "id": "UCZp2KqGRkO1goEAaxX5Huyg",
    "videos": [
     {
+     "id": "Wiet0gRedZw",
+     "title": "A 40/50 anni non è TARDI per investire: evita 3 errori",
+     "dur": 888,
+     "date": "2026-11-30T11:00:53+00:00"
+    },
+    {
      "id": "U6R0PXaN14Q",
      "title": "L'Oro Crolla e non Protegge: le Banche Centrali comprano ma non copiarle",
      "dur": 782,
@@ -2611,12 +2617,6 @@
      "title": "Gli abbonamenti sul tuo conto: 26.000€ in 20 anni (il piano per risparmiarli)",
      "dur": 897,
      "date": "2026-10-26T11:49:30+00:00"
-    },
-    {
-     "id": "X42IvRO7_ns",
-     "title": "28 anni di verità BRUTALI sui tuoi soldi in Italia",
-     "dur": 1149,
-     "date": "2026-10-22T10:00:17+00:00"
     }
    ]
   },
@@ -2938,7 +2938,7 @@
    "videos": [
     {
      "id": "Oh150KLDpbI",
-     "title": "Come Creare il Tuo Primo AGENTE AI in 20 Minuti (Per Principianti)",
+     "title": "Claude Code: Il Tuo Primo Agente AI che Lavora Mentre DORMI (Senza Codice)",
      "dur": 968,
      "date": "2026-11-29T16:30:18+00:00"
     },
@@ -3717,6 +3717,12 @@
    "id": "UCz2wzs4KacqHth7R_N5grgA",
    "videos": [
     {
+     "id": "jgIEADXFa_U",
+     "title": "The Market Is Showing the Signs We've Been Waiting For",
+     "dur": 808,
+     "date": "2026-11-30T02:46:13+00:00"
+    },
+    {
      "id": "si6gJiOA0qg",
      "title": "The Market Is Giving Us Mixed Signals… Something Has to Give",
      "dur": 743,
@@ -3781,12 +3787,6 @@
      "title": "The Market Is Showing Strength… But Something Is Missing",
      "dur": 785,
      "date": "2026-11-10T00:58:24+00:00"
-    },
-    {
-     "id": "YyUmQUsQb0U",
-     "title": "The Market Is Falling Apart… But Something Is Changing",
-     "dur": 866,
-     "date": "2026-11-09T00:15:19+00:00"
     }
    ]
   }
