@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "135";
+const APP_VERSION = "136";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -625,18 +625,20 @@ function undoSet(confirmPrev){
     st.cur.pending=null;
     const s=st.cur.log[prev].pop(); restoreSugg(curList()[prev][0]); (st.cur.undone ||= []).push({i:prev,s,from:i}); save();
     bot(`↶ <b>Tolta</b> da ${esc(EX[curList()[prev][0]].n)}: ${esc(setTxt(s))}${s.extra?" (extra)":""}. Resti su ${esc(EX[item()[0]].n)}.`);
-    drawExbar(); drawTop(); drawChips(); return sessionLog();
+    drawExbar(); drawTop(); drawChips(); return sessionLog({i:prev,s});
   }
   const s=sets.pop(); restoreSugg(item()[0]); (st.cur.undone ||= []).push({i,s,from:i}); st.cur.pending=null; st.cur.nextExtra=false; save(); stopTimer();
-  bot(undoStatus(s)); sessionLog();
+  bot(undoStatus(s)); sessionLog({i,s});
   drawExbar(); drawChips();
 }
 /* tutto quello che è registrato oggi, esercizio per esercizio */
-function sessionLog(){
-  const L=curList(); let t=`<div class="ih">Registrato oggi — ${esc(st.cur.session)}</div>`, any=false;
-  L.forEach((x,k)=>{ const ss=setsOf(k); if(!ss.length) return; any=true;
+function sessionLog(removed){
+  const L=curList(); let t=`<div class="ih">Registrato oggi — ${esc(st.cur.session)}</div>${removed?`<div class="muted xs"><span style="color:#3ddc97">■ registrate</span> · <span style="color:#ff5b5b;text-decoration:line-through">■ cancellata</span></div>`:""}`, any=false;
+  L.forEach((x,k)=>{ const ss=setsOf(k), rm=removed&&removed.i===k?removed.s:null; if(!ss.length&&!rm) return; any=true;
     t+=`<div class="is ${k===st.cur.exIdx?"warn":""}">${k+1}. ${esc(EX[x[0]].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>`;
-    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"><td>${lab}</td><td>${esc(z.sec!=null?z.sec+" s":setWB(z))}</td><td>${repsTxt(z)}</td><td>${rirTxt(z.rir)}</td></tr>`; });
+    const G=removed?` style="color:#3ddc97"`:"", R=` style="color:#ff5b5b;text-decoration:line-through"`;
+    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"${G}><td>${lab}</td><td>${esc(z.sec!=null?z.sec+" s":setWB(z))}</td><td>${repsTxt(z)}</td><td>${rirTxt(z.rir)}</td></tr>`; });
+    if(rm) t+=`<tr${R}><td>✕</td><td>${esc(rm.sec!=null?rm.sec+" s":setWB(rm))}</td><td>${repsTxt(rm)}</td><td>${rirTxt(rm.rir)}</td></tr>`;
     t+=`</table>`; });
   bot(any?t:"Oggi non hai ancora registrato nessuna serie.");
 }
