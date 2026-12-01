@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "131";
+const APP_VERSION = "132";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1674,7 +1674,7 @@ function openList(edit){
   const setRow=(k,x,j,lab)=>{ const ed=edit&&edit.k===k&&edit.j===j;
     if(ed&&x.sec==null){ const u=unitOf(x), val=x.pv!=null?x.pv:valOf(x);
       return `<div class="lset ed"><span class="sl">${lab}</span><label>${x.pv!=null?"Pacco":"Carico"}<input class="inp" inputmode="decimal" id="eV" value="${kgTxt(val)}"></label><select class="inp" id="eU"><option ${u==="kg"?"selected":""}>kg</option><option ${u==="lb"?"selected":""}>lb</option></select><label>Rip.<input class="inp" inputmode="numeric" id="eR" value="${x.reps??""}"></label><label>RIR<input class="inp" inputmode="decimal" id="eI" value="${x.rir??""}"></label><button type="button" class="btn acc sm" data-esave="${k}|${j}">Salva</button><button type="button" class="btn sm" data-ecancel>✕</button></div>`; }
-    return `<div class="lset ${x.extra?"xr":""}"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div>`; };
+    return `<div class="lset ${x.extra?"xr":""}"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div>`; };
   openSheet(st.cur.session+" · esercizi", list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
     let n=0;
     return `<div class="liw"><button class="li ${k===st.cur.exIdx?"cur":""} ${full?"done":""}" data-k="${k}"><span class="i">${full?"✓":k+1}</span><span class="nm">${esc(EX[x[0]].n)}</span><span class="rx">${d}/${x[1]} · ${tm?holdTxt(x):`${x[2]}–${x[3]}`}${x[0]!==origId(k)?" · 🔁":""}</span></button>
@@ -1690,6 +1690,13 @@ function openList(edit){
       sys(`⬇ ${EX[curList()[k][0]].n}: attacco ${v?kgTxt(v)+" kg di pacco (sottratti)":"azzerato"}.`); openList(); }; });
   B.querySelectorAll("[data-rat]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.rat, r=((st.cur.rat||{})[k]||1)>1?1:2; setRatio(k,r); refresh();
     sys(`⚙ ${EX[curList()[k][0]].n}: carrucola ${r}:1${r>1?" — il carico reale è metà del numero sul pacco":""}.`); openList(); });
+  B.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.mv.split("|").map(Number), x=setsOf(k)[j]; if(!x) return;
+    openSheet("Sposta la serie",`<p class="muted" style="margin-top:0">${esc(setTxt(x))} — ora su <b>${esc(EX[curList()[k][0]].n)}</b>. Su quale esercizio va?</p>`+curList().map((y,t)=>t===k?"":`<button class="li" data-mvto="${t}"><span class="i">${t+1}</span><span class="nm">${esc(EX[y[0]].n)}</span><span class="rx">${workSets(t).length}/${y[1]}</span></button>`).join("")+`<button class="btn wide" id="mvBack" style="margin-top:10px">Annulla</button>`);
+    $("#mvBack").onclick=()=>openList();
+    $("#sheetBody").querySelectorAll("[data-mvto]").forEach(c=>c.onclick=()=>{ const t=+c.dataset.mvto, y=setsOf(k).splice(j,1)[0];
+      const dst=setsOf(t); dst.push(y); dst.sort((a,b)=>(a.t||0)-(b.t||0));
+      const n=curList()[t][1], ws=dst.filter(z=>!z.extra); if(y.extra && ws.length<n) delete y.extra;
+      save(); sys(`↕ Serie spostata: ${setTxt(y)} da ${EX[curList()[k][0]].n} a ${EX[curList()[t][0]].n}.`); drawExbar(); drawTop(); drawChips(); openList(); }); });
   B.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.edit.split("|").map(Number); openList({k,j}); });
   B.querySelectorAll("[data-ecancel]").forEach(b=>b.onclick=()=>openList());
   B.querySelectorAll("[data-esave]").forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.esave.split("|").map(Number), x=setsOf(k)[j]; if(!x) return;
