@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "127";
+const APP_VERSION = "128";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -606,12 +606,17 @@ function logTimed(inner){
   drawExbar(); drawChips();
 }
 
-function undoSet(){
+function undoSet(confirmPrev){
   const i=st.cur.exIdx, sets=setsOf(i);
   if(!sets.length){
     // se l'esercizio corrente è vuoto, annulla l'ultima serie dell'esercizio precedente
     const prev=Object.keys(st.cur.log).map(Number).filter(k=>st.cur.log[k].length).sort((a,b)=>b-a)[0];
-    if(prev==null) return bot("Non c'è nessuna serie da annullare.");
+    if(prev==null) return bot("Nessuna serie da annullare su questo esercizio.");
+    if(!confirmPrev){ const ls=st.cur.log[prev][st.cur.log[prev].length-1];
+      st.cur.pending={need:"undoPrev",prev}; save();
+      bot(`Su <b>${esc(EX[item()[0]].n)}</b> non c'è nessuna serie da annullare. Vuoi togliere l'ultima serie di <b>${esc(EX[curList()[prev][0]].n)}</b> (${esc(setTxt(ls))})?`);
+      return drawChips(); }
+    st.cur.pending=null;
     const s=st.cur.log[prev].pop(); restoreSugg(curList()[prev][0]); (st.cur.undone ||= []).push({i:prev,s,from:i}); save();
     bot(`↶ <b>Tolta</b> da ${esc(EX[curList()[prev][0]].n)}: ${esc(setTxt(s))}${s.extra?" (extra)":""}. Torno a quell'esercizio:`);
     return goEx(prev);
@@ -1345,7 +1350,8 @@ function drawChips(){
 function drawChips0(){
   const c=$("#chips"), pend=st.cur&&st.cur.pending;
   let html="";
-  if(pend && pend.need==="unit") html=`<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button>`;
+  if(pend && pend.need==="undoPrev") html=`<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
+  else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button>`;
   else if(pend && pend.need==="rir") html=[0,1,1.5,2,2.5,3,4,5,6].map(v=>`<button class="chip ${v>=RIR_MIN&&v<=RIR_MAX?"acc":""}" data-say="RIR ${v}">RIR ${v%1?`${Math.floor(v)}/${Math.ceil(v)}`:v}</button>`).join("");
   else if(pend && pend.need==="reps"){ const [, ,lo,hi]=item(); for(let v=1;v<=Math.max(30,hi+10);v++) html+=`<button class="chip ${v>=lo&&v<=hi?"acc":""}" data-say="${v} rip">${v}</button>`; }
   else {
@@ -1366,7 +1372,7 @@ function drawChips0(){
   if(pend && pend.need==="reps"){ const [, ,lo]=item(), b=c.querySelector(`[data-say="${Math.max(1,lo-3)} rip"]`); c.scrollLeft=b?b.offsetLeft-c.offsetLeft-6:0; } else c.scrollLeft=0;
   $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rip RIR 2 — o fai una domanda";
   c.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>onSend(b.dataset.say));
-  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,redo:redoSet,drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
+  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,redo:redoSet,undoYes:()=>undoSet(true),undoNo:()=>{ st.cur.pending=null; save(); sys("Ok, nessuna serie tolta."); drawChips(); },drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
         if(st.cur.nextExtra){ st.cur.nextExtra=false; save(); return drawChips(); }
         const i=st.cur.exIdx, t=(!setsOf(i).length && i>0) ? i-1 : i;   // esercizio appena iniziato: l'extra va su quello precedente
         st.cur.nextExtra={i:t}; st.cur.pending=null; save();
