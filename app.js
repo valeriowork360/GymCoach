@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "133";
+const APP_VERSION = "134";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -146,14 +146,14 @@ const wTxt   = (v,u) => `${kgTxt(v)} ${u}`;
 const setW   = s => s.raw ? s.raw : s.pv!=null ? `${kgTxt(Math.round(valOf(s)*100)/100)} ${unitOf(s)} [${kgTxt(s.pv)} sul pacco${s.rp>1?`, ${s.rp}:1`:""}${s.cw?`, attacco −${kgTxt(s.cw)} kg`:""}]` : s.u==="lb" ? `${kgTxt(s.v)} lb` : `${kgTxt(s.kg)} kg`;
 // peso con l'altra unità tra parentesi (l'originale resta per primo)
 const r1 = x => kgTxt(Math.round(x*10)/10);
-const setWB  = s => (s&&s.drop&&s.drop.length) ? "⬇ "+s.drop.map(d=>kgTxt(s.u==="lb"?d.v:d.kg)).join("→")+(s.u==="lb"?" lb":" kg") : setWB0(s);
+const setWB  = s => (s&&s.drop&&s.drop.length) ? (s.tipo==="serie continua"?"🔁 ":"⬇ ")+s.drop.map(d=>kgTxt(s.u==="lb"?d.v:d.kg)).join("→")+(s.u==="lb"?" lb":" kg") : setWB0(s);
 const repsTxt = s => (s&&s.drop&&s.drop.length) ? s.drop.map(d=>d.reps).join("+")+" = "+s.reps : (s.reps??"?");
 const setWB0  = s => { const w=setW(s); if(s.kg==null) return w; const lb=/\blb\b/.test(w), kg=/\bkg\b/.test(w);
   if(lb&&kg) return w; if(s.u==="lb"||lb) return `${w} (≈${r1(s.kg)} kg)`; return `${w} (≈${r1(s.kg/LB)} lb)`; };
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
 function dropTxt(s){ const u=s.u==="lb"?"lb":"kg"; return s.drop.map(d=>kgTxt(u==="lb"?d.v:d.kg)).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip`; }
-function setTxt(s){ if(s.drop&&s.drop.length) return `⬇ Drop ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
+function setTxt(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
 function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
 function perfTxt(sets){ const ws=sets.filter(s=>!s.extra); if(ws.length && ws[0].sec!=null) return `${ws.length} giri da ${ws[0].sec} s`; return ws.map(setTxt).join(" · "); }
@@ -437,9 +437,10 @@ function logDrop(pairs,text){
   const drop=pairs.map(x=>({kg:toKg(x.kg,u),...(u==="lb"?{v:x.kg}:{}),reps:x.reps}));
   const tot=drop.reduce((a,d)=>a+d.reps,0);
   const i=st.cur.exIdx, sets=setsOf(i), n=item()[1], ws=workSets(i), extra=ws.length>=n;
-  const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo:"drop set",t:Date.now(),...(extra?{extra:true}:{})};
+  const isDrop=pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg), tipo=isDrop?"drop set":"serie continua", top=drop.reduce((a,d)=>d.kg>a.kg?d:a,drop[0]);
+  const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(extra?{extra:true}:{})};
   sets.push(set); save();
-  bot(`${extra?"Drop set extra":"Serie "+(ws.length+1)+"/"+n+" · drop set"} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.<br><span class="muted">Conta come una serie. Il carico consigliato per la prossima volta resta basato sulle serie normali.</span>`);
+  bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.<br><span class="muted">Conta come una serie. Il carico consigliato per la prossima volta resta basato sulle serie normali.</span>`);
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
@@ -486,7 +487,7 @@ async function onSend(text){
   // drop set: più carichi senza pausa nella stessa serie ("lbs 165x3 154x4 143x4 132x4 15 rep totali")
   if(!isQuestion(t) && !isTimeIt(item())){ const pairs=setPairs(text);
     const kw=/\bdrop|scalar|continu|stripp|senza paus|\btotal/i.test(text), dec=pairs.length>=2&&pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg);
-    if(pairs.length>=2 && dec && (kw || st.cur.dropMode || pairs.length>=3)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
+    if(pairs.length>=2 && ((dec && (kw || st.cur.dropMode || pairs.length>=3)) || pairs.length>=4 || (kw && /continu|senza paus|total/i.test(text)) || st.cur.dropMode)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
   // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
   if(!isQuestion(t) && !isTimeIt(item())){
     const pairs=setPairs(text), free=freeWords(text), fail=FAIL_RE.test(text);
