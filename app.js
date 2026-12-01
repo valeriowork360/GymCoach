@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "134";
+const APP_VERSION = "135";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -636,7 +636,7 @@ function sessionLog(){
   const L=curList(); let t=`<div class="ih">Registrato oggi — ${esc(st.cur.session)}</div>`, any=false;
   L.forEach((x,k)=>{ const ss=setsOf(k); if(!ss.length) return; any=true;
     t+=`<div class="is ${k===st.cur.exIdx?"warn":""}">${k+1}. ${esc(EX[x[0]].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>`;
-    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"><td>${lab}</td><td>${esc(z.drop?("⬇ "+z.drop.map(d=>kgTxt(z.u==="lb"?d.v:d.kg)).join("→")+(z.u==="lb"?" lb":" kg")):z.sec!=null?z.sec+" s":setWB(z))}</td><td>${z.drop?z.drop.map(d=>d.reps).join("+"):z.reps??"?"}</td><td>${rirTxt(z.rir)}</td></tr>`; });
+    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"><td>${lab}</td><td>${esc(z.sec!=null?z.sec+" s":setWB(z))}</td><td>${repsTxt(z)}</td><td>${rirTxt(z.rir)}</td></tr>`; });
     t+=`</table>`; });
   bot(any?t:"Oggi non hai ancora registrato nessuna serie.");
 }
