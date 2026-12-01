@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "129";
+const APP_VERSION = "130";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -619,8 +619,8 @@ function undoSet(confirmPrev){
       return drawChips(); }
     st.cur.pending=null;
     const s=st.cur.log[prev].pop(); restoreSugg(curList()[prev][0]); (st.cur.undone ||= []).push({i:prev,s,from:i}); save();
-    bot(`↶ <b>Tolta</b> da ${esc(EX[curList()[prev][0]].n)}: ${esc(setTxt(s))}${s.extra?" (extra)":""}. Torno a quell'esercizio:`);
-    goEx(prev); return sessionLog();
+    bot(`↶ <b>Tolta</b> da ${esc(EX[curList()[prev][0]].n)}: ${esc(setTxt(s))}${s.extra?" (extra)":""}. Resti su ${esc(EX[item()[0]].n)}.`);
+    drawExbar(); drawTop(); drawChips(); return sessionLog();
   }
   const s=sets.pop(); restoreSugg(item()[0]); (st.cur.undone ||= []).push({i,s,from:i}); st.cur.pending=null; st.cur.nextExtra=false; save(); stopTimer();
   bot(undoStatus(s)); sessionLog();
