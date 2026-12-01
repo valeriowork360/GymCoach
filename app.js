@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "124";
+const APP_VERSION = "125";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2037,8 +2037,8 @@ function normKg(id,s,mode){
   if(/per lato/.test((EX[id]&&EX[id].lm)||"")) return 2*k;   // es. croci ai cavi: un pacco per lato
   return k;
 }
-const e1n = (id,s,mode) => { const w=normKg(id,s,mode); return (w && s.reps) ? w*(1+(s.reps+(s.rir||0))/30) : null; };
-const e1 = s => (s.kg && s.reps) ? s.kg*(1+(s.reps+(s.rir||0))/30) : null;   // stessa formula del tuo Excel (RIR mancante = 0)
+const e1n = (id,s,mode) => { if(s.drop&&s.drop.length) s={...s,kg:s.drop[0].kg,reps:s.drop[0].reps,v:s.drop[0].v}; const w=normKg(id,s,mode); return (w && s.reps) ? w*(1+(s.reps+(s.rir||0))/30) : null; };
+const e1 = s0 => { const s=s0&&s0.drop&&s0.drop.length?{...s0,kg:s0.drop[0].kg,reps:s0.drop[0].reps}:s0; return (s.kg && s.reps) ? s.kg*(1+(s.reps+(s.rir||0))/30) : null; };   // stessa formula del tuo Excel (RIR mancante = 0)
 const mondayOf = ts => { const d=new Date(ts); d.setHours(0,0,0,0); const k=(d.getDay()+6)%7; d.setDate(d.getDate()-k); return d.getTime(); };
 /* esercizi uniti nei Progressi: il bilanciere confrontato coi manubri ((barra + dischi dei due lati) / 2) */
 const STAT_MERGE={bb_bench:"db_flat"}, STAT_NAME={db_flat:"Panca piana (manubri + bilanciere)"};
