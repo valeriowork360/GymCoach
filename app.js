@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "130";
+const APP_VERSION = "131";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -428,7 +428,9 @@ function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(
 function logDrop(pairs,text){
   const lbTxt=/\b(lbs?|libbr\w*|pounds?)\b/i.test(text), kgTxt0=/\bkg\b/i.test(text);
   const lp=lastPerf(item()[0]), lu=lp&&lp.sets.length&&lp.sets[lp.sets.length-1].u==="lb"?"lb":null;
-  const u=pairs.find(x=>x.unit)?.unit || (lbTxt?"lb":kgTxt0?"kg":(lu||prefUnit()));
+  const sg=st.sugg[item()[0]], v0=pairs[0].kg;
+  const guess=sg&&sg.kg ? (Math.abs(v0*0.4536-sg.kg)<Math.abs(v0-sg.kg)?"lb":"kg") : null;   // unità più vicina al carico consigliato
+  const u=pairs.find(x=>x.unit)?.unit || (lbTxt?"lb":kgTxt0?"kg":(guess||lu||prefUnit()));
   const rm=text.match(/\brir\s*(\d(?:[.,]5)?)|(\d(?:[.,]5)?)\s*rir\b|@\s*(\d)/i); const rir=rm?+(rm[1]||rm[2]||rm[3]).replace(",","."):(FAIL_RE.test(text)?0:0);
   const drop=pairs.map(x=>({kg:toKg(x.kg,u),...(u==="lb"?{v:x.kg}:{}),reps:x.reps}));
   const tot=drop.reduce((a,d)=>a+d.reps,0);
@@ -482,7 +484,7 @@ async function onSend(text){
   // drop set: più carichi senza pausa nella stessa serie ("lbs 165x3 154x4 143x4 132x4 15 rep totali")
   if(!isQuestion(t) && !isTimeIt(item())){ const pairs=setPairs(text);
     const kw=/\bdrop|scalar|continu|stripp|senza paus|\btotal/i.test(text), dec=pairs.length>=2&&pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg);
-    if(pairs.length>=2 && dec && (kw || st.cur.dropMode)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
+    if(pairs.length>=2 && dec && (kw || st.cur.dropMode || pairs.length>=3)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
   // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
   if(!isQuestion(t) && !isTimeIt(item())){
     const pairs=setPairs(text), free=freeWords(text), fail=FAIL_RE.test(text);
@@ -886,6 +888,9 @@ document.addEventListener("visibilitychange",()=>{
   else if(st.cur && st.cur.aiRetry){ const t=st.cur.aiRetry; st.cur.aiRetry=null; save(); sys("Riprovo la domanda rimasta in sospeso…"); askAI(t,retryImg); retryImg=null; }
 });
 async function askAI(text,img,viaAll){
+  return askAI2(text,img,viaAll,st.cur?st.cur.exIdx:null);
+}
+async function askAI2(text,img,viaAll,sentIdx){
   if(!aiReady()){
     bot(`Non ho capito il messaggio come serie. Per registrarla scrivi per esempio <i>24 kg 9 rip RIR 2</i>.<br>Per farmi domande libere aggiungi una chiave gratuita (Gemini, OpenRouter o Groq) in ⚙ Impostazioni.`);
     return;
@@ -902,7 +907,8 @@ async function askAI(text,img,viaAll){
     res=await f(sysTxt,prompt,txt=>{ if(!/^\s*#/.test(txt)){ typing.classList.remove("typing"); typing.innerHTML=md(txt); $("#chat").scrollTop=1e9; } },img); if(res.out) break; errs.push(res.err); if(res.offline) break;
   }
   typing.remove();
-  if((!res||!res.out) && localFallback(text)) return;
+  const back=()=>{ if(st.cur && sentIdx!=null && st.cur.exIdx!==sentIdx){ sys(`La risposta riguarda ${EX[curList()[sentIdx][0]].n}, l'esercizio di quando hai scritto: la registro lì.`); return true; } return false; };
+  if((!res||!res.out)){ const moved=back(); if(moved ? withEx(sentIdx,()=>localFallback(text)) : localFallback(text)){ if(moved){ drawExbar(); drawChips(); } return; } }
   if((!res||!res.out) && wentHidden && !errs.every(e=>e==="nessuna connessione")){
     st.cur.aiRetry=text; retryImg=img||null; save();
     if(document.visibilityState==="visible"){ st.cur.aiRetry=null; save(); sys("La richiesta si era interrotta mentre eri in un'altra app: riprovo…"); return askAI(text,img,viaAll); }
@@ -916,8 +922,9 @@ async function askAI(text,img,viaAll){
     const num=v=>v==null?null:+String(v).replace(",",".");
     const sets=all.map(ms=>{ const g=k=>{ const m=ms[1].match(new RegExp(k+"\\s*=\\s*([\\w.,]+)")); return m&&m[1]!=="?"?m[1]:null; }, nt=(ms[1].match(/nota\s*=\s*"([^"]*)"/)||[])[1]||"";
       return {kg:num(g("kg")),unit:g("unita")==="lb"?"lb":g("unita")==="kg"?"kg":null,reps:num(g("rip")),rir:num(g("rir")),note:nt.trim()}; });
-    st.cur.pending=null;
-    sets.forEach((x,i)=>{ if(i<sets.length-1 && (x.rir==null||x.reps==null||x.kg==null)) return; logSet(x); });
+    st.cur.pending=null; const moved=back();
+    sets.forEach((x,i)=>{ if(i<sets.length-1 && (x.rir==null||x.reps==null||x.kg==null)) return; moved?withEx(sentIdx,()=>logSet(x)):logSet(x); });
+    if(moved){ drawExbar(); drawChips(); }
     return; }
   const mc=out.match(/^#CAMBIA\s+(.+)$/m);
   if(mc){ bot(md(`Ok, apro il cambio esercizio con **${mc[1].trim()}**: conferma o scegline un altro.`)); return openSwap(mc[1].trim()); }
@@ -1367,7 +1374,7 @@ function drawChips0(){
   else {
     const list=curList(), allDone=list.every((x,k)=>workSets(k).length>=x[1]), it=item();
     html=(isTimeIt(it)?`<button class="chip acc" data-cmd="hold">▶ Avvia ${holdTxt(it)}</button><button class="chip acc" data-cmd="done">✓ Fatto</button>`:"")
-      +`<button class="chip" data-cmd="undo">↶ Annulla</button>`
+      +(()=>{ const ls=setsOf(st.cur.exIdx).slice(-1)[0]; return ls?`<button class="chip" data-cmd="undo">↶ Annulla ${esc(ls.drop?"drop "+ls.drop.map(d=>kgTxt(ls.u==="lb"?d.v:d.kg)).join("→"):(ls.sec!=null?ls.sec+" s":wTxt(valOf(ls),unitOf(ls))+" × "+(ls.reps??"?")))}</button>`:`<button class="chip" data-cmd="undo">↶ Annulla…</button>`; })()
       +((st.cur.undone||[]).length?`<button class="chip" data-cmd="redo">↷ Ripristina</button>`:"")
       +`<button class="chip ${st.cur.nextExtra?"acc":""}" data-cmd="extra">${st.cur.nextExtra?`⭐ Extra su ${esc((EX[curList()[extraIdx()??st.cur.exIdx][0]]||{n:""}).n.split(" ").slice(0,2).join(" "))} ✕`:"＋ Serie extra"}</button>`
       +(isTimeIt(it)?"":`<button class="chip ${st.cur.dropMode?"acc":""}" data-cmd="drop">⬇ Drop set${st.cur.dropMode?" ✓":""}</button>`)
