@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "122";
+const APP_VERSION = "123";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1914,6 +1914,7 @@ function openSwap(prefill=""){
   if(!st.cur) return;
   const k=st.cur.exIdx, orig=origId(k), cur=item()[0], timed=isTimeIt(item());
   const groups={}; Object.entries(EX).forEach(([id,e])=>{ if(id===cur || (e.kind==="time")!==timed) return;
+    if(EX_ALIAS[id]) return;
     const where=Object.keys(SESSIONS).filter(s=>SESSIONS[s].some(x=>x[0]===id)); const g=st.custom[id]?"I tuoi esercizi":(where[0]||"Altri"); (groups[g] ||= []).push([id,e,where]); });
   openSheet("Cambia esercizio",`
     <p class="muted" style="margin-top:0">Al posto di <b>${esc(EX[orig].n)}</b>${cur!==orig?` (ora: ${esc(EX[cur].n)})`:""}. Serie, ripetizioni e recupero restano quelli della scheda; lo storico e i carichi seguono il nuovo esercizio.</p>
@@ -1945,7 +1946,9 @@ function findOrCreateEx(name,timed,like){
   const e={n:name.charAt(0).toUpperCase()+name.slice(1),s:like&&EX[like]?`Alternativa a ${EX[like].n}`:"Esercizio personalizzato",eq:eqGuess,...(like?{like}:{}),...(twoStacks?{lm:"per lato (un pacco per lato)"}:{}),cue:"Esecuzione controllata, range di movimento completo.",v:[],...(timed?{kind:"time",sec:item()[2]}:{})};
   st.custom[id]=e; EX[id]=e; save(); return id;
 }
-function swapTo(id){
+/* esercizi doppioni: il pulley basso è lo stesso Seated row dell'utente (stesso storico) */
+const EX_ALIAS={cable_row:"cx_seated_row"};
+function swapTo(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id;
   const k=st.cur.exIdx, orig=origId(k), prev=item()[0];
   if(prev===id) return;
   st.cur.subs ||= {};
@@ -2447,6 +2450,13 @@ if(!st.mig118 && EX.cs_row){
   st.mig117=true; st.mig118=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000);
 }
 st.mig117=true;
+if(!st.mig123 && EX.cx_seated_row){ let ch=false;
+  st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex==="cable_row"){ e.ex="cx_seated_row"; ch=true; } }));
+  if(st.cur&&st.cur.subs) Object.keys(st.cur.subs).forEach(k=>{ const id=st.cur.subs[k];
+    if(id==="cable_row" || (/^cx_/.test(id) && id!=="cx_seated_row" && EX[id] && /seated|pulley/i.test(EX[id].n) && !lastPerf(id))){ st.cur.subs[k]="cx_seated_row"; ch=true; } });
+  if(st.sugg.cable_row){ delete st.sugg.cable_row; }
+  if(ch){ recomputeSugg("cx_seated_row"); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
+  st.mig123=true; save(); }
 
 render();
 /* ---------------- pagina scorrevole: video in alto, chat che si allarga scorrendo ----------------
