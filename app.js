@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "128";
+const APP_VERSION = "129";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -454,6 +454,7 @@ async function onSend(text){
   if(/^(indietro|precedente)( esercizio)?$/.test(t)) return goEx(st.cur.exIdx-1);
   if(/^(fine|termina|finito|chiudi)( la)?( sessione| allenamento)?$/.test(t)) return finishSession();
   if(/^(storico|progressi)$/.test(t)) return showHistoryEx();
+  if(/^(riepilogo|registrato|oggi|serie di oggi|storico (di )?oggi|cosa ho fatto)$/.test(t)) return sessionLog();
   if(isHistoryQ(t) && !/(perch|consigl|dovrei|devo|meglio)/.test(t)) return showHistoryEx(findExInText(t)||item()[0]);
   { const m=t.match(/^(?:cambia|sostituisci)(?: esercizio)?(?: con)?\s*(.*)$/); if(m) return openSwap(text.slice(text.length-m[1].length).trim()); }
   if(isTimeIt(item())){
@@ -614,16 +615,25 @@ function undoSet(confirmPrev){
     if(prev==null) return bot("Nessuna serie da annullare su questo esercizio.");
     if(!confirmPrev){ const ls=st.cur.log[prev][st.cur.log[prev].length-1];
       st.cur.pending={need:"undoPrev",prev}; save();
-      bot(`Su <b>${esc(EX[item()[0]].n)}</b> non c'è nessuna serie da annullare. Vuoi togliere l'ultima serie di <b>${esc(EX[curList()[prev][0]].n)}</b> (${esc(setTxt(ls))})?`);
+      sessionLog(); bot(`Su <b>${esc(EX[item()[0]].n)}</b> non c'è nessuna serie da annullare. Vuoi togliere l'ultima serie di <b>${esc(EX[curList()[prev][0]].n)}</b> (${esc(setTxt(ls))})?`);
       return drawChips(); }
     st.cur.pending=null;
     const s=st.cur.log[prev].pop(); restoreSugg(curList()[prev][0]); (st.cur.undone ||= []).push({i:prev,s,from:i}); save();
     bot(`↶ <b>Tolta</b> da ${esc(EX[curList()[prev][0]].n)}: ${esc(setTxt(s))}${s.extra?" (extra)":""}. Torno a quell'esercizio:`);
-    return goEx(prev);
+    goEx(prev); return sessionLog();
   }
   const s=sets.pop(); restoreSugg(item()[0]); (st.cur.undone ||= []).push({i,s,from:i}); st.cur.pending=null; st.cur.nextExtra=false; save(); stopTimer();
-  bot(undoStatus(s));
+  bot(undoStatus(s)); sessionLog();
   drawExbar(); drawChips();
+}
+/* tutto quello che è registrato oggi, esercizio per esercizio */
+function sessionLog(){
+  const L=curList(); let t=`<div class="ih">Registrato oggi — ${esc(st.cur.session)}</div>`, any=false;
+  L.forEach((x,k)=>{ const ss=setsOf(k); if(!ss.length) return; any=true;
+    t+=`<div class="is ${k===st.cur.exIdx?"warn":""}">${k+1}. ${esc(EX[x[0]].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>`;
+    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"><td>${lab}</td><td>${esc(z.drop?("⬇ "+z.drop.map(d=>kgTxt(z.u==="lb"?d.v:d.kg)).join("→")+(z.u==="lb"?" lb":" kg")):z.sec!=null?z.sec+" s":setWB(z))}</td><td>${z.drop?z.drop.map(d=>d.reps).join("+"):z.reps??"?"}</td><td>${rirTxt(z.rir)}</td></tr>`; });
+    t+=`</table>`; });
+  bot(any?t:"Oggi non hai ancora registrato nessuna serie.");
 }
 function redoSet(){
   const u=(st.cur.undone||[]).pop(); if(!u) return bot("Non c'è nessuna serie da ripristinare.");
