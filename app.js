@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "125";
+const APP_VERSION = "126";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -418,7 +418,7 @@ function introTimed(){
 /* ---------------- gestione input ---------------- */
 /* più serie nello stesso messaggio ("36x5 30x5") e note libere ("ha ceduto la presa") */
 const FAIL_RE=/ced(ut|iment)|presa|non ce l|fallit|esaust|crampo|non riuscivo|non sono riuscito|mollat/i;
-function setPairs(text){ const out=[]; const re=/(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)?\s*[x×*]\s*(\d+)(?!\s*(?:kg|lb))/gi; let m;
+function setPairs(text){ const out=[]; const re=/(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)?\s*[x×*]\s*(\d+)(?![\d.,])/gi; let m;
   while((m=re.exec(text))) out.push({kg:+m[1].replace(",","."),unit:m[2]?(/^l/i.test(m[2])?"lb":"kg"):null,reps:+m[3]}); return out; }
 function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCase()+" ";
   if(ex){ [EX[ex].n,EX[ex].n0].filter(Boolean).forEach(n=>t=t.split(n.toLowerCase()).join(" ")); }
