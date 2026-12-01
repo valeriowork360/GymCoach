@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "132";
+const APP_VERSION = "133";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -146,7 +146,9 @@ const wTxt   = (v,u) => `${kgTxt(v)} ${u}`;
 const setW   = s => s.raw ? s.raw : s.pv!=null ? `${kgTxt(Math.round(valOf(s)*100)/100)} ${unitOf(s)} [${kgTxt(s.pv)} sul pacco${s.rp>1?`, ${s.rp}:1`:""}${s.cw?`, attacco −${kgTxt(s.cw)} kg`:""}]` : s.u==="lb" ? `${kgTxt(s.v)} lb` : `${kgTxt(s.kg)} kg`;
 // peso con l'altra unità tra parentesi (l'originale resta per primo)
 const r1 = x => kgTxt(Math.round(x*10)/10);
-const setWB  = s => { const w=setW(s); if(s.kg==null) return w; const lb=/\blb\b/.test(w), kg=/\bkg\b/.test(w);
+const setWB  = s => (s&&s.drop&&s.drop.length) ? "⬇ "+s.drop.map(d=>kgTxt(s.u==="lb"?d.v:d.kg)).join("→")+(s.u==="lb"?" lb":" kg") : setWB0(s);
+const repsTxt = s => (s&&s.drop&&s.drop.length) ? s.drop.map(d=>d.reps).join("+")+" = "+s.reps : (s.reps??"?");
+const setWB0  = s => { const w=setW(s); if(s.kg==null) return w; const lb=/\blb\b/.test(w), kg=/\bkg\b/.test(w);
   if(lb&&kg) return w; if(s.u==="lb"||lb) return `${w} (≈${r1(s.kg)} kg)`; return `${w} (≈${r1(s.kg/LB)} lb)`; };
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
@@ -381,7 +383,7 @@ function introExercise(){
   if(p){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;   // tutte le serie, anche extra / riscaldamento (in grigio)
     t+=`<div class="is warn">Storico — ${dateTxt(p.date)}${p.session?` · ${esc(p.session)}`:""}</div>`;
     t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c=ex?"":"wv";
-      return `<tr class="${ex?"xr":""}"><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):x.reps??"?"}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
+      return `<tr class="${ex?"xr":""}"><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
     const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
   }
   if(xn && xn.ref) t+=`<div class="note">📌 ${esc(xn.ref)} <span class="muted">(${esc(xn.agg||"")})</span></div>`;
@@ -595,7 +597,7 @@ function startHold(){
 function exSummary(i,id){
   const ss=setsOf(i).filter(x=>x.sec==null); if(!ss.length) return "";
   let n=0;
-  return `<div class="is" style="margin-top:8px">Riepilogo — ${esc(EX[id].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ss.map(x=>`<tr class="${x.extra?"xr":"done"}"><td>${x.extra?"extra":++n}</td><td>${esc(setWB(x))}</td><td>${x.reps??"?"}</td><td>${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`).join("")}</table>`;
+  return `<div class="is" style="margin-top:8px">Riepilogo — ${esc(EX[id].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ss.map(x=>`<tr class="${x.extra?"xr":"done"}"><td>${x.extra?"extra":++n}</td><td>${esc(setWB(x))}</td><td>${repsTxt(x)}</td><td>${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`).join("")}</table>`;
 }
 function logTimed(inner){
   { const ei=extraIdx(); if(ei!=null && ei!==st.cur.exIdx && inner!==true){ withEx(ei,()=>logTimed(true)); save(); drawExbar(); drawTop(); drawChips(); bot(`Cosa fai adesso?${choiceHtml(ei)}`); return; } }
@@ -726,7 +728,7 @@ function showHistoryEx(forId){
     t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${sets.map(x=>{
       const lab = x.extra ? (x.tipo?x.tipo.slice(0,5)+".":"extra") : String(++n);
       const top = !x.extra && (x.reps??0)>=hi && (x.rir??-1)>=RIR_MIN;
-      return `<tr class="${x.extra?"xr":""}"><td>${lab}</td><td class="${x.extra?"":"wv"}">${esc(x.sec!=null?x.sec+" s":setWB(x))}</td><td>${x.rr?esc(x.rr):x.reps??"?"}${top?" ✓":""}</td><td>${x.rt?esc(x.rt):x.rir??"?"}</td></tr>`; }).join("")}</table>`;
+      return `<tr class="${x.extra?"xr":""}"><td>${lab}</td><td class="${x.extra?"":"wv"}">${esc(x.sec!=null?x.sec+" s":setWB(x))}</td><td>${x.rr?esc(x.rr):repsTxt(x)}${top?" ✓":""}</td><td>${x.rt?esc(x.rt):x.rir??"?"}</td></tr>`; }).join("")}</table>`;
     const notes=sets.map(x=>x.note).filter(Boolean); if(notes.length) t+=`<div class="muted">${esc([...new Set(notes)].join(" · "))}</div>`;
   });
   const g=suggested(id);
