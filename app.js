@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "136";
+const APP_VERSION = "137";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -155,9 +155,9 @@ function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settin
 function dropTxt(s){ const u=s.u==="lb"?"lb":"kg"; return s.drop.map(d=>kgTxt(u==="lb"?d.v:d.kg)).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip`; }
 function setTxt(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
-function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
+function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo&&!s.drop?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
 function perfTxt(sets){ const ws=sets.filter(s=>!s.extra); if(ws.length && ws[0].sec!=null) return `${ws.length} giri da ${ws[0].sec} s`; return ws.map(setTxt).join(" · "); }
-function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{})}:{}),...(extra?{extra:true}:{})}; }
+function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw,drop,tipo,note,rt,rr,m}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{})}:{}),...(drop&&drop.length?{drop}:{}),...(tipo?{tipo}:{}),...(note?{note}:{}),...(rt?{rt}:{}),...(rr?{rr}:{}),...(m?{m}:{}),...(extra?{extra:true}:{})}; }
 const isTimeIt = it => !!(it && EX[it[0]].kind==="time");
 const rirTxt = r => r==null ? "?" : r%1 ? `${Math.floor(r)}–${Math.ceil(r)}` : String(r);
 /* serie che contano nei grafici: allenanti + extra vere (non riscaldamento, avvicinamento o prove) */
@@ -2422,7 +2422,7 @@ function buildMaster(){
   for(const id of Object.keys(EX)){
     const storico=[];
     for(const h of sessions){ const e=h.ex.find(x=>x.ex===id&&x.sets.length);
-      if(e) storico.push({data:new Date(h.start).toISOString().slice(0,10),sessione:h.session,...(h.inCorso?{in_corso:true}:{}),...(e.al_posto_di?{al_posto_di:EX[e.al_posto_di]?EX[e.al_posto_di].n:e.al_posto_di}:{}),serie:e.sets.map(s=>s.sec!=null?{sec:s.sec,...(s.extra?{extra:true}:{})}:{kg:s.kg,...(s.u==="lb"?{lb:s.v}:{}),rip:s.reps,rir:s.rir,...(s.raw?{carico:s.raw}:{}),...(s.rt?{rir_testo:s.rt}:{}),...(s.rr?{rip_testo:s.rr}:{}),...(s.pv!=null?{pacco:s.pv,...(s.rp>1?{carrucola:`${s.rp}:1`}:{}),...(s.cw?{attacco_kg:s.cw}:{})}:{}),...(s.m?{macchina:s.m}:{}),...(s.note?{nota:s.note}:{}),...(s.tipo?{tipo:s.tipo}:{}),...(s.extra?{extra:true}:{})})}); }
+      if(e) storico.push({data:new Date(h.start).toISOString().slice(0,10),sessione:h.session,...(h.inCorso?{in_corso:true}:{}),...(e.al_posto_di?{al_posto_di:EX[e.al_posto_di]?EX[e.al_posto_di].n:e.al_posto_di}:{}),serie:e.sets.map(s=>s.sec!=null?{sec:s.sec,...(s.extra?{extra:true}:{})}:{kg:s.kg,...(s.u==="lb"?{lb:s.v}:{}),rip:s.reps,rir:s.rir,...(s.raw?{carico:s.raw}:{}),...(s.rt?{rir_testo:s.rt}:{}),...(s.rr?{rip_testo:s.rr}:{}),...(s.pv!=null?{pacco:s.pv,...(s.rp>1?{carrucola:`${s.rp}:1`}:{}),...(s.cw?{attacco_kg:s.cw}:{})}:{}),...(s.m?{macchina:s.m}:{}),...(s.note?{nota:s.note}:{}),...(s.tipo?{tipo:s.tipo}:{}),...(s.drop?{passaggi:s.drop.map(d=>({kg:d.kg,...(d.v!=null?{lb:d.v}:{}),rip:d.reps}))}:{}),...(s.extra?{extra:true}:{})})}); }
     const sch=Object.keys(SESSIONS).filter(k=>SESSIONS[k].some(x=>x[0]===id)).map(k=>{const x=SESSIONS[k].find(y=>y[0]===id);return isTimeIt(x)?{sessione:k,giri:x[1],durata:holdTxt(x),pausa_s:x[4]}:{sessione:k,serie:x[1],range:`${x[2]}-${x[3]}`,recupero_s:x[4]};});
     let best=null; storico.forEach(r=>r.serie.forEach(s=>{ if(s.kg && s.rip && !s.extra){ const e=e1rm(s.kg,s.rip,s.rir||0); if(!best||e>best.e1rm) best={e1rm:Math.round(e*10)/10,kg:s.kg,rip:s.rip,rir:s.rir,data:r.data,...(s.carico?{carico:s.carico}:{}),...(s.macchina?{macchina:s.macchina}:{})}; } }));
     esercizi[id]={nome:EX[id].n,attrezzo:EX[id].kind==="time"?"a tempo (mobilità/stretching)":`${EQ_LABEL[EX[id].eq]||"macchina"} · carico ${modeOf(id)}`,nelle_schede:sch,prossimo_carico:st.sugg[id]?.kg??null,prossimo_carico_testo:suggTxt(id),miglior_serie_stimata:best,...((st.exNotes||{})[id]?{note_storico:st.exNotes[id]}:{}),storico};
@@ -2517,6 +2517,13 @@ if(!st.mig118 && EX.cs_row){
   st.mig117=true; st.mig118=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000);
 }
 st.mig117=true;
+/* v137: ripristino i passaggi dei drop set / serie continue del 01/12 persi al salvataggio della sessione */
+if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="lb"?Math.round(L(w)*100)/100:w,...(u==="lb"?{v:w}:{}),reps:rs[i]}));
+  const fix={cx_seated_row:[["lb",[165,154,143,132],[3,4,4,4],"drop set"],["lb",[176,165,154,143,132,121,110],[2,1,1,1,2,2,2],"drop set"]],
+             lat_raise:[["kg",[10,8,6,4,6,8,6],[4,4,4,4,4,4,4],"serie continua"],["kg",[10,8,6,4,6,8],[4,4,4,4,4,3],"serie continua"]]};
+  st.history.forEach(h=>{ if(new Date(h.start).toISOString().slice(0,10)!=="2026-12-01") return;
+    h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
+  st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 if(!st.mig123 && EX.cx_seated_row){ let ch=false;
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex==="cable_row"){ e.ex="cx_seated_row"; ch=true; } }));
   if(st.cur&&st.cur.subs) Object.keys(st.cur.subs).forEach(k=>{ const id=st.cur.subs[k];
