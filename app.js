@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "123";
+const APP_VERSION = "124";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -150,7 +150,8 @@ const setWB  = s => { const w=setW(s); if(s.kg==null) return w; const lb=/\blb\b
   if(lb&&kg) return w; if(s.u==="lb"||lb) return `${w} (≈${r1(s.kg)} kg)`; return `${w} (≈${r1(s.kg/LB)} lb)`; };
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
-function setTxt(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
+function dropTxt(s){ const u=s.u==="lb"?"lb":"kg"; return s.drop.map(d=>kgTxt(u==="lb"?d.v:d.kg)).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip`; }
+function setTxt(s){ if(s.drop&&s.drop.length) return `⬇ Drop ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
 function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
 function perfTxt(sets){ const ws=sets.filter(s=>!s.extra); if(ws.length && ws[0].sec!=null) return `${ws.length} giri da ${ws[0].sec} s`; return ws.map(setTxt).join(" · "); }
@@ -206,7 +207,7 @@ function coachSet(it,set){
 /* sedute passate di un esercizio (più recente prima), solo serie allenanti con carico */
 function perfsOf(id){
   const out=[]; for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id);
-    const ws=e?e.sets.filter(x=>!x.extra&&x.kg!=null&&x.sec==null):[]; if(ws.length) out.push({date:h.start,sets:ws}); }
+    const ws=e?e.sets.filter(x=>!x.extra&&!x.drop&&x.kg!=null&&x.sec==null):[]; if(ws.length) out.push({date:h.start,sets:ws}); }
   return out;
 }
 /* seduta "al top": il carico massimo è arrivato in cima al range con RIR ≥ 2 */
@@ -216,7 +217,7 @@ function atTop(ws,hi){ const t=topOf(ws); return t.at.some(x=>(x.reps??0)>=hi &&
 function ruleSugg(id,curSets){
   const it=(st.cur&&item()[0]===id)?item():slotOf(id), hi=it[3];
   const ps=perfsOf(id).map(p=>p.sets);
-  const seq = curSets&&curSets.filter(x=>!x.extra&&x.kg!=null).length ? [curSets.filter(x=>!x.extra&&x.kg!=null),...ps] : ps;
+  const seq = curSets&&curSets.filter(x=>!x.extra&&!x.drop&&x.kg!=null).length ? [curSets.filter(x=>!x.extra&&!x.drop&&x.kg!=null),...ps] : ps;
   if(!seq.length) return null;
   const t1=topOf(seq[0]), u=unitOf(t1.set), w1=valOf(t1.set), inc=incFor(id,u);
   const same = seq[1] && Math.abs(topOf(seq[1]).kg-t1.kg)/t1.kg < 0.03;
@@ -228,7 +229,7 @@ function ruleSugg(id,curSets){
 }
 function nextTime(it,sets,prevSets){
   const [id,,lo,hi]=it;
-  const ws=sets.filter(s=>!s.extra); if(!ws.length) return null;
+  const ws=sets.filter(s=>!s.extra&&!s.drop); if(!ws.length) return null;
   // serie di riferimento: la più pesante che ha raggiunto il minimo del range (altrimenti l'ultima)
   const okR=ws.filter(x=>x.kg!=null&&(x.reps??0)>=lo), last=okR.length?okR.reduce((a,b)=>b.kg>=a.kg?b:a):ws[ws.length-1];
   const u=unitOf(last), inc=incFor(id,u), w0=valOf(last);
@@ -424,6 +425,24 @@ function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCas
   t=t.replace(/\d+(?:[.,]\d+)?/g," ").replace(/\b(kg|kili|chili|lbs?|libbre|rip\w*|reps?|rir|x|per|e|con|serie|set|poi|la|il|lo|le|a|di|al|su)\b/g," ").replace(/[×*@,.;:+\-–\/()]/g," ");
   return t.split(/\s+/).filter(w=>/[a-zà-ù]{3,}/.test(w)); }
 function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(/^[\s\d.,x×*kglbsrip]+/i,"").replace(/\s+/g," ").trim().slice(0,120):""; }
+function logDrop(pairs,text){
+  const lbTxt=/\b(lbs?|libbr\w*|pounds?)\b/i.test(text), kgTxt0=/\bkg\b/i.test(text);
+  const lp=lastPerf(item()[0]), lu=lp&&lp.sets.length&&lp.sets[lp.sets.length-1].u==="lb"?"lb":null;
+  const u=pairs.find(x=>x.unit)?.unit || (lbTxt?"lb":kgTxt0?"kg":(lu||prefUnit()));
+  const rm=text.match(/\brir\s*(\d(?:[.,]5)?)|(\d(?:[.,]5)?)\s*rir\b|@\s*(\d)/i); const rir=rm?+(rm[1]||rm[2]||rm[3]).replace(",","."):(FAIL_RE.test(text)?0:0);
+  const drop=pairs.map(x=>({kg:toKg(x.kg,u),...(u==="lb"?{v:x.kg}:{}),reps:x.reps}));
+  const tot=drop.reduce((a,d)=>a+d.reps,0);
+  const i=st.cur.exIdx, sets=setsOf(i), n=item()[1], ws=workSets(i), extra=ws.length>=n;
+  const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo:"drop set",t:Date.now(),...(extra?{extra:true}:{})};
+  sets.push(set); save();
+  bot(`${extra?"Drop set extra":"Serie "+(ws.length+1)+"/"+n+" · drop set"} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.<br><span class="muted">Conta come una serie. Il carico consigliato per la prossima volta resta basato sulle serie normali.</span>`);
+  const id=item()[0], it=item(), rest=it[4];
+  if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
+    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
+    afterExercise(i,rest); }
+  else startTimer(rest);
+  drawExbar(); drawTop(); drawChips();
+}
 async function onSend(text){
   text=text.trim(); if(!text||!st.cur) return;
   unlockAudio(); user(text);
@@ -459,6 +478,10 @@ async function onSend(text){
 
   const p=parseSet(text);
   // modalità "tutto a Gemini": l'AI interpreta anche le serie; senza rete si torna al riconoscimento locale
+  // drop set: più carichi senza pausa nella stessa serie ("lbs 165x3 154x4 143x4 132x4 15 rep totali")
+  if(!isQuestion(t) && !isTimeIt(item())){ const pairs=setPairs(text);
+    const kw=/\bdrop|scalar|continu|stripp|senza paus|\btotal/i.test(text), dec=pairs.length>=2&&pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg);
+    if(pairs.length>=2 && dec && (kw || st.cur.dropMode)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
   // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
   if(!isQuestion(t) && !isTimeIt(item())){
     const pairs=setPairs(text), free=freeWords(text), fail=FAIL_RE.test(text);
@@ -1323,6 +1346,7 @@ function drawChips0(){
     html=(isTimeIt(it)?`<button class="chip acc" data-cmd="hold">▶ Avvia ${holdTxt(it)}</button><button class="chip acc" data-cmd="done">✓ Fatto</button>`:"")
       +`<button class="chip" data-cmd="undo">↶ Annulla</button>`
       +`<button class="chip ${st.cur.nextExtra?"acc":""}" data-cmd="extra">${st.cur.nextExtra?`⭐ Extra su ${esc((EX[curList()[extraIdx()??st.cur.exIdx][0]]||{n:""}).n.split(" ").slice(0,2).join(" "))} ✕`:"＋ Serie extra"}</button>`
+      +(isTimeIt(it)?"":`<button class="chip ${st.cur.dropMode?"acc":""}" data-cmd="drop">⬇ Drop set${st.cur.dropMode?" ✓":""}</button>`)
       +(isTimeIt(it)?"":`<button class="chip" data-cmd="unit">⚖ ${prefUnit()==="lb"?"Libbre (lb)":"Chili (kg)"} ⇄</button>`)
       +`<button class="chip" data-cmd="swap">🔁 Cambia esercizio</button>`
       +`<button class="chip" data-cmd="next">Esercizio successivo →</button>`
@@ -1334,7 +1358,7 @@ function drawChips0(){
   if(pend && pend.need==="reps"){ const [, ,lo]=item(), b=c.querySelector(`[data-say="${Math.max(1,lo-3)} rip"]`); c.scrollLeft=b?b.offsetLeft-c.offsetLeft-6:0; } else c.scrollLeft=0;
   $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rip RIR 2 — o fai una domanda";
   c.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>onSend(b.dataset.say));
-  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
+  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
         if(st.cur.nextExtra){ st.cur.nextExtra=false; save(); return drawChips(); }
         const i=st.cur.exIdx, t=(!setsOf(i).length && i>0) ? i-1 : i;   // esercizio appena iniziato: l'extra va su quello precedente
         st.cur.nextExtra={i:t}; st.cur.pending=null; save();
@@ -2028,7 +2052,7 @@ function mergeStats(h){
 function statsData(){
   const hs=allSessions().filter(h=>!isExtraSess(h.session)).map(mergeStats);
   const work=[]; // una riga per serie allenante
-  hs.forEach(h=>h.ex.forEach(e=>e.sets.forEach(s=>{ if(countsInStats(s)) work.push({h,ex:e.ex,s}); })));
+  hs.forEach(h=>h.ex.forEach(e=>e.sets.forEach(s=>{ if(countsInStats(s)) work.push({h,ex:e.ex,s:s.drop&&s.drop.length?{...s,kg:s.drop[0].kg,reps:s.drop[0].reps,v:s.drop[0].v}:s}); })));
   return {hs,work};
 }
 function openStats(sel){
