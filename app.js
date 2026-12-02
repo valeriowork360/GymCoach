@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "140";
+const APP_VERSION = "141";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2024,9 +2024,11 @@ function altHtml(orig,cur){
     list.filter(([a])=>a!==cur).map(([a,why])=>`<button class="li alt" data-alt="${esc(a)}"><span class="nm"><b>${esc(EX[a]?EX[a].n:a)}</b><br><span class="rx">${esc(why)}</span></span><span class="rx">${EX[a]&&EX[a].v.length?"▶ video":""}</span></button>`).join("")+
     `<h3 class="sec" style="margin:14px 2px 6px">Oppure scrivi un altro esercizio</h3>`;
 }
+/* nome normalizzato: minuscole, senza accenti, plurali inglesi semplici ("extensions" = "extension") */
+const exKey = n => String(n).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\(.*?\)/g," ").replace(/[^a-z0-9]+/g," ").trim().split(" ").map(w=>w.length>3?w.replace(/(es|s)$/,""):w).join(" ");
 function findOrCreateEx(name,timed,like){
-  const low=name.toLowerCase().trim();
-  const hit=Object.entries(EX).find(([,e])=>e.n.toLowerCase()===low) || Object.entries(EX).find(([,e])=>e.n.toLowerCase().includes(low)&&low.length>=5);
+  const low=name.toLowerCase().trim(), key=exKey(name);
+  const hit=Object.entries(EX).find(([,e])=>e.n.toLowerCase()===low) || Object.entries(EX).find(([id,e])=>!st.custom[id]&&exKey(e.n)===key) || Object.entries(EX).find(([,e])=>e.n.toLowerCase().includes(low)&&low.length>=5);
   if(hit) return hit[0];
   const id="cx_"+low.normalize("NFD").replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,30);
   const eqGuess=/manubr/i.test(name)?"db":/bilancier|smith|multipower|\bez\b/i.test(name)?"bb":/cav|carrucol|corda|pulley|face pull/i.test(name)?"cable":/dischi|hack|pendulum|t-bar|leg press|pressa/i.test(name)?"plate":/piegament|nordic|sissy|trazioni|iperestensioni|dip\b/i.test(name)?"machine":"machine";
@@ -2567,6 +2569,12 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
   st.history.forEach(h=>{ if(new Date(h.start).toISOString().slice(0,10)!=="2026-12-01") return;
     h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
+/* v141: esercizi personalizzati che sono doppioni di quelli di base (es. «Leg extensions» = Leg extension) → stesso esercizio */
+if(!st.mig141){ let n=0;
+  Object.keys(st.custom).forEach(cid=>{ const c=st.custom[cid]; if(!c||!c.n) return;
+    const base=Object.keys(EX).find(id=>id!==cid && !st.custom[id] && EX[id].kind!=="time" && exKey(EX[id].n0||EX[id].n)===exKey(c.n));
+    if(base){ n+=mergeExInto(cid,base)||0; recomputeSugg(base); } });
+  st.mig141=true; save(); if(n) setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 if(!st.mig123 && EX.cx_seated_row){ let ch=false;
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex==="cable_row"){ e.ex="cx_seated_row"; ch=true; } }));
   if(st.cur&&st.cur.subs) Object.keys(st.cur.subs).forEach(k=>{ const id=st.cur.subs[k];
