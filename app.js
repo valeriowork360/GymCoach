@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "139";
+const APP_VERSION = "140";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2417,6 +2417,16 @@ function drawExStats(id){
   const arr=(d,a,b,f)=>d==null?`<span class="muted">—</span>`:`<span style="color:${d>0?"#3ddc97":d<0?"#ff5b5b":"#8a8f98"}">${d>0?"▲":d<0?"▼":"="} ${f(a)}${d!==0?` <span class="xs">(${d>0?"+":""}${f(a-b)})</span>`:""}</span>`;
   const f1=v=>kgTxt(Math.round(v*10)/10), fr=v=>String(v);
   const progRows=prog.slice().sort((a,b)=>b.p.t-a.p.t).map(r=>`<tr><td>${dateTxt(r.p.t)}${split&&r.m!=="all"?`<br><span class="xs muted">${esc(r.m)}</span>`:""}</td><td>${esc(setTxt(r.p.s))}</td><td>${r.q?arr(r.dw,r.p.w,r.q.w,f1):f1(r.p.w)}</td><td>${r.q?arr(r.dr,r.p.s.reps,r.q.s.reps,fr):r.p.s.reps}</td><td>${r.q?arr(r.dv,r.p.v,r.q.v,v=>Math.round(v*10)/10):Math.round(r.p.v)}</td></tr>`);
+  // catena compatta: primo carico × rip, poi solo cosa è cambiato rispetto alla seduta prima
+  const chainOf=m=>{ const ps=pts.filter(p=>p.m===m).sort((a,b)=>a.t-b.t); if(!ps.length) return "";
+    const one=(p,q)=>{ const s0=p.s, u=unitOf(s0);
+      if(!q) return {t:`${wTxt(valOf(s0),u)} × ${s0.reps}`,c:"#e8eaed"};
+      const sq=q.s, sameU=unitOf(sq)===u, dW=sameU?valOf(s0)-valOf(sq):(u==="lb"?(s0.kg-sq.kg)/0.45359237:s0.kg-sq.kg), dR=(s0.reps||0)-(sq.reps||0);
+      const parts=[]; if(Math.abs(dW)>=0.05) parts.push(`${dW>0?"+":"−"}${kgTxt(Math.round(Math.abs(dW)*10)/10)} ${u}`); if(dR) parts.push(`${dR>0?"+":"−"}${Math.abs(dR)} rep`);
+      const r=prog.find(z=>z.p===p), c=r&&r.dv>0?"#3ddc97":r&&r.dv<0?"#ff5b5b":"#8a8f98";
+      return {t:parts.length?parts.join(" "):"=",c}; };
+    return `<div class="chain">${ps.map((p,k)=>{ const o=one(p,ps[k-1]); return `${k?`<span class="ca">→</span>`:""}<span class="cc" style="border-color:${o.c};color:${o.c}" title="${esc(dateTxt(p.t)+" · "+setTxt(p.s))}"><b>${esc(o.t)}</b><i>${dateTxt(p.t)}</i></span>`; }).join("")}</div>`; };
+  const chainHtml=`<div class="card2"><div class="muted xs" style="margin:6px 0 4px">Progressione seduta dopo seduta (serie migliore): il primo è il punto di partenza, poi solo cosa cambia. <span style="color:#3ddc97">verde</span> = più forte, <span style="color:#ff5b5b">rosso</span> = meno, grigio = pari.</div>${machines.slice(0,3).map(m=>(machines.length>1?`<div class="xs" style="margin-top:6px">${esc(labOf(m))}</div>`:"")+chainOf(m)).join("")}</div>`;
   const upN=prog.filter(r=>r.dv>0).length, dnN=prog.filter(r=>r.dv<0).length, eqN=prog.filter(r=>r.q&&r.dv===0).length;
   const progHtml=`<details class="tbl" open><summary>Seduta per seduta: è migliorato? <span class="xs">(<span style="color:#3ddc97">▲ ${upN}</span> · <span style="color:#8a8f98">= ${eqN}</span> · <span style="color:#ff5b5b">▼ ${dnN}</span>)</span></summary>
     <p class="muted xs" style="margin:4px 0">Serie migliore di ogni seduta confrontata con la seduta precedente: carico (kg, ${modeTxt}), ripetizioni e forza stimata (e1RM). Più carico con meno ripetizioni può comunque essere un progresso: guarda l'e1RM.</p>
@@ -2430,7 +2440,7 @@ function drawExStats(id){
   box.innerHTML=`${ctrls}<p class="muted" style="margin:8px 0 2px">${expl}</p>${legend}<div class="chartwrap">${svg}<div class="tip" id="stTip" hidden></div></div>
     <div class="kv"><span>Ultima seduta</span><b>${dateTxt(lastP.t)} · ${esc(setTxt(lastP.s))}</b></div>
     ${machines.slice(0,3).map(m=>`<div class="kv"><span>Record ${esc(m==="all"||m==="—"?"":m)}</span><b>${Math.round(best[m].v)} kg e1RM · ${esc(setTxt(best[m].s))} · ${dateTxt(best[m].t)}</b></div>`).join("")}
-    ${note&&note.ref?`<p class="note">📌 ${esc(note.ref)}</p>`:""}${progHtml}${tableHtml}`;
+    ${note&&note.ref?`<p class="note">📌 ${esc(note.ref)}</p>`:""}${chainHtml}${progHtml}${tableHtml}`;
   box.querySelectorAll(".hit").forEach(c=>c.onclick=ev=>{ const p=pts[+c.dataset.p], tip=$("#stTip");
     tip.innerHTML=`<b>${dateTxt(p.t)} · ${esc(p.h.session)}</b><br>${esc(setTxt(p.s))}<br>${esc(p.s.m||"")}<br>≈ ${kgTxt(Math.round(p.w*10)/10)} kg ${modeTxt} · e1RM ${p.v.toFixed(1)} kg${(()=>{ const r=prog.find(z=>z.p===p); return r&&r.q?`<br>vs ${dateTxt(r.q.t)}: carico ${r.dw>0?"▲":r.dw<0?"▼":"="} · rip ${r.dr>0?"▲":r.dr<0?"▼":"="} · e1RM ${r.dv>0?"▲":r.dv<0?"▼":"="}`:""; })()}`;
     tip.hidden=false; const r=box.querySelector(".chartwrap").getBoundingClientRect(), cr=c.getBoundingClientRect();
