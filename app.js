@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "138";
+const APP_VERSION = "139";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2408,7 +2408,19 @@ function drawExStats(id){
   machines.slice().reverse().forEach(m=>{ const ps=pts.filter(p=>p.m===m).sort((a,b)=>a.t-b.t), c=colOf(m);
     if(ps.length>1) svg+=`<polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${ps.map(p=>`${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ")}"/>`;
     ps.forEach(p=>{ const k=pts.indexOf(p); svg+=`<circle cx="${x(p.t)}" cy="${y(p.v)}" r="4.5" fill="${c}" stroke="#17191c" stroke-width="2"/><circle cx="${x(p.t)}" cy="${y(p.v)}" r="13" fill="transparent" class="hit" data-p="${k}"/>`; }); });
+  // confronto con la seduta precedente (stessa linea): carico, ripetizioni, e1RM
+  const prog=[]; machines.forEach(m=>{ const ps=pts.filter(p=>p.m===m).sort((a,b)=>a.t-b.t); ps.forEach((p,k)=>{ const q=ps[k-1]; prog.push({p,q,m}); }); });
+  const sgn=(a,b,eps)=>a>b+eps?1:a<b-eps?-1:0;
+  prog.forEach(r=>{ if(!r.q) return; r.dw=sgn(r.p.w,r.q.w,0.05); r.dr=sgn(r.p.s.reps,r.q.s.reps,0); r.dv=sgn(r.p.v,r.q.v,0.25); });
+  if(pts.length<=24) prog.forEach(r=>{ if(!r.q) return; const c=r.dv>0?"#3ddc97":r.dv<0?"#ff5b5b":"#8a8f98"; svg+=`<text x="${x(r.p.t)}" y="${y(r.p.v)-9}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:${c}">${r.dv>0?"▲":r.dv<0?"▼":"="}</text>`; });
   svg+=`</svg>`;
+  const arr=(d,a,b,f)=>d==null?`<span class="muted">—</span>`:`<span style="color:${d>0?"#3ddc97":d<0?"#ff5b5b":"#8a8f98"}">${d>0?"▲":d<0?"▼":"="} ${f(a)}${d!==0?` <span class="xs">(${d>0?"+":""}${f(a-b)})</span>`:""}</span>`;
+  const f1=v=>kgTxt(Math.round(v*10)/10), fr=v=>String(v);
+  const progRows=prog.slice().sort((a,b)=>b.p.t-a.p.t).map(r=>`<tr><td>${dateTxt(r.p.t)}${split&&r.m!=="all"?`<br><span class="xs muted">${esc(r.m)}</span>`:""}</td><td>${esc(setTxt(r.p.s))}</td><td>${r.q?arr(r.dw,r.p.w,r.q.w,f1):f1(r.p.w)}</td><td>${r.q?arr(r.dr,r.p.s.reps,r.q.s.reps,fr):r.p.s.reps}</td><td>${r.q?arr(r.dv,r.p.v,r.q.v,v=>Math.round(v*10)/10):Math.round(r.p.v)}</td></tr>`);
+  const upN=prog.filter(r=>r.dv>0).length, dnN=prog.filter(r=>r.dv<0).length, eqN=prog.filter(r=>r.q&&r.dv===0).length;
+  const progHtml=`<details class="tbl" open><summary>Seduta per seduta: è migliorato? <span class="xs">(<span style="color:#3ddc97">▲ ${upN}</span> · <span style="color:#8a8f98">= ${eqN}</span> · <span style="color:#ff5b5b">▼ ${dnN}</span>)</span></summary>
+    <p class="muted xs" style="margin:4px 0">Serie migliore di ogni seduta confrontata con la seduta precedente: carico (kg, ${modeTxt}), ripetizioni e forza stimata (e1RM). Più carico con meno ripetizioni può comunque essere un progresso: guarda l'e1RM.</p>
+    <table class="stt"><thead><tr><th>Data</th><th>Serie migliore</th><th>Carico</th><th>Rip</th><th>e1RM</th></tr></thead><tbody>${progRows.join("")}</tbody></table></details>`;
   const legend=`<div class="legend">${machines.slice(0,3).map(m=>`<span><i style="background:${colOf(m)}"></i>${esc(labOf(m))}</span>`).join("")}${machines.length>3?`<span><i style="background:${OTHER_COL}"></i>Altre ${machines.length-3} macchine</span>`:""}</div>`;
   const best={}; pts.forEach(p=>{ if(!best[p.m]||p.v>best[p.m].v) best[p.m]=p; });
   const lastP=pts.slice().sort((a,b)=>b.t-a.t)[0];
@@ -2418,9 +2430,9 @@ function drawExStats(id){
   box.innerHTML=`${ctrls}<p class="muted" style="margin:8px 0 2px">${expl}</p>${legend}<div class="chartwrap">${svg}<div class="tip" id="stTip" hidden></div></div>
     <div class="kv"><span>Ultima seduta</span><b>${dateTxt(lastP.t)} · ${esc(setTxt(lastP.s))}</b></div>
     ${machines.slice(0,3).map(m=>`<div class="kv"><span>Record ${esc(m==="all"||m==="—"?"":m)}</span><b>${Math.round(best[m].v)} kg e1RM · ${esc(setTxt(best[m].s))} · ${dateTxt(best[m].t)}</b></div>`).join("")}
-    ${note&&note.ref?`<p class="note">📌 ${esc(note.ref)}</p>`:""}${tableHtml}`;
+    ${note&&note.ref?`<p class="note">📌 ${esc(note.ref)}</p>`:""}${progHtml}${tableHtml}`;
   box.querySelectorAll(".hit").forEach(c=>c.onclick=ev=>{ const p=pts[+c.dataset.p], tip=$("#stTip");
-    tip.innerHTML=`<b>${dateTxt(p.t)} · ${esc(p.h.session)}</b><br>${esc(setTxt(p.s))}<br>${esc(p.s.m||"")}<br>≈ ${kgTxt(Math.round(p.w*10)/10)} kg ${modeTxt} · e1RM ${p.v.toFixed(1)} kg`;
+    tip.innerHTML=`<b>${dateTxt(p.t)} · ${esc(p.h.session)}</b><br>${esc(setTxt(p.s))}<br>${esc(p.s.m||"")}<br>≈ ${kgTxt(Math.round(p.w*10)/10)} kg ${modeTxt} · e1RM ${p.v.toFixed(1)} kg${(()=>{ const r=prog.find(z=>z.p===p); return r&&r.q?`<br>vs ${dateTxt(r.q.t)}: carico ${r.dw>0?"▲":r.dw<0?"▼":"="} · rip ${r.dr>0?"▲":r.dr<0?"▼":"="} · e1RM ${r.dv>0?"▲":r.dv<0?"▼":"="}`:""; })()}`;
     tip.hidden=false; const r=box.querySelector(".chartwrap").getBoundingClientRect(), cr=c.getBoundingClientRect();
     tip.style.left=Math.min(r.width-170,Math.max(0,cr.left-r.left-80))+"px"; tip.style.top=Math.max(0,cr.top-r.top-78)+"px"; });
   box.querySelector(".chartwrap").addEventListener("click",ev=>{ if(!ev.target.classList.contains("hit")) $("#stTip").hidden=true; });
