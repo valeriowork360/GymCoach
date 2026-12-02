@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "137";
+const APP_VERSION = "138";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -153,11 +153,12 @@ const setWB0  = s => { const w=setW(s); if(s.kg==null) return w; const lb=/\blb\
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
 function dropTxt(s){ const u=s.u==="lb"?"lb":"kg"; return s.drop.map(d=>kgTxt(u==="lb"?d.v:d.kg)).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip`; }
-function setTxt(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
+function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
+function setTxt0(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
 function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo&&!s.drop?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
 function perfTxt(sets){ const ws=sets.filter(s=>!s.extra); if(ws.length && ws[0].sec!=null) return `${ws.length} giri da ${ws[0].sec} s`; return ws.map(setTxt).join(" · "); }
-function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw,drop,tipo,note,rt,rr,m}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{})}:{}),...(drop&&drop.length?{drop}:{}),...(tipo?{tipo}:{}),...(note?{note}:{}),...(rt?{rt}:{}),...(rr?{rr}:{}),...(m?{m}:{}),...(extra?{extra:true}:{})}; }
+function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw,drop,tipo,note,rt,rr,m,pr}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{})}:{}),...(drop&&drop.length?{drop}:{}),...(tipo?{tipo}:{}),...(note?{note}:{}),...(rt?{rt}:{}),...(rr?{rr}:{}),...(m?{m}:{}),...(pr&&pr.length?{pr}:{}),...(extra?{extra:true}:{})}; }
 const isTimeIt = it => !!(it && EX[it[0]].kind==="time");
 const rirTxt = r => r==null ? "?" : r%1 ? `${Math.floor(r)}–${Math.ceil(r)}` : String(r);
 /* serie che contano nei grafici: allenanti + extra vere (non riscaldamento, avvicinamento o prove) */
@@ -427,6 +428,25 @@ function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCas
   t=t.replace(/\d+(?:[.,]\d+)?/g," ").replace(/\b(kg|kili|chili|lbs?|libbre|rip\w*|reps?|rir|x|per|e|con|serie|set|poi|la|il|lo|le|a|di|al|su)\b/g," ").replace(/[×*@,.;:+\-–\/()]/g," ");
   return t.split(/\s+/).filter(w=>/[a-zà-ù]{3,}/.test(w)); }
 function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(/^[\s\d.,x×*kglbsrip]+/i,"").replace(/\s+/g," ").trim().slice(0,120):""; }
+/* record personali: 🏆 nuovo massimale stimato (e1RM), 🏅 carico più alto mai usato o più ripetizioni con quel carico */
+function prBest(id,exclude){
+  let e=0,kg=0,repsAt={}; const add=x=>{ if(!x||x.sec!=null||x.drop||x.kg==null||!x.reps) return; const v=e1(x)||0; if(v>e) e=v; if(x.kg>kg) kg=x.kg; const k=Math.round(x.kg*10)/10; repsAt[k]=Math.max(repsAt[k]||0,x.reps); };
+  st.history.forEach(h=>h.ex.forEach(z=>{ if(z.ex===id) z.sets.forEach(add); }));
+  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x!==exclude) add(x); }); });
+  return {e,kg,repsAt,any:e>0};
+}
+function prCheck(id,set,i){
+  if(set.drop||set.sec!=null||set.kg==null||!set.reps) return "";
+  const b=prBest(id,set); if(!b.any) return "";            // prima volta: niente record da battere
+  const v=e1(set)||0, k=Math.round(set.kg*10)/10, out=[];
+  if(v>b.e+0.05) out.push(`🏆 <b>Nuovo record!</b> Massimale stimato ${kgTxt(Math.round(v*10)/10)} kg (prima ${kgTxt(Math.round(b.e*10)/10)} kg).`);
+  if(set.kg>b.kg+0.05) out.push(`🏅 <b>Carico più alto di sempre</b> su questo esercizio: ${setW(set)}.`);
+  else if(b.repsAt[k]!=null && set.reps>b.repsAt[k]) out.push(`🏅 <b>Più ripetizioni di sempre</b> con ${setW(set)}: ${set.reps} (prima ${b.repsAt[k]}).`);
+  if(!out.length) return "";
+  set.pr=out.map(x=>x.startsWith("🏆")?"e1rm":x.includes("Carico")?"kg":"reps"); save();
+  try{ navigator.vibrate&&navigator.vibrate([80,60,160]); }catch(e){}
+  return `<div class="prbox">${out.join("<br>")}</div>`;
+}
 function logDrop(pairs,text){
   const lbTxt=/\b(lbs?|libbr\w*|pounds?)\b/i.test(text), kgTxt0=/\bkg\b/i.test(text);
   const lp=lastPerf(item()[0]), lu=lp&&lp.sets.length&&lp.sets[lp.sets.length-1].u==="lb"?"lb":null;
@@ -563,6 +583,7 @@ function logSet(p){
     txt+=`<br>Recupero ${restTxt(rest)}.`;
     txt+=quickWeights(id, c.v==="ok"||c.w==null?val:c.w, u);
   }
+  const pr=prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);

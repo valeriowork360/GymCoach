@@ -649,3 +649,6 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .m-col.duo #mTile2{height:calc((var(--fh) - 28px) * (1 - var(--ms,.5)))}
 .lacts{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
 .cwbox:empty{display:none}
+/* v138 record personali */
+.msg .prbox{background:linear-gradient(135deg,#3a2f05,#1f2a10);border:1px solid #e6c34a;border-radius:12px;padding:8px 10px;margin:0 0 8px;color:#ffe58a;font-size:15px;animation:prpop .5s ease-out}
+@keyframes prpop{0%{transform:scale(.85);opacity:0}70%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}
