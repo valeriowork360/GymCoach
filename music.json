@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T10:54:49+00:00",
+ "updated": "2026-12-05T19:23:55+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1065,6 +1065,12 @@
    "id": "UCRCWJCFoZUvkkWzIqzfBy6g",
    "videos": [
     {
+     "id": "ySPD60VySFA",
+     "title": "La Finlandia si prepara davvero alla guerra con la Russia?",
+     "dur": 1646,
+     "date": "2026-12-05T11:29:38+00:00"
+    },
+    {
      "id": "0Kl-3DepV-o",
      "title": "Perché paghiamo sempre di più per possedere sempre meno",
      "dur": 1367,
@@ -1129,12 +1135,6 @@
      "title": "Se l'IA ci ruberà il lavoro, come ci guadagneremo da vivere?",
      "dur": 1372,
      "date": "2026-10-24T10:33:17+00:00"
-    },
-    {
-     "id": "CNVW3ol8r_o",
-     "title": "Il fascismo più fanatico d'Europa: la Guardia di Ferro romena",
-     "dur": 2691,
-     "date": "2026-10-20T10:20:46+00:00"
     }
    ]
   },
@@ -1845,6 +1845,12 @@
    "id": "UCVVX-7tHff75fRAEEEnZiAQ",
    "videos": [
     {
+     "id": "7Ha_xNbEljk",
+     "title": "Claude’s New Feature Changes AI Trading Forever.. (full guide)",
+     "dur": 977,
+     "date": "2026-12-05T16:55:53+00:00"
+    },
+    {
      "id": "PXFkyJP2xCc",
      "title": "7 Viral Claude Trading Repos I Can’t Live Without (full guide)",
      "dur": 1208,
@@ -1909,12 +1915,6 @@
      "title": "Jev + Claude Opus 5.5 = The Most Powerful AI Trading Bot Ever",
      "dur": 1132,
      "date": "2026-09-24T15:24:35+00:00"
-    },
-    {
-     "id": "sNy_ql7pJQ0",
-     "title": "How I Made My AI Trading Bot Invest Like Warren Buffett (full guide)",
-     "dur": 722,
-     "date": "2026-09-22T21:43:13+00:00"
     }
    ]
   },
