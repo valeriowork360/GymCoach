@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T01:55:24+00:00",
+ "updated": "2026-12-05T10:54:49+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "WN0ZZuIJo1I",
+     "title": "Nod, l'agente personale open source [tutorial semplice]",
+     "dur": 855,
+     "date": "2026-12-05T07:00:01+00:00"
+    },
+    {
      "id": "41lGD_7uEok",
      "title": "CEO di Cosmico parla del futuro del lavoro [Francesco Marino]",
      "dur": 2471,
@@ -1363,12 +1369,6 @@
      "title": "Faccio girare Qwen sul mio portatile (grazie a un italiano)",
      "dur": 850,
      "date": "2026-11-18T07:00:05+00:00"
-    },
-    {
-     "id": "Lh6HDm99S6k",
-     "title": "5 trend AI da tenere d'occhio per il 2027",
-     "dur": 984,
-     "date": "2026-11-16T07:00:02+00:00"
     }
    ]
   },
@@ -3171,6 +3171,12 @@
    "id": "UCyeE5RmrX5foJY_wGX-YPqA",
    "videos": [
     {
+     "id": "v6xzOOk8kxs",
+     "title": "🚨 CAPITOLAZIONE TOTALE.. BITCOIN / ALTCOINS: COSA MI ASPETTO ORA",
+     "dur": 620,
+     "date": "2026-12-05T07:13:55+00:00"
+    },
+    {
      "id": "4SVHKPJBRjA",
      "title": "🚨 URGENTE: E' FINITA... IL MONDO NON SARA' PIU' COME PRIMA...",
      "dur": 617,
@@ -3235,12 +3241,6 @@
      "title": "🚨 IL CICLO E' PARTITO... BITCOIN - ALTCOINS : LA STORIA SI RIPETE",
      "dur": 757,
      "date": "2026-11-12T10:59:24+00:00"
-    },
-    {
-     "id": "LzudBmCUS4w",
-     "title": "🚨 CROLLO E ULTIMA POSSIBILITA'... BITCOIN: ORA O MAI PIU' ... Cosa SUCCEDE",
-     "dur": 694,
-     "date": "2026-11-09T16:20:25+00:00"
     }
    ]
   },
