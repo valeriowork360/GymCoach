@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-06T08:59:03+00:00",
+ "updated": "2026-12-06T18:00:31+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1143,6 +1143,18 @@
    "id": "UCNg4RDHGls-HpbV10kWPlsw",
    "videos": [
     {
+     "id": "tM-kD2B0Yxc",
+     "title": "Una settimana per un’idea. E se la curiosità fosse un prodotto?",
+     "dur": 0,
+     "date": "2026-12-06T14:25:09+00:00"
+    },
+    {
+     "id": "Ilqq01Qnqao",
+     "title": "Vuoi Aprire Un Business Dopo L’Università? Guarda Questo Video",
+     "dur": 2985,
+     "date": "2026-12-06T12:30:16+00:00"
+    },
+    {
      "id": "iA_znIXB1Zg",
      "title": "Hanno Umiliato Il CEO Di Nvidia Jensen Huang In Diretta",
      "dur": 1229,
@@ -1201,18 +1213,6 @@
      "title": "Il Vero Motivo Per Cui Nessuno Ti Paga",
      "dur": 2767,
      "date": "2026-11-15T12:10:10+00:00"
-    },
-    {
-     "id": "1mmg--lvmoQ",
-     "title": "Parliamo Dello Scandalo Di Nvidia",
-     "dur": 677,
-     "date": "2026-11-13T12:30:09+00:00"
-    },
-    {
-     "id": "9vRbnnIHA_Q",
-     "title": "Come capire se la tua idea vende prima di costruirla",
-     "dur": 1607,
-     "date": "2026-11-09T13:15:05+00:00"
     }
    ]
   },
@@ -3327,6 +3327,12 @@
    "id": "UC1e1Xt2nsUy9lqP_R7ES5yA",
    "videos": [
     {
+     "id": "EcJloHQ92T8",
+     "title": "Ho Testato l'AI Senza CENSURE in LOCALE... E Dovresti Farlo Anche Tu",
+     "dur": 731,
+     "date": "2026-12-06T12:37:17+00:00"
+    },
+    {
      "id": "tvauJOmcqxM",
      "title": "Ho Testato i 4 Migliori OCR GRATUITI (Ecco il Migliore)",
      "dur": 1038,
@@ -3391,12 +3397,6 @@
      "title": "Come ho Trasformato Claude nel Mio ASSISTENTE PERSONALE (Fish Audio 2.1 Pro)",
      "dur": 953,
      "date": "2026-10-03T11:55:04+00:00"
-    },
-    {
-     "id": "1V-NhYg1BTc",
-     "title": "Anthropic ha Appena RIVELATO Come Scrivere i Prompt AL MEGLIO (Guida Completa)",
-     "dur": 1377,
-     "date": "2026-09-26T10:22:02+00:00"
     }
    ]
   },
@@ -3483,6 +3483,12 @@
    "id": "UCbMlkb79E12CwveGAtdFj-A",
    "videos": [
     {
+     "id": "lM-fTmwAf-E",
+     "title": "L’IA ha davvero rotto la crittografia? L’ho chiesto al crittografo più forte che conosco",
+     "dur": 4841,
+     "date": "2026-12-06T16:07:15+00:00"
+    },
+    {
      "id": "_sgPpClVXyk",
      "title": "Dopo Riemann la matematica è finita? l'ho chiesto al matematico più forte che conosco",
      "dur": 3071,
@@ -3547,12 +3553,6 @@
      "title": "Kimi K3.1 Pro: Cosa Succede se gli Hacker Usano Questa AI?",
      "dur": 1619,
      "date": "2026-10-24T07:00:04+00:00"
-    },
-    {
-     "id": "Lm0-BvHMIIA",
-     "title": "Proponi questo strumento AI al tuo capo (ti farà tech lead in 2 minuti)",
-     "dur": 951,
-     "date": "2026-10-23T12:58:25+00:00"
     }
    ]
   },
