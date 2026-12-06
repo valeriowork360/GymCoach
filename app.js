@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "141";
+const APP_VERSION = "142";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -421,7 +421,7 @@ function introTimed(){
 /* ---------------- gestione input ---------------- */
 /* più serie nello stesso messaggio ("36x5 30x5") e note libere ("ha ceduto la presa") */
 const FAIL_RE=/ced(ut|iment)|presa|non ce l|fallit|esaust|crampo|non riuscivo|non sono riuscito|mollat/i;
-function setPairs(text){ const out=[]; const re=/(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)?\s*[x×*]\s*(\d+)(?![\d.,])/gi; let m;
+function setPairs(text){ const out=[]; const re=/(\d+(?:[.,]\d+)?)\s*(kg|lbs?|libbre)?\s*[x×*]\s*(?:rep[a-z]*|rip[a-z]*)?\s*(\d+)(?![\d.,])/gi; let m;
   while((m=re.exec(text))) out.push({kg:+m[1].replace(",","."),unit:m[2]?(/^l/i.test(m[2])?"lb":"kg"):null,reps:+m[3]}); return out; }
 function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCase()+" ";
   if(ex){ [EX[ex].n,EX[ex].n0].filter(Boolean).forEach(n=>t=t.split(n.toLowerCase()).join(" ")); }
@@ -507,6 +507,10 @@ async function onSend(text){
   // drop set: più carichi senza pausa nella stessa serie ("lbs 165x3 154x4 143x4 132x4 15 rep totali")
   if(!isQuestion(t) && !isTimeIt(item())){ const pairs=setPairs(text);
     const kw=/\bdrop|scalar|continu|stripp|senza paus|\btotal/i.test(text), dec=pairs.length>=2&&pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg);
+    if(pairs.length===2 && dec && !kw && !st.cur.dropMode && !/rir|@/i.test(text)){
+      st.cur.pending={need:"dropOr2",text}; save();
+      bot(`Ho letto <b>${pairs.map(x=>x.kg+" × "+x.reps).join("</b> e <b>")}</b>. È un <b>drop set</b> (una serie senza pausa) o <b>due serie</b> separate?`);
+      return drawChips(); }
     if(pairs.length>=2 && ((dec && (kw || st.cur.dropMode || pairs.length>=3)) || pairs.length>=4 || (kw && /continu|senza paus|total/i.test(text)) || st.cur.dropMode)){ st.cur.dropMode=false; st.cur.pending=null; return logDrop(pairs,text); } }
   // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
   if(!isQuestion(t) && !isTimeIt(item())){
@@ -570,7 +574,7 @@ function logSet(p){
   if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
   st.cur.pending=null;
   const extra = ws.length>=n || !!st.cur.nextExtra; st.cur.nextExtra=false;
-  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{})};
+  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{})};
   { const a=adjOf(i); if(a.r>1||a.cw) adjustSet(set,a.r,a.cw); }   // carrucola / attacco: il numero sul pacco diventa carico reale
   sets.push(set); st.cur.undone=[]; save();
   const c=coachSet(it,set), num=ws.length+1, conv=u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(set.kg*10)/10)} kg)</span>`:"";
@@ -1393,7 +1397,8 @@ function drawChips(){
 function drawChips0(){
   const c=$("#chips"), pend=st.cur&&st.cur.pending;
   let html="";
-  if(pend && pend.need==="undoPrev") html=`<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
+  if(pend && pend.need==="dropOr2") html=`<button class="chip acc" data-cmd="asDrop">⬇ Drop set</button><button class="chip" data-cmd="as2">Due serie</button>`;
+  else if(pend && pend.need==="undoPrev") html= `<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
   else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button>`;
   else if(pend && pend.need==="rir") html=[0,1,1.5,2,2.5,3,4,5,6].map(v=>`<button class="chip ${v>=RIR_MIN&&v<=RIR_MAX?"acc":""}" data-say="RIR ${v}">RIR ${v%1?`${Math.floor(v)}/${Math.ceil(v)}`:v}</button>`).join("");
   else if(pend && pend.need==="reps"){ const [, ,lo,hi]=item(); for(let v=1;v<=Math.max(30,hi+10);v++) html+=`<button class="chip ${v>=lo&&v<=hi?"acc":""}" data-say="${v} rip">${v}</button>`; }
@@ -1415,7 +1420,8 @@ function drawChips0(){
   if(pend && pend.need==="reps"){ const [, ,lo]=item(), b=c.querySelector(`[data-say="${Math.max(1,lo-3)} rip"]`); c.scrollLeft=b?b.offsetLeft-c.offsetLeft-6:0; } else c.scrollLeft=0;
   $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rip RIR 2 — o fai una domanda";
   c.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>onSend(b.dataset.say));
-  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,redo:redoSet,undoYes:()=>undoSet(true),undoNo:()=>{ st.cur.pending=null; save(); sys("Ok, nessuna serie tolta."); drawChips(); },drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
+  c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,asDrop:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t) logDrop(setPairs(t),t); drawChips(); },
+    as2:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t){ const ps=setPairs(t), fail=FAIL_RE.test(t); ps.forEach((x,i)=>logSet({...x,rir:fail?0:null,note:""})); } drawChips(); },redo:redoSet,undoYes:()=>undoSet(true),undoNo:()=>{ st.cur.pending=null; save(); sys("Ok, nessuna serie tolta."); drawChips(); },drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
         if(st.cur.nextExtra){ st.cur.nextExtra=false; save(); return drawChips(); }
         const i=st.cur.exIdx, t=(!setsOf(i).length && i>0) ? i-1 : i;   // esercizio appena iniziato: l'extra va su quello precedente
         st.cur.nextExtra={i:t}; st.cur.pending=null; save();
@@ -2569,6 +2575,11 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
   st.history.forEach(h=>{ if(new Date(h.start).toISOString().slice(0,10)!=="2026-12-01") return;
     h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
+/* v142: Cybex row — fino al 07/11 era una macchina a dischi (carico per lato), dall'08/11 è a pacco pesi: macchine separate nei grafici */
+if(!st.mig142){ const lim=Date.parse("2026-11-08T00:00:00+07:00");
+  st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex!=="cs_row") return; e.sets.forEach(x=>{ if(h.start<lim){ if(!x.m || /27\/10/.test(x.m)) x.m="Row supporto petto a dischi (per lato)"; } else if(!x.m) x.m="Cybex row a pacco pesi"; }); }));
+  if(EX.cs_row) EX.cs_row.s="Schiena · macchina a pacco pesi (carico totale)";
+  recomputeSugg("cs_row"); st.mig142=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v141: esercizi personalizzati che sono doppioni di quelli di base (es. «Leg extensions» = Leg extension) → stesso esercizio */
 if(!st.mig141){ let n=0;
   Object.keys(st.custom).forEach(cid=>{ const c=st.custom[cid]; if(!c||!c.n) return;
