@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07T00:23:45+00:00",
+ "updated": "2026-12-07T08:40:08+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -597,6 +597,12 @@
    "id": "UCjnHdA1-dtgx4xVA9QjIz7g",
    "videos": [
     {
+     "id": "2H0NpSmin6M",
+     "title": "The Only Hip Flexor Routine You Need (20 Min. Mobility, Strength, Stretch)",
+     "dur": 1327,
+     "date": "2026-12-07T06:30:24+00:00"
+    },
+    {
      "id": "MnMR18Cv1YA",
      "title": "Level Up Your Shoulder Mobility With Ankle Weights (in 15 Minutes)",
      "dur": 921,
@@ -661,12 +667,6 @@
      "title": "10 Min. Daily Full Body Stretch for Mobility & Flexibility (No Talking)",
      "dur": 746,
      "date": "2026-10-29T06:30:35+00:00"
-    },
-    {
-     "id": "76e5vx_KbQw",
-     "title": "15 Min. Morning Mobility for a Deeper, Easier Squat",
-     "dur": 1070,
-     "date": "2026-10-26T06:30:35+00:00"
     }
    ]
   },
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "g-ueD6qd_y0",
+     "title": "Ecco perché non uso l'app di Claude (e cosa ti consiglio)",
+     "dur": 1252,
+     "date": "2026-12-07T07:00:13+00:00"
+    },
+    {
      "id": "WN0ZZuIJo1I",
      "title": "Nod, l'agente personale open source [tutorial semplice]",
      "dur": 855,
@@ -1363,12 +1369,6 @@
      "title": "Codice di condotta AI: cos'è e a cosa serve alle imprese [Arturo Dell'Isola]",
      "dur": 3087,
      "date": "2026-11-20T07:00:32+00:00"
-    },
-    {
-     "id": "_e8tlVrG_cw",
-     "title": "Faccio girare Qwen sul mio portatile (grazie a un italiano)",
-     "dur": 850,
-     "date": "2026-11-18T07:00:05+00:00"
     }
    ]
   },
@@ -1533,6 +1533,12 @@
    "id": "UCIb34uXDsfTq4PJKW0eztkA",
    "videos": [
     {
+     "id": "hotZx2P6Lhs",
+     "title": "Bitcoin: The Cycle Is Repeating (Crypto Roadmap for 2027)",
+     "dur": 2143,
+     "date": "2026-12-07T01:03:22+00:00"
+    },
+    {
      "id": "9dqZJ75Bdpg",
      "title": "Bitcoin Capitulation Is Calling (End of The 4-Year Cycle)",
      "dur": 1437,
@@ -1597,12 +1603,6 @@
      "title": "Market Panic Ending The Cycle… History Shows A Recession Is Next",
      "dur": 2535,
      "date": "2026-11-21T18:06:44+00:00"
-    },
-    {
-     "id": "IpQrqPil5xg",
-     "title": "Last Time It Crashed Like This, The Markets Squeezed Them Out!",
-     "dur": 1379,
-     "date": "2026-11-18T02:08:21+00:00"
     }
    ]
   },
@@ -2080,7 +2080,7 @@
    "videos": [
     {
      "id": "QdeFByjpHbk",
-     "title": "AI Animation Just Got WAY Cheaper - MAGI-2 vs Seedance 2.5",
+     "title": "Don't Animate with Seedance 2.5 Until You Watch This...",
      "dur": 874,
      "date": "2026-12-04T18:58:50+00:00"
     },
