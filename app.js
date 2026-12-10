@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "142";
+const APP_VERSION = "143";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -363,6 +363,23 @@ $("#chat").addEventListener("click",ev=>{
   unlockAudio(); user(`${kgTxt(+v)} ${u}`); st.cur.pending=null;
   logSet({kg:+v,unit:u,unitOk:true,reps:null,rir:null});
 });
+/* tabella di una seduta passata (tutte le serie, extra/riscaldamento in grigio) */
+function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;
+  let t=`<div class="is warn">${title}</div>`;
+  t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c=ex?"":"wv";
+    return `<tr class="${ex?"xr":""}"><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
+  const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
+  if(foot) t+=`<div class="muted">${foot}</div>`;
+  return t;
+}
+/* seduta migliore di un esercizio: quella con il massimale stimato (e1RM) più alto tra le serie allenanti */
+function bestPerf(exId){
+  let best=null;
+  st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
+    e.sets.forEach(s=>{ if(s.extra||s.sec!=null||s.kg==null||!s.reps) return; const v=e1(s)||0;
+      if(!best || v>best.e+0.05) best={date:h.start,session:h.session,sets:e.sets,e:v,top:s}; }); });
+  return best;
+}
 function introExercise(){
   if(isTimeIt(item())) return introTimed();
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
@@ -380,12 +397,11 @@ function introExercise(){
   t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th><th>Rec.</th></tr>${Array.from({length:n},(_,k)=>{ const d=done[k];
     return d ? `<tr class="done"><td>${k+1} ✓</td><td>${esc(setW(d))}</td><td>${d.reps??"?"}</td><td>${d.rir??"?"}</td><td>${restTxt(rest)}</td></tr>`
              : `<tr><td>${k+1}</td><td>${g?(k===0?wTxt(g.v,g.u):"da confermare"):"—"}</td><td>${lo}–${hi}</td><td>${RIR_MIN}–${RIR_MAX}</td><td>${restTxt(rest)}</td></tr>`; }).join("")}</table>`;
-  // storico
-  if(p){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;   // tutte le serie, anche extra / riscaldamento (in grigio)
-    t+=`<div class="is warn">Storico — ${dateTxt(p.date)}${p.session?` · ${esc(p.session)}`:""}</div>`;
-    t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c=ex?"":"wv";
-      return `<tr class="${ex?"xr":""}"><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
-    const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
+  // storico: ultima seduta + seduta migliore
+  if(p){ t+=perfTableHtml(p,`Storico — ${dateTxt(p.date)}${p.session?` · ${esc(p.session)}`:""}`);
+    const b=bestPerf(id);
+    if(b && b.date!==p.date) t+=perfTableHtml(b,`🏆 Seduta migliore — ${dateTxt(b.date)}${b.session?` · ${esc(b.session)}`:""}`,`Miglior serie: ${esc(setWB(b.top))} × ${b.top.reps}${b.top.rir!=null?` @${rirTxt(b.top.rir)}`:""} · massimale stimato ${kgTxt(Math.round(b.e*10)/10)} kg`);
+    else if(b) t+=`<div class="muted">🏆 L'ultima seduta è anche la migliore di sempre su questo esercizio.</div>`;
   }
   if(xn && xn.ref) t+=`<div class="note">📌 ${esc(xn.ref)} <span class="muted">(${esc(xn.agg||"")})</span></div>`;
   // riscaldamento (solo proposto, non registrato)
