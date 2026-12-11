@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-10T09:49:16+00:00",
+ "updated": "2026-12-11T03:38:35+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1143,8 +1143,14 @@
    "id": "UCNg4RDHGls-HpbV10kWPlsw",
    "videos": [
     {
+     "id": "pTvA4SqwQm0",
+     "title": "Essere Odiato Da Un Branco Di Idioti È Il Prezzo Da Pagare Per Non Essere Uno Di Loro",
+     "dur": 853,
+     "date": "2026-12-10T16:11:25+00:00"
+    },
+    {
      "id": "aHCbmCao_1c",
-     "title": "Ho Lanciato Una Startup in 7 Giorni",
+     "title": "ChatGPT Ora Può Trovarti Online (Questo Cambia Tutto)",
      "dur": 1106,
      "date": "2026-12-08T16:20:29+00:00"
     },
@@ -1207,12 +1213,6 @@
      "title": "Vietare i Social Ai Minori? Ne Parlo Con L’AI",
      "dur": 780,
      "date": "2026-11-18T18:36:04+00:00"
-    },
-    {
-     "id": "XwwcP3XiTJA",
-     "title": "Il Vero Motivo Per Cui Nessuno Ti Paga",
-     "dur": 2767,
-     "date": "2026-11-15T12:10:10+00:00"
     }
    ]
   },
@@ -1533,6 +1533,12 @@
    "id": "UCIb34uXDsfTq4PJKW0eztkA",
    "videos": [
     {
+     "id": "6uPS_tBW8xg",
+     "title": "The Final Phase Is Here (Brace for 2008)",
+     "dur": 1793,
+     "date": "2026-12-11T02:15:57+00:00"
+    },
+    {
      "id": "W1S5TK3UtDI",
      "title": "The 2027 Financial Reset Has Begun",
      "dur": 1925,
@@ -1597,12 +1603,6 @@
      "title": "Bitcoin: This Is Why Price ISN'T Going Up (Double Bluff Low)",
      "dur": 1534,
      "date": "2026-11-27T01:45:47+00:00"
-    },
-    {
-     "id": "Zi_8bc0d6Xg",
-     "title": "The Shocking Gold & Silver Collapse: Worst in 50 Years",
-     "dur": 1707,
-     "date": "2026-11-26T02:23:31+00:00"
     }
    ]
   },
@@ -1610,6 +1610,12 @@
    "name": "Jeremy Lefebvre Makes Money",
    "id": "UC12lnsYNt8_VthTNOuOGTmQ",
    "videos": [
+    {
+     "id": "8K7Bq9MejhM",
+     "title": "1 in 27 year Market Move😳‼️",
+     "dur": 3000,
+     "date": "2026-12-10T22:37:42+00:00"
+    },
     {
      "id": "EDKHFut8smc",
      "title": "The 1 stock will change lives in 2027‼️",
@@ -1675,12 +1681,6 @@
      "title": "Tech Stocks Plunge, Here’s What’s Next",
      "dur": 2197,
      "date": "2026-10-30T20:13:50+00:00"
-    },
-    {
-     "id": "JMaLx81fnGs",
-     "title": "I Sold it all",
-     "dur": 3410,
-     "date": "2026-10-30T01:01:43+00:00"
     }
    ]
   },
@@ -2547,6 +2547,12 @@
    "id": "UCZp2KqGRkO1goEAaxX5Huyg",
    "videos": [
     {
+     "id": "deh2cCTT27I",
+     "title": "Conto Deposito al 4,5%: fai bene i calcoli per sceglierlo",
+     "dur": 1376,
+     "date": "2026-12-10T10:30:06+00:00"
+    },
+    {
      "id": "WIJeW9naqHo",
      "title": "Wall Street aperta 23 ore:i tuoi soldi rendono meno (cosi dicono)",
      "dur": 688,
@@ -2611,12 +2617,6 @@
      "title": "L'AI non ti farà PERDERE il lavoro,ma diminuirà il tuo Stipendio (fai questi calcoli)",
      "dur": 1033,
      "date": "2026-11-02T11:00:33+00:00"
-    },
-    {
-     "id": "V64tXlgVPzs",
-     "title": "Quanti mesi puoi vivere senza stipendio (meno di quanto pensi)",
-     "dur": 774,
-     "date": "2026-10-29T11:01:38+00:00"
     }
    ]
   },
@@ -2937,6 +2937,12 @@
    "id": "UC8oBIE88TrCD1b-gnVqXzgw",
    "videos": [
     {
+     "id": "xsjStTMa3zk",
+     "title": "ChatGPT Dots: 6 Livelli per Padroneggiarlo in 15 Minuti",
+     "dur": 908,
+     "date": "2026-12-10T16:30:18+00:00"
+    },
+    {
      "id": "UVZizvJtB1A",
      "title": "Hai un'AI Gratis e SENZA Internet in Tasca (e Non Lo Sai)",
      "dur": 1010,
@@ -3001,12 +3007,6 @@
      "title": "Dammi 13 Minuti e ti Insegno Gemini da Zero",
      "dur": 796,
      "date": "2026-11-12T16:30:17+00:00"
-    },
-    {
-     "id": "rtsu_XbSlRw",
-     "title": "Che DIAVOLO Sta Succedendo Dentro OpenAI?",
-     "dur": 1240,
-     "date": "2026-11-09T16:30:25+00:00"
     }
    ]
   },
@@ -3094,7 +3094,7 @@
    "videos": [
     {
      "id": "m-iWAMyBB3c",
-     "title": "Ho protetto il mio portafoglio dal crollo: ma non fare questo errore",
+     "title": "Il Mercato Crolla: come ho Protetto il portafoglio (evitando questo ERRORI)",
      "dur": 3470,
      "date": "2026-12-09T14:51:17+00:00"
     },
@@ -3327,6 +3327,12 @@
    "id": "UC1e1Xt2nsUy9lqP_R7ES5yA",
    "videos": [
     {
+     "id": "rLfgJmZFCQU",
+     "title": "Impara a Usare Claude Come il TOP 1% in 13 Minuti (Step by Step)",
+     "dur": 800,
+     "date": "2026-12-10T13:36:42+00:00"
+    },
+    {
      "id": "rXwCdn6NWUI",
      "title": "La VERITÀ Sul Company Brain Che NESSUNO Ti Dice",
      "dur": 1519,
@@ -3391,12 +3397,6 @@
      "title": "Ho Formato sull'AI un'Azienda da 1 MILIARDO (in 2 Giorni)",
      "dur": 1597,
      "date": "2026-10-22T11:22:18+00:00"
-    },
-    {
-     "id": "-aL_0NgNXOY",
-     "title": "Anthropic ha RIVELATO un Manuale per Costruire un'Azienda con l'AI",
-     "dur": 1552,
-     "date": "2026-10-17T13:25:42+00:00"
     }
    ]
   },
@@ -3404,6 +3404,12 @@
    "name": "Tiziano Tridico",
    "id": "UCY3TW6Oj67m6su5oiE80LwA",
    "videos": [
+    {
+     "id": "X7wppwYTocI",
+     "title": "Il Caso Peggiore per Bitcoin e Crypto con il Quantum Computer",
+     "dur": 709,
+     "date": "2026-12-10T12:00:07+00:00"
+    },
     {
      "id": "arIHCEqZzYE",
      "title": "Human vs AI",
@@ -3469,12 +3475,6 @@
      "title": "Ti spiego la Stablecoin Season",
      "dur": 2088,
      "date": "2026-11-11T12:40:44+00:00"
-    },
-    {
-     "id": "lW7n6-wBwFc",
-     "title": "SCANDALI NVIDIA e Paraguay. BTC Soffre ma Salva 🚨 CryptoMonday NEWS w45/'26",
-     "dur": 1419,
-     "date": "2026-11-09T11:00:06+00:00"
     }
    ]
   },
@@ -3482,6 +3482,12 @@
    "name": "Simone Rizzo",
    "id": "UCbMlkb79E12CwveGAtdFj-A",
    "videos": [
+    {
+     "id": "jk8hJyg7bTE",
+     "title": "L’AI ha craccato la crittografia?",
+     "dur": 0,
+     "date": "2026-12-10T15:40:11+00:00"
+    },
     {
      "id": "cypSNu8peA4",
      "title": "Ho scaricato Qwen 4 35B. Guarda cosa ci ho costruito sul mio PC",
@@ -3547,12 +3553,6 @@
      "title": "L’AI RISCRIVE un’altra AI: l’ho provato e funziona",
      "dur": 1560,
      "date": "2026-11-03T15:27:34+00:00"
-    },
-    {
-     "id": "nFxwqU3gCB8",
-     "title": "Ho collegato Claude Code alla mia vecchia Android TV: ecco cosa è successo",
-     "dur": 714,
-     "date": "2026-10-30T14:44:25+00:00"
     }
    ]
   },
@@ -3560,12 +3560,6 @@
    "name": "Rinascimento Culturale",
    "id": "UCqeIh2DOh4w4iXAGPFtb2Jw",
    "videos": [
-    {
-     "id": "tpOGr7w8lWs",
-     "title": "CREDIAMO CHE BASTI CAMBIARE PRESIDENTE",
-     "dur": 0,
-     "date": "2026-12-09T10:44:17+00:00"
-    },
     {
      "id": "UFMNrdZ7i28",
      "title": "Dario Fabbri: Il diluvio dopo la fine degli USA",
@@ -3631,6 +3625,12 @@
      "title": "Prof.Silvio Garattini: Nessun farmaco è innocuo",
      "dur": 2848,
      "date": "2026-01-04T19:45:06+00:00"
+    },
+    {
+     "id": "FKi71qHNLSs",
+     "title": "La p*dofilia nella Chiesa, spiegata da una teologa",
+     "dur": 4763,
+     "date": "2025-12-07T19:45:06+00:00"
     }
    ]
   },
