@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T21:03:28+00:00",
+ "updated": "2026-12-12T11:15:54+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -2781,6 +2781,12 @@
    "id": "UCPjNBjflYl0-HQtUvOx0Ibw",
    "videos": [
     {
+     "id": "Y5j_E1g_5r8",
+     "title": "GPT-6.3 Astra: How I’d Make Money With It",
+     "dur": 1467,
+     "date": "2026-12-12T04:20:30+00:00"
+    },
+    {
      "id": "oYPrhYiPaMY",
      "title": "Build a 1-Person Business with AI Agents",
      "dur": 2397,
@@ -2845,12 +2851,6 @@
      "title": "8 Businesses for the AI Age",
      "dur": 1328,
      "date": "2026-11-04T20:30:20+00:00"
-    },
-    {
-     "id": "67BmkptgTms",
-     "title": "The $1M+ Solo Grok Bot Business (Full Course)",
-     "dur": 2972,
-     "date": "2026-11-02T19:15:08+00:00"
     }
    ]
   },
@@ -3484,7 +3484,7 @@
    "videos": [
     {
      "id": "zmxV1lVpq5s",
-     "title": "L’italiano dietro Colibrì, il progetto AI da oltre 55.000 stelle su GitHub",
+     "title": "Voleva far girare un’AI enorme sul suo PC. Così è nato Colibrì",
      "dur": 4849,
      "date": "2026-12-11T18:55:53+00:00"
     },
@@ -3561,6 +3561,12 @@
    "id": "UCqeIh2DOh4w4iXAGPFtb2Jw",
    "videos": [
     {
+     "id": "NbttSfx_5rM",
+     "title": "Giulia Innocenzi: Cosa c'è dietro al tuo piatto?",
+     "dur": 0,
+     "date": "2026-12-11T13:49:28+00:00"
+    },
+    {
      "id": "UFMNrdZ7i28",
      "title": "Dario Fabbri: Il diluvio dopo la fine degli USA",
      "dur": 5442,
@@ -3625,12 +3631,6 @@
      "title": "Prof.Silvio Garattini: Nessun farmaco è innocuo",
      "dur": 2848,
      "date": "2026-01-04T19:45:06+00:00"
-    },
-    {
-     "id": "FKi71qHNLSs",
-     "title": "La p*dofilia nella Chiesa, spiegata da una teologa",
-     "dur": 4763,
-     "date": "2025-12-07T19:45:06+00:00"
     }
    ]
   },
