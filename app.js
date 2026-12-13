@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "143";
+const APP_VERSION = "144";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -446,10 +446,10 @@ function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCas
 function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(/^[\s\d.,x×*kglbsrip]+/i,"").replace(/\s+/g," ").trim().slice(0,120):""; }
 /* record personali: 🏆 nuovo massimale stimato (e1RM), 🏅 carico più alto mai usato o più ripetizioni con quel carico */
 function prBest(id,exclude){
-  let e=0,kg=0,repsAt={}; const add=x=>{ if(!x||x.sec!=null||x.drop||x.kg==null||!x.reps) return; const v=e1(x)||0; if(v>e) e=v; if(x.kg>kg) kg=x.kg; const k=Math.round(x.kg*10)/10; repsAt[k]=Math.max(repsAt[k]||0,x.reps); };
+  let e=0,kg=0,repsAt={},all=[]; const add=x=>{ if(!x||x.sec!=null||x.drop||x.kg==null||!x.reps) return; all.push([x.kg,x.reps]); const v=e1(x)||0; if(v>e) e=v; if(x.kg>kg) kg=x.kg; const k=Math.round(x.kg*10)/10; repsAt[k]=Math.max(repsAt[k]||0,x.reps); };
   st.history.forEach(h=>h.ex.forEach(z=>{ if(z.ex===id) z.sets.forEach(add); }));
   if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x!==exclude) add(x); }); });
-  return {e,kg,repsAt,any:e>0};
+  return {e,kg,repsAt,all,any:e>0};
 }
 function prCheck(id,set,i){
   if(set.drop||set.sec!=null||set.kg==null||!set.reps) return "";
@@ -457,7 +457,7 @@ function prCheck(id,set,i){
   const v=e1(set)||0, k=Math.round(set.kg*10)/10, out=[];
   if(v>b.e+0.05) out.push(`🏆 <b>Nuovo record!</b> Massimale stimato ${kgTxt(Math.round(v*10)/10)} kg (prima ${kgTxt(Math.round(b.e*10)/10)} kg).`);
   if(set.kg>b.kg+0.05) out.push(`🏅 <b>Carico più alto di sempre</b> su questo esercizio: ${setW(set)}.`);
-  else if(b.repsAt[k]!=null && set.reps>b.repsAt[k]) out.push(`🏅 <b>Più ripetizioni di sempre</b> con ${setW(set)}: ${set.reps} (prima ${b.repsAt[k]}).`);
+  else if(b.repsAt[k]!=null && set.reps>b.repsAt[k] && !b.all.some(([w,r])=>w>=set.kg-0.05 && r>=set.reps)) out.push(`🏅 <b>Più ripetizioni di sempre</b> con ${setW(set)}: ${set.reps} (prima ${b.repsAt[k]}).`);
   if(!out.length) return "";
   set.pr=out.map(x=>x.startsWith("🏆")?"e1rm":x.includes("Carico")?"kg":"reps"); save();
   try{ navigator.vibrate&&navigator.vibrate([80,60,160]); }catch(e){}
@@ -2592,6 +2592,12 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
     h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v142: Cybex row — fino al 07/11 era una macchina a dischi (carico per lato), dall'08/11 è a pacco pesi: macchine separate nei grafici */
+/* v144: niente 🏅 "più ripetizioni" se prima avevi già fatto più rip con un carico uguale o maggiore */
+if(!st.mig144){ const seen={}, fix=(z,L)=>z.sets.forEach(x=>{ if(x&&Array.isArray(x.pr)&&x.pr.includes("reps") && L.some(([w,r])=>w>=x.kg-0.05&&r>=x.reps)){ x.pr=x.pr.filter(t=>t!=="reps"); if(!x.pr.length) delete x.pr; } }),
+    push=(z,L)=>z.sets.forEach(x=>{ if(x&&x.sec==null&&!x.drop&&x.kg!=null&&x.reps) L.push([x.kg,x.reps]); });
+  [...st.history].sort((a,b)=>a.start-b.start).forEach(h=>h.ex.forEach(z=>{ const L=(seen[z.ex] ||= []); fix(z,L); push(z,L); }));
+  if(st.cur) curList().forEach((y,k)=>{ const L=seen[y[0]]||[]; fix({sets:setsOf(k)},L); });
+  st.mig144=true; save(); }
 if(!st.mig142){ const lim=Date.parse("2026-11-08T00:00:00+07:00");
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex!=="cs_row") return; e.sets.forEach(x=>{ if(h.start<lim){ if(!x.m || /27\/10/.test(x.m)) x.m="Row supporto petto a dischi (per lato)"; } else if(!x.m) x.m="Cybex row a pacco pesi"; }); }));
   if(EX.cs_row) EX.cs_row.s="Schiena · macchina a pacco pesi (carico totale)";
