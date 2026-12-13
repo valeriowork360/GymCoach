@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12T11:15:54+00:00",
+ "updated": "2026-12-13T03:01:53+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1143,6 +1143,12 @@
    "id": "UCNg4RDHGls-HpbV10kWPlsw",
    "videos": [
     {
+     "id": "lXdoj80d5Bo",
+     "title": "VPS: cosa devi sapere?",
+     "dur": 0,
+     "date": "2026-12-12T11:36:02+00:00"
+    },
+    {
      "id": "pTvA4SqwQm0",
      "title": "Essere Odiato Da Un Branco Di Idioti È Il Prezzo Da Pagare Per Non Essere Uno Di Loro",
      "dur": 853,
@@ -1207,12 +1213,6 @@
      "title": "Ma Che Caxxo Sta Succedendo?!",
      "dur": 732,
      "date": "2026-11-20T17:09:58+00:00"
-    },
-    {
-     "id": "jrFxEMO3xfk",
-     "title": "Vietare i Social Ai Minori? Ne Parlo Con L’AI",
-     "dur": 780,
-     "date": "2026-11-18T18:36:04+00:00"
     }
    ]
   },
@@ -1767,6 +1767,12 @@
    "id": "UC-PQKtrPhk3JXyjUleBLgQQ",
    "videos": [
     {
+     "id": "NeomX-q4XuE",
+     "title": "GPT-6.3 Astra Just Made Claude 10x Better (full setup)",
+     "dur": 936,
+     "date": "2026-12-12T12:45:33+00:00"
+    },
+    {
      "id": "0ZOMsQY1CSg",
      "title": "Elon Musk's 5 New Rules for Using AI in 2027 (Steal Them)",
      "dur": 1296,
@@ -1831,12 +1837,6 @@
      "title": "I Tested Uncensored AI Models (and i’m f*cking shocked)",
      "dur": 1099,
      "date": "2026-11-23T20:57:39+00:00"
-    },
-    {
-     "id": "CfEq9xiMPJQ",
-     "title": "I Tested Gemini Neon 4 vs Claude. What You Need To Know.",
-     "dur": 1178,
-     "date": "2026-11-22T21:43:16+00:00"
     }
    ]
   },
@@ -2079,6 +2079,12 @@
    "id": "UC4yFUEcq0SGs3_BHxF9q5Ww",
    "videos": [
     {
+     "id": "Hu6dMSoglMw",
+     "title": "I Tested Cheap vs Expensive AI Video Models",
+     "dur": 1037,
+     "date": "2026-12-12T13:16:40+00:00"
+    },
+    {
      "id": "bat0F9j2m0A",
      "title": "I Tested Nano Banana 3 so You Don't Have to...",
      "dur": 523,
@@ -2143,12 +2149,6 @@
      "title": "I Challenged Claude Fable 5.2 to Make a Better Film Than Me",
      "dur": 885,
      "date": "2026-11-16T18:49:25+00:00"
-    },
-    {
-     "id": "P3lbvUE918Q",
-     "title": "I Tested Seedream 5.5 so You Don't Have to...",
-     "dur": 747,
-     "date": "2026-11-13T13:08:04+00:00"
     }
    ]
   },
@@ -2469,6 +2469,12 @@
    "id": "UChkzwqfPPTPnuSef26idqcg",
    "videos": [
     {
+     "id": "F85vZ5WADUQ",
+     "title": "IL FUD HA RAGGIUNTO LIVELLI FOLLI! ORA DI COMPRARE?🚨☠️😱",
+     "dur": 1036,
+     "date": "2026-12-12T18:46:45+00:00"
+    },
+    {
      "id": "rgWfapLhV7Y",
      "title": "RISPONDO AI VOSTRI COMMENTI DEL VIDEO SU BITCOIN🚨☠️😱",
      "dur": 1146,
@@ -2533,12 +2539,6 @@
      "title": "TRUMP SOTTO SHOCK, WALL STREET VOLA: COSA SUCCEDE ORA?🚨☠️😱",
      "dur": 351,
      "date": "2026-11-05T12:08:16+00:00"
-    },
-    {
-     "id": "FPP6njylrck",
-     "title": "Siamo vicini al bottom dei mercati?🚨☠️😱",
-     "dur": 462,
-     "date": "2026-11-02T12:11:36+00:00"
     }
    ]
   },
@@ -2782,7 +2782,7 @@
    "videos": [
     {
      "id": "Y5j_E1g_5r8",
-     "title": "GPT-6.3 Astra: How I’d Make Money With It",
+     "title": "GPT-6.3 Astra is Unbelievable",
      "dur": 1467,
      "date": "2026-12-12T04:20:30+00:00"
     },
@@ -3327,6 +3327,12 @@
    "id": "UC1e1Xt2nsUy9lqP_R7ES5yA",
    "videos": [
     {
+     "id": "yAiJzrwFflM",
+     "title": "Dammi 14 Minuti e Ti Farò Cambiare Idea Sui Modelli di FRONTIERA",
+     "dur": 860,
+     "date": "2026-12-12T11:23:23+00:00"
+    },
+    {
      "id": "rLfgJmZFCQU",
      "title": "Impara a Usare Claude Come il TOP 1% in 13 Minuti (Step by Step)",
      "dur": 800,
@@ -3391,12 +3397,6 @@
      "title": "Google Sta \"Perdendo\" la Corsa all'AI. E Lo Fa APPOSTA",
      "dur": 1058,
      "date": "2026-10-26T12:17:34+00:00"
-    },
-    {
-     "id": "d-LuLdHs9Ew",
-     "title": "Ho Formato sull'AI un'Azienda da 1 MILIARDO (in 2 Giorni)",
-     "dur": 1597,
-     "date": "2026-10-22T11:22:18+00:00"
     }
    ]
   },
@@ -3483,6 +3483,12 @@
    "id": "UCbMlkb79E12CwveGAtdFj-A",
    "videos": [
     {
+     "id": "Al_qcEKXb3s",
+     "title": "GPT-6.3 Astra alla prova con casi d'uso REALI!",
+     "dur": 1383,
+     "date": "2026-12-12T17:40:45+00:00"
+    },
+    {
      "id": "zmxV1lVpq5s",
      "title": "Voleva far girare un’AI enorme sul suo PC. Così è nato Colibrì",
      "dur": 4849,
@@ -3547,12 +3553,6 @@
      "title": "Non implementare un'LLM Wiki prima di aver visto questo video",
      "dur": 1460,
      "date": "2026-11-09T16:00:39+00:00"
-    },
-    {
-     "id": "YPHUHKnbxhE",
-     "title": "L’AI RISCRIVE un’altra AI: l’ho provato e funziona",
-     "dur": 1560,
-     "date": "2026-11-03T15:27:34+00:00"
     }
    ]
   },
