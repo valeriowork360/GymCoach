@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-13T18:01:40+00:00",
+ "updated": "2026-12-14T08:03:17+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -597,6 +597,12 @@
    "id": "UCjnHdA1-dtgx4xVA9QjIz7g",
    "videos": [
     {
+     "id": "YkPkLRoetQY",
+     "title": "Sweaty 30 Min. Hip Mobility Workout With Ankle Weights",
+     "dur": 1932,
+     "date": "2026-12-14T06:30:33+00:00"
+    },
+    {
      "id": "dhg7nTK98II",
      "title": "If I Only Had 5 Minutes in the Morning, This is What I Would Do (Follow Along, No Talking)",
      "dur": 349,
@@ -661,12 +667,6 @@
      "title": "5 Min. Morning Mobility for Your Spine (Upper, Mid & Lower Back)",
      "dur": 447,
      "date": "2026-11-05T06:30:31+00:00"
-    },
-    {
-     "id": "OxFk5gsPDco",
-     "title": "The 10 Min. Workout That Gets You Your First Push Up (Beginner, No Equipment)",
-     "dur": 720,
-     "date": "2026-11-01T21:30:29+00:00"
     }
    ]
   },
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "ObdfsIc7Cbc",
+     "title": "L'IA sta per stravolgere team e organizzazioni?",
+     "dur": 871,
+     "date": "2026-12-14T07:00:15+00:00"
+    },
+    {
      "id": "QSxOBIuLHC0",
      "title": "Se usi l'AI come scorciatoia, pagherai il prezzo [Vincenzo Cosenza]",
      "dur": 3609,
@@ -1363,12 +1369,6 @@
      "title": "In futuro gli agenti AI compreranno al posto delle persone",
      "dur": 730,
      "date": "2026-11-26T07:00:11+00:00"
-    },
-    {
-     "id": "i1ZPqU5QRO8",
-     "title": "AI senza abbonamento (e locale) su un vecchio Mac Mini",
-     "dur": 743,
-     "date": "2026-11-25T07:00:19+00:00"
     }
    ]
   },
@@ -3015,12 +3015,6 @@
    "id": "UCdCpMFAeBo7nf-tmiVvQrJg",
    "videos": [
     {
-     "id": "wB8VkIAs-KE",
-     "title": "Claude adesso disegna in AutoCAD",
-     "dur": 0,
-     "date": "2026-12-13T11:31:58+00:00"
-    },
-    {
      "id": "Hs9pXtXYvVs",
      "title": "Claude ha appena lanciato le App (Aggiornamento ENORME)",
      "dur": 717,
@@ -3085,6 +3079,12 @@
      "title": "Claude Ha Appena Lanciato DUET (Analisi Completa)",
      "dur": 607,
      "date": "2026-10-23T17:30:18+00:00"
+    },
+    {
+     "id": "mgXboWXfpYY",
+     "title": "Claude Ha Appena Lanciato MOTION (Impara il 99% in 13 minuti)",
+     "dur": 832,
+     "date": "2026-10-20T15:00:06+00:00"
     }
    ]
   },
@@ -3563,8 +3563,8 @@
     {
      "id": "NbttSfx_5rM",
      "title": "Giulia Innocenzi: Cosa c'è dietro al tuo piatto?",
-     "dur": 0,
-     "date": "2026-12-11T13:49:28+00:00"
+     "dur": 1553,
+     "date": "2026-12-13T19:30:07+00:00"
     },
     {
      "id": "UFMNrdZ7i28",
