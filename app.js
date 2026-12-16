@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "145";
+const APP_VERSION = "146";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2601,6 +2601,12 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
     h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v142: Cybex row — fino al 07/11 era una macchina a dischi (carico per lato), dall'08/11 è a pacco pesi: macchine separate nei grafici */
+/* v146: nuova palestra dal 16/12 — lat machine coefficiente provvisorio 1,33 (dalle serie: 190 lb×10 là vs 70 kg×7 qui); corregge le serie di oggi */
+if(!st.mig146){ (st.gymRatio ||= {}); const f=1.33, from=Date.parse("2026-12-16T00:00:00+07:00"); st.gymRatio.lat_pd=f;
+  const fx=s=>{ if(s&&s.kg!=null&&s.sec==null&&!s.drop) adjustSet(s,s.rp||1,s.cw||0,f); };
+  st.history.forEach(h=>{ if(h.start>=from) h.ex.forEach(e=>{ if(e.ex==="lat_pd") e.sets.forEach(fx); }); });
+  if(st.cur && (st.cur.start||Date.now())>=from) curList().forEach((y,k)=>{ if(y[0]==="lat_pd") setsOf(k).forEach(fx); });
+  st.mig146=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v145: nuova palestra — lat machine 65 kg qui ≈ 195 lb della palestra solita */
 if(!st.mig145){ (st.gymRatio ||= {}); if(EX.lat_pd && st.gymRatio.lat_pd==null) st.gymRatio.lat_pd=Math.round(toKg(195,"lb")/65*1000)/1000; st.mig145=true; save(); }
 /* v144: niente 🏅 "più ripetizioni" se prima avevi già fatto più rip con un carico uguale o maggiore */
