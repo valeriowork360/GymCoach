@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "148";
+const APP_VERSION = "149";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2602,7 +2602,7 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v142: Cybex row — fino al 07/11 era una macchina a dischi (carico per lato), dall'08/11 è a pacco pesi: macchine separate nei grafici */
 /* coefficienti nuova palestra (dal 16/12) calcolati dalle serie: massimale stimato là ÷ qui. Si applicano una volta, anche alle serie di oggi. */
-const GYM_FROM=Date.parse("2026-12-16T00:00:00+07:00"), GYM_SET={cx_seated_row:1.38};
+const GYM_FROM=Date.parse("2026-12-16T00:00:00+07:00"), GYM_SET={cx_seated_row:1.38,sa_pd:0.61};
 (st.gymDone ||= {});
 { const fixGf=s=>{ if(s&&s.pv!=null&&!s.gf&&!(s.rp>1)&&!s.cw&&s.kg!=null){ const r=s.kg/toKg(s.pv,unitOf(s)); if(r>1.05||r<0.95) s.gf=Math.round(r*1000)/1000; } };
   st.history.forEach(h=>{ if(h.start>=GYM_FROM) h.ex.forEach(e=>e.sets.forEach(fixGf)); }); if(st.cur) curList().forEach((y,k)=>setsOf(k).forEach(fixGf)); }
