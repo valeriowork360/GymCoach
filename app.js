@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "150";
+const APP_VERSION = "151";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -116,13 +116,14 @@ function mergeNotes(n){ if(!n) return; st.exNotes={...(st.exNotes||{}),...n}; }
 function mergeCustom(c){ Object.entries(c||{}).forEach(([id,e])=>{ if(!st.custom[id]) st.custom[id]=e; if(!EX[id]) EX[id]=e; if(e.mg && !MUSCLE[id]) MUSCLE[id]=e.mg; }); }
 function curList(){
   const subs=(st.cur&&st.cur.subs)||{};
-  return SESSIONS[st.cur.session].map((x,k)=>subs[k]&&EX[subs[k]]?[subs[k],...x.slice(1)]:x);
+  return [...SESSIONS[st.cur.session],...((st.cur.added||[]).filter(x=>EX[x[0]]))].map((x,k)=>subs[k]&&EX[subs[k]]?[subs[k],...x.slice(1)]:x);
 }
-function origId(k){ return SESSIONS[st.cur.session][k][0]; }
+function origId(k){ const b=SESSIONS[st.cur.session]; return k<b.length ? b[k][0] : (((st.cur.added||[]).filter(x=>EX[x[0]])[k-b.length])||[null])[0]; }
+const isAddedIdx = k => st.cur && k>=SESSIONS[st.cur.session].length;
 function item(){ return st.cur ? curList()[st.cur.exIdx] : null; }
 if(!st.settings.bar18){ if(st.settings.barKg===20) delete st.settings.barKg; st.settings.bar18=1; }
 (function fixCur(){ if(!st.cur) return; if(!SESSIONS[st.cur.session]){ st.cur=null; return; }
-  const n=SESSIONS[st.cur.session].length; if(!(st.cur.exIdx<n)) st.cur.exIdx=Math.max(0,n-1); })();
+  const n=SESSIONS[st.cur.session].length+((st.cur.added||[]).length); if(!(st.cur.exIdx<n)) st.cur.exIdx=Math.max(0,n-1); })();
 function exOf(it){ return EX[it[0]]; }
 function setsOf(i){ return (st.cur.log[i] ||= []); }
 function workSets(i){ return setsOf(i).filter(s=>!s.extra); }
@@ -1729,10 +1730,12 @@ function openList(edit){
   openSheet(st.cur.session+" · esercizi", list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
     let n=0;
     return `<div class="liw"><button class="li ${k===st.cur.exIdx?"cur":""} ${full?"done":""}" data-k="${k}"><span class="i">${full?"✓":k+1}</span><span class="nm">${esc(EX[x[0]].n)}</span><span class="rx">${d}/${x[1]} · ${tm?holdTxt(x):`${x[2]}–${x[3]}`}${x[0]!==origId(k)?" · 🔁":""}</span></button>
-      <div class="lsets">${ss.map((y,j)=>setRow(k,y,j,y.extra?"extra":String(++n))).join("")}<div class="lacts"><button type="button" class="vchip" data-swk="${k}">🔁 Cambia esercizio${ss.length?" (tiene le serie)":""}</button>${!tm&&(rr>1||!["db","bb","bw","smith","plate"].includes(EX[x[0]].eq||"machine"))?`<button type="button" class="vchip rat ${rr>1?"on":""}" data-rat="${k}">⚙ Carrucola ${rr>1?rr+":1 · carico ÷"+rr:"1:1"}</button><button type="button" class="vchip rat ${adjOf(k).cw?"on":""}" data-cw="${k}">⬇ Attacco ${adjOf(k).cw?"−"+kgTxt(adjOf(k).cw)+" kg":"0"}</button>`:""}${!tm&&!["db","bb","bw"].includes(EX[x[0]].eq||"machine")?`<button type="button" class="vchip rat ${gymF(x[0])!==1?"on":""}" data-gym="${k}">🏋 Palestra ${gymF(x[0])!==1?"×"+kgTxt(gymF(x[0])):"solita"}</button>`:""}</div><div class="cwbox" id="cwBox${k}"></div></div></div>`; }).join("")
-    +`<p class="muted xs">⚙ Carrucola 2:1: se il cavo passa da una carrucola mobile, il carico reale è metà del numero sul pacco. ⬇ Attacco: quanti kg di pacco servono per tenere ferma la barra appesa; nei cavi tirati verso il basso la barra aiuta e va sottratta. Valgono per le serie di questo esercizio in questa sessione, anche quelle già registrate.</p><button class="btn danger wide" id="endFromList">🏁 Fine sessione</button>`);
+      <div class="lsets">${ss.map((y,j)=>setRow(k,y,j,y.extra?"extra":String(++n))).join("")}<div class="lacts"><button type="button" class="vchip" data-swk="${k}">🔁 Cambia esercizio${ss.length?" (tiene le serie)":""}</button>${isAddedIdx(k)&&!ss.length?`<button type="button" class="vchip" data-rmk="${k}">✕ Togli</button>`:""}${!tm&&(rr>1||!["db","bb","bw","smith","plate"].includes(EX[x[0]].eq||"machine"))?`<button type="button" class="vchip rat ${rr>1?"on":""}" data-rat="${k}">⚙ Carrucola ${rr>1?rr+":1 · carico ÷"+rr:"1:1"}</button><button type="button" class="vchip rat ${adjOf(k).cw?"on":""}" data-cw="${k}">⬇ Attacco ${adjOf(k).cw?"−"+kgTxt(adjOf(k).cw)+" kg":"0"}</button>`:""}${!tm&&!["db","bb","bw"].includes(EX[x[0]].eq||"machine")?`<button type="button" class="vchip rat ${gymF(x[0])!==1?"on":""}" data-gym="${k}">🏋 Palestra ${gymF(x[0])!==1?"×"+kgTxt(gymF(x[0])):"solita"}</button>`:""}</div><div class="cwbox" id="cwBox${k}"></div></div></div>`; }).join("")
+    +`<button class="btn wide" id="addFromList" style="margin:10px 0">➕ Aggiungi esercizio</button><p class="muted xs">⚙ Carrucola 2:1: se il cavo passa da una carrucola mobile, il carico reale è metà del numero sul pacco. ⬇ Attacco: quanti kg di pacco servono per tenere ferma la barra appesa; nei cavi tirati verso il basso la barra aiuta e va sottratta. Valgono per le serie di questo esercizio in questa sessione, anche quelle già registrate.</p><button class="btn danger wide" id="endFromList">🏁 Fine sessione</button>`);
   const B=$("#sheetBody"), refresh=()=>{ save(); drawExbar(); drawTop(); drawChips(); };
   B.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ closeSheet(); goEx(+b.dataset.k); });
+  $("#addFromList").onclick=()=>openAddEx();
+  B.querySelectorAll("[data-rmk]").forEach(b=>b.onclick=()=>{ removeAddedEx(+b.dataset.rmk); refresh(); openList(); });
   B.querySelectorAll("[data-swk]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.swk; closeSheet(); if(st.cur.exIdx!==k) goEx(k); openSwap(); });
   B.querySelectorAll("[data-cw]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.cw, box=$("#cwBox"+k);
     box.innerHTML=`<div class="lset ed"><label>kg di pacco per tenere ferma la barra<input class="inp" inputmode="decimal" id="cwV" value="${adjOf(k).cw||""}" placeholder="es. 10"></label><button type="button" class="btn acc sm" id="cwOk">Salva</button><button type="button" class="btn sm" id="cwNo">✕</button></div>`;
@@ -2029,6 +2032,26 @@ function openChat(id){
 }
 
 /* ---------------- cambio esercizio ---------------- */
+/* esercizio in più nella sessione: si aggiunge in fondo, non sostituisce nessuno */
+function addExToSession(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id; if(!EX[id]) return;
+  let tpl=null; Object.values(SESSIONS).some(L=>L.some(x=>{ if(x[0]===id){ tpl=x; return true; } }));
+  const row=tpl?[id,...tpl.slice(1)]:(EX[id].kind==="time"?[id,2,30,30,60]:[id,2,8,12,120]);
+  (st.cur.added ||= []).push(row); const k=curList().length-1; save();
+  sys(`➕ Aggiunto: ${EX[id].n} (${row[1]} serie · ${row[2]}–${row[3]}). Gli altri esercizi restano.`); goEx(k); drawExbar(); drawTop(); drawChips(); }
+function removeAddedEx(k){ const b=SESSIONS[st.cur.session].length, j=k-b; if(j<0||(st.cur.log[k]||[]).length) return;
+  st.cur.added.splice(j,1); const L=st.cur.log; for(let t=k;t<L.length;t++) L[t]=L[t+1]; L.length=Math.max(0,L.length-1);
+  if(st.cur.subs){ const s={}; Object.entries(st.cur.subs).forEach(([x,v])=>{ x=+x; if(x<k) s[x]=v; else if(x>k) s[x-1]=v; }); st.cur.subs=s; }
+  if(st.cur.exIdx>=k) st.cur.exIdx=Math.max(0,st.cur.exIdx-1); save(); }
+function openAddEx(){
+  if(!st.cur) return; const have=new Set(curList().map(x=>x[0]));
+  const groups={}; Object.entries(EX).forEach(([id,e])=>{ if(EX_ALIAS[id]||have.has(id)) return;
+    const where=Object.keys(SESSIONS).filter(s=>SESSIONS[s].some(x=>x[0]===id)); const g=st.custom[id]?"I tuoi esercizi":(where[0]||"Altri"); (groups[g] ||= []).push([id,e,where]); });
+  openSheet("Aggiungi esercizio",`<p class="muted" style="margin-top:0">Si aggiunge in fondo alla sessione di oggi; gli esercizi della scheda restano tutti.</p>
+    <form id="adForm" class="m-form" style="margin-bottom:12px"><input class="inp" id="adName" placeholder="Nome esercizio (es. Face pull)"><button class="btn acc">Aggiungi</button></form>
+    ${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-ad="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}`);
+  $("#sheetBody").querySelectorAll("[data-ad]").forEach(b=>b.onclick=()=>{ closeSheet(); addExToSession(b.dataset.ad); });
+  $("#adForm").onsubmit=e=>{ e.preventDefault(); const n=$("#adName").value.trim(); if(!n) return; closeSheet(); addExToSession(findOrCreateEx(n,false)); };
+}
 function openSwap(prefill=""){
   if(!st.cur) return;
   const k=st.cur.exIdx, orig=origId(k), cur=item()[0], timed=isTimeIt(item());
@@ -2036,6 +2059,7 @@ function openSwap(prefill=""){
     if(EX_ALIAS[id]) return;
     const where=Object.keys(SESSIONS).filter(s=>SESSIONS[s].some(x=>x[0]===id)); const g=st.custom[id]?"I tuoi esercizi":(where[0]||"Altri"); (groups[g] ||= []).push([id,e,where]); });
   openSheet("Cambia esercizio",`
+    <button class="btn acc wide" id="swAdd" style="margin:0 0 12px">➕ Aggiungi un esercizio in più (non sostituisce ${esc(EX[cur].n)})</button>
     <p class="muted" style="margin-top:0">Al posto di <b>${esc(EX[orig].n)}</b>${cur!==orig?` (ora: ${esc(EX[cur].n)})`:""}. Serie, ripetizioni e recupero restano quelli della scheda; lo storico e i carichi seguono il nuovo esercizio.</p>
     ${cur!==orig?`<button class="btn wide" id="swBack" style="margin:0 0 12px">↩ Torna a ${esc(EX[orig].n)}</button>`:""}
     ${altHtml(orig,cur)}
@@ -2043,6 +2067,7 @@ function openSwap(prefill=""){
     <p class="muted" style="margin:0 0 12px">Rinomina = stesso esercizio con un altro nome: storico e carichi restano. Per un esercizio diverso usa le opzioni sotto.</p>
     <form id="swForm" class="m-form" style="margin-bottom:12px"><input class="inp" id="swName" placeholder="Nuovo esercizio (es. Chest press macchina)" value="${esc(prefill)}"><button class="btn acc">Usa</button></form>
     ${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-sw="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}`);
+  $("#swAdd").onclick=()=>openAddEx();
   $("#sheetBody").querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{ closeSheet(); swapTo(b.dataset.sw); });
   $("#sheetBody").querySelectorAll("[data-alt]").forEach(b=>b.onclick=()=>{ closeSheet(); const a=b.dataset.alt; swapTo(EX[a]?a:findOrCreateEx(a,false,orig)); });
   const back=$("#swBack"); if(back) back.onclick=()=>{ closeSheet(); swapTo(orig); };
