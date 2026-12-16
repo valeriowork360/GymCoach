@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-16T12:35:48+00:00",
+ "updated": "2026-12-16T21:51:29+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -909,6 +909,12 @@
    "id": "UCpQ34afVgk8cRQBjSJ1xuJQ",
    "videos": [
     {
+     "id": "hk3qDhJ3TdI",
+     "title": "25 MIN DAILY PREGNANCY WORKOUT | Full Body, No Equipment",
+     "dur": 1828,
+     "date": "2026-12-16T17:59:09+00:00"
+    },
+    {
      "id": "qKroywcyk8g",
      "title": "25 MIN DAILY PREGNANCY STRETCH | Full Body Stretching Routine",
      "dur": 1471,
@@ -973,12 +979,6 @@
      "title": "20 MIN FULL BODY MOBILITY ROUTINE | Pregnancy Friendly Stretch & Mobility",
      "dur": 1350,
      "date": "2026-09-16T16:30:05+00:00"
-    },
-    {
-     "id": "JMGbkrMsLjU",
-     "title": "20 MIN PELVIC FLOOR + CORE WORKOUT | Connection & Coordination for Pregnancy",
-     "dur": 1369,
-     "date": "2026-09-09T16:00:28+00:00"
     }
    ]
   },
@@ -2079,6 +2079,12 @@
    "id": "UC4yFUEcq0SGs3_BHxF9q5Ww",
    "videos": [
     {
+     "id": "rE-nL5Txphg",
+     "title": "I Tested Happy Wan vs Seedance 2.5 (Shocking Results)",
+     "dur": 814,
+     "date": "2026-12-16T13:17:28+00:00"
+    },
+    {
      "id": "2szv8N1V6N4",
      "title": "How to Fix Sloppy Kling 4.5 Scenes with GPT Image 2.6",
      "dur": 442,
@@ -2143,12 +2149,6 @@
      "title": "I Tried Higgsfield's Short Drama Studio so You Don't Have to...",
      "dur": 684,
      "date": "2026-11-19T18:20:02+00:00"
-    },
-    {
-     "id": "JLG2wNGNwP0",
-     "title": "GPT 6.2 Astra - Will This Kill Seedance? CRAZY First Look",
-     "dur": 480,
-     "date": "2026-11-18T16:45:05+00:00"
     }
    ]
   },
@@ -2782,7 +2782,7 @@
    "videos": [
     {
      "id": "7H-_TUMqiQA",
-     "title": "ChatGPT's Skydive Just Changed How I'll Use My Computer",
+     "title": "14 Days of Skydive in 18 Minutes (VERDICT)",
      "dur": 1080,
      "date": "2026-12-16T01:00:13+00:00"
     },
@@ -2859,6 +2859,12 @@
    "id": "UCkkP8HpQG0LuMzGUMJzLEMw",
    "videos": [
     {
+     "id": "mUZ6ugZmaWU",
+     "title": "Bitcoin bear market: quando inizia la ripresa?",
+     "dur": 1119,
+     "date": "2026-12-16T18:15:25+00:00"
+    },
+    {
      "id": "GtOu7eTEaEk",
      "title": "Bitcoin bottom a 40.000: i segnali di questa settimana",
      "dur": 1233,
@@ -2923,12 +2929,6 @@
      "title": "Bitcoin e Nvidia volano: come nella bolla di internet?",
      "dur": 1348,
      "date": "2026-11-23T17:00:20+00:00"
-    },
-    {
-     "id": "QIXkbSw9DYE",
-     "title": "Bitcoin crolla da 7 settimane: l'ultima volta era il 2022",
-     "dur": 1142,
-     "date": "2026-11-20T15:50:30+00:00"
     }
    ]
   },
@@ -3093,6 +3093,12 @@
    "id": "UCngfIs8G9JHVTeyXPEyb_tQ",
    "videos": [
     {
+     "id": "pTYsbmDMtgk",
+     "title": "Il Rischio è nel Debito non nei Prezzi: il caso Oracle e Nvidia",
+     "dur": 2535,
+     "date": "2026-12-16T14:44:05+00:00"
+    },
+    {
      "id": "VTWGcQPmqsE",
      "title": "La Strategia in opzioni con cui iniziare: Iron Condor (e aggiustamenti)",
      "dur": 2873,
@@ -3157,12 +3163,6 @@
      "title": "Bolla AI o Correzione: non confondere un rimbalzo con la fine della Discesa",
      "dur": 2518,
      "date": "2026-11-23T14:26:53+00:00"
-    },
-    {
-     "id": "UdpdhWOAhTQ",
-     "title": "Il Portafoglio SANGUINA: l'errore che ho fatto (e cosa fare ora)",
-     "dur": 2390,
-     "date": "2026-11-20T14:06:52+00:00"
     }
    ]
   },
@@ -3327,6 +3327,12 @@
    "id": "UC1e1Xt2nsUy9lqP_R7ES5yA",
    "videos": [
     {
+     "id": "FssfBcGEZnk",
+     "title": "Il Tuo Piano di Gemini Ha QUESTA Funzione Che Non Hai MAI Utilizzato",
+     "dur": 829,
+     "date": "2026-12-16T12:47:40+00:00"
+    },
+    {
      "id": "-TJyk3Ex9RM",
      "title": "TUTTO Quello Che DEVI Sapere su GPT 6.3 Astra in 21 Minuti",
      "dur": 1300,
@@ -3391,12 +3397,6 @@
      "title": "Come Creare un Agente Vocale AI con Claude Code (GUIDA COMPLETA)",
      "dur": 1757,
      "date": "2026-11-08T11:09:36+00:00"
-    },
-    {
-     "id": "Ewk6TwWI41s",
-     "title": "Ho Fatto Lavorare Kimi K3.1 Pro per 2 Ore: Ha Creato Questo…",
-     "dur": 1204,
-     "date": "2026-10-31T11:30:39+00:00"
     }
    ]
   },
