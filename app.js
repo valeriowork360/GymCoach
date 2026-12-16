@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "146";
+const APP_VERSION = "147";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2601,6 +2601,14 @@ if(!st.mig137){ const L=n=>n*0.45359237, mk=(u,ws,rs)=>ws.map((w,i)=>({kg:u==="l
     h.ex.forEach(e=>{ const f=fix[e.ex]; if(!f) return; e.sets.forEach(x=>{ if(x.drop) return; const g=f.find(([u,ws,rs])=>rs.reduce((a,b)=>a+b,0)===x.reps && Math.abs((u==="lb"?x.v:x.kg)-ws[0])<0.6); if(g){ x.drop=mk(g[0],g[1],g[2]); x.tipo=g[3]; } }); }); });
   st.mig137=true; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
 /* v142: Cybex row — fino al 07/11 era una macchina a dischi (carico per lato), dall'08/11 è a pacco pesi: macchine separate nei grafici */
+/* coefficienti nuova palestra (dal 16/12) calcolati dalle serie: massimale stimato là ÷ qui. Si applicano una volta, anche alle serie di oggi. */
+const GYM_FROM=Date.parse("2026-12-16T00:00:00+07:00"), GYM_SET={cx_seated_row:1.38};
+(st.gymDone ||= {});
+Object.entries(GYM_SET).forEach(([id,f])=>{ if(st.gymDone[id]===f) return; (st.gymRatio ||= {})[id]=f;
+  const fx=s=>{ if(s&&s.kg!=null&&s.sec==null&&!s.drop) adjustSet(s,s.rp||1,s.cw||0,f); };
+  st.history.forEach(h=>{ if(h.start>=GYM_FROM) h.ex.forEach(e=>{ if(e.ex===id) e.sets.forEach(fx); }); });
+  if(st.cur && st.cur.start>=GYM_FROM) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(fx); });
+  st.gymDone[id]=f; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); });
 /* v146: nuova palestra dal 16/12 — lat machine coefficiente provvisorio 1,33 (dalle serie: 190 lb×10 là vs 70 kg×7 qui); corregge le serie di oggi */
 if(!st.mig146){ (st.gymRatio ||= {}); const f=1.33, from=Date.parse("2026-12-16T00:00:00+07:00"); st.gymRatio.lat_pd=f;
   const fx=s=>{ if(s&&s.kg!=null&&s.sec==null&&!s.drop) adjustSet(s,s.rp||1,s.cw||0,f); };
