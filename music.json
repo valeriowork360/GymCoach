@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T19:02:39+00:00",
+ "updated": "2026-12-18T22:54:12+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -2236,7 +2236,7 @@
    "videos": [
     {
      "id": "BQys6PB2bJc",
-     "title": "Come MARVEL ha rotto tutti i RECORD con AVENGERS",
+     "title": "Come MARVEL è diventata dipendente da AVENGERS",
      "dur": 1741,
      "date": "2026-12-18T17:00:09+00:00"
     },
@@ -2313,6 +2313,12 @@
    "id": "UCtEj8sqnI-ClWqY_a-CtEoA",
    "videos": [
     {
+     "id": "qU83N8qtiWI",
+     "title": "ERA IMPOSSIBILE SCAPPARE, ma TUTTI volevano ENTRARCI - Alcatraz",
+     "dur": 1974,
+     "date": "2026-12-18T19:30:03+00:00"
+    },
+    {
      "id": "1rubBs-CuF8",
      "title": "IL TORNADO PIÙ DEVASTANTE del SECOLO - Il disastro di Joplin",
      "dur": 1197,
@@ -2377,12 +2383,6 @@
      "title": "HA RUBATO E VENDUTO la Tour Eiffel - Victor Lustig, il più grande TRUFFATORE della storia",
      "dur": 1417,
      "date": "2026-10-20T16:00:31+00:00"
-    },
-    {
-     "id": "sAKJONmWLJo",
-     "title": "È PEGGIO DI QUANTO PENSASSIMO - OceanGate e il disastro del Titan",
-     "dur": 1369,
-     "date": "2026-10-14T15:54:34+00:00"
     }
    ]
   },
@@ -2781,6 +2781,12 @@
    "id": "UCPjNBjflYl0-HQtUvOx0Ibw",
    "videos": [
     {
+     "id": "d-M1mV0rUmc",
+     "title": "Grok Bot is scary good at marketing",
+     "dur": 2643,
+     "date": "2026-12-18T22:35:32+00:00"
+    },
+    {
      "id": "14dHmsTnBpk",
      "title": "Self-Running AI Businesses Are Here with Grok Bot",
      "dur": 1978,
@@ -2788,7 +2794,7 @@
     },
     {
      "id": "7H-_TUMqiQA",
-     "title": "14 Days of Skydive in 18 Minutes (VERDICT)",
+     "title": "ChatGPT Skydive in 18 Minutes (VERDICT)",
      "dur": 1080,
      "date": "2026-12-16T01:00:13+00:00"
     },
@@ -2845,12 +2851,6 @@
      "title": "Build a 1 Person Media Machine With Grok Bot",
      "dur": 3054,
      "date": "2026-11-18T22:10:02+00:00"
-    },
-    {
-     "id": "1cWZ7Ekff6E",
-     "title": "Use Grok Bot Better Than 99% of People (Full Course)",
-     "dur": 2912,
-     "date": "2026-11-11T18:00:16+00:00"
     }
    ]
   },
@@ -3483,6 +3483,12 @@
    "id": "UCbMlkb79E12CwveGAtdFj-A",
    "videos": [
     {
+     "id": "CCqdUz4Ioow",
+     "title": "Il JARVIS di OpenAI è già stato ricreato Open Source ( ti spiego come )",
+     "dur": 1748,
+     "date": "2026-12-18T19:38:10+00:00"
+    },
+    {
      "id": "j2yikzrV1OY",
      "title": "Questo PC può sostituire i miei abbonamenti AI?",
      "dur": 2417,
@@ -3547,12 +3553,6 @@
      "title": "Il MIGLIOR OCR AI in Locale? Ne ho Testati 3!",
      "dur": 1061,
      "date": "2026-11-13T15:19:35+00:00"
-    },
-    {
-     "id": "xr_CXrd6Wpk",
-     "title": "Ma cosa ha combinato Anthropic?! (Mythos/Fable 5.2)",
-     "dur": 1291,
-     "date": "2026-11-10T17:44:04+00:00"
     }
    ]
   },
@@ -3639,6 +3639,12 @@
    "id": "UCrB7UFnkosBjAhOg3a9NdWw",
    "videos": [
     {
+     "id": "SXv12o3RJsc",
+     "title": "I Finally Understand Why Claude Duet Exists (My Full Setup)",
+     "dur": 1199,
+     "date": "2026-12-18T19:35:25+00:00"
+    },
+    {
      "id": "Dr222Xcx1xM",
      "title": "Gemini Agent Is Your NEW Way to Work (Gemini Tasks)",
      "dur": 1160,
@@ -3703,12 +3709,6 @@
      "title": "ChatGPT Work Just Changed How You Do Marketing",
      "dur": 1548,
      "date": "2026-07-09T18:45:21+00:00"
-    },
-    {
-     "id": "vXMSxajeL7M",
-     "title": "Claude + New Al Marketing Agent Does 80% of My Work (Letaido Agent)",
-     "dur": 1003,
-     "date": "2026-06-30T12:00:35+00:00"
     }
    ]
   },
