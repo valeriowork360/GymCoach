@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T14:01:35+00:00",
+ "updated": "2026-12-18T19:02:39+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1301,73 +1301,73 @@
     {
      "id": "nmsBT_Mzttc",
      "title": "Agenti vocali AI: come funzionano e dove servono [Fausto Pagliara]",
-     "dur": 0,
+     "dur": 3491,
      "date": "2026-12-18T07:00:05+00:00"
     },
     {
      "id": "XmVKFX5oT_s",
      "title": "GPT 6.3 Astra fa delle cose INCREDIBILI",
-     "dur": 0,
+     "dur": 493,
      "date": "2026-12-17T07:00:18+00:00"
     },
     {
      "id": "W7yaKbaecAs",
      "title": "Ho provato Skydive e sono ancora più sconvolto",
-     "dur": 0,
+     "dur": 956,
      "date": "2026-12-16T07:00:11+00:00"
     },
     {
      "id": "tHlumZlFPWM",
      "title": "Non credo ai miei occhi, Skydive è incredibile",
-     "dur": 0,
+     "dur": 1014,
      "date": "2026-12-15T07:35:36+00:00"
     },
     {
      "id": "ObdfsIc7Cbc",
      "title": "L'IA sta per stravolgere team e organizzazioni?",
-     "dur": 0,
+     "dur": 871,
      "date": "2026-12-14T07:00:15+00:00"
     },
     {
      "id": "QSxOBIuLHC0",
      "title": "Se usi l'AI come scorciatoia, pagherai il prezzo [Vincenzo Cosenza]",
-     "dur": 0,
+     "dur": 3609,
      "date": "2026-12-11T07:00:33+00:00"
     },
     {
      "id": "xKS30TCLu1s",
      "title": "Nano Banana 3 è ASSURDO [demo completa]",
-     "dur": 0,
+     "dur": 1100,
      "date": "2026-12-10T07:00:39+00:00"
     },
     {
      "id": "Jb51ddMZkJU",
      "title": "Ecco perché l'AI non ti sta portando risultati",
-     "dur": 0,
+     "dur": 582,
      "date": "2026-12-09T07:00:12+00:00"
     },
     {
      "id": "g-ueD6qd_y0",
      "title": "Ecco perché non uso l'app di Claude (e cosa ti consiglio)",
-     "dur": 0,
+     "dur": 1252,
      "date": "2026-12-07T07:00:13+00:00"
     },
     {
      "id": "WN0ZZuIJo1I",
      "title": "Nod, l'agente personale open source [tutorial semplice]",
-     "dur": 0,
+     "dur": 855,
      "date": "2026-12-05T07:00:01+00:00"
     },
     {
      "id": "41lGD_7uEok",
      "title": "CEO di Cosmico parla del futuro del lavoro [Francesco Marino]",
-     "dur": 0,
+     "dur": 2471,
      "date": "2026-12-04T07:00:34+00:00"
     },
     {
      "id": "2k-9UWr3TGU",
      "title": "Siamo di fronte a un nuovo Blockbuster VS Netflix (ma con IA)",
-     "dur": 0,
+     "dur": 788,
      "date": "2026-12-02T07:00:37+00:00"
     }
    ]
@@ -1376,6 +1376,12 @@
    "name": "Andrea Ciraolo",
    "id": "UCANtyg_73WZaOaQ5sCHOoLg",
    "videos": [
+    {
+     "id": "XH8uLKCbWbk",
+     "title": "Con questo prompt AUMENTI la VELOCITÀ di INTERNET unendo DUE CONNESSIONI",
+     "dur": 2136,
+     "date": "2026-12-18T16:10:14+00:00"
+    },
     {
      "id": "GrkgYg7JZ9s",
      "title": "CLAUDE APPS: CREA e INSTALLA le tue APP su Mac e Windows con un prompt!",
@@ -1441,12 +1447,6 @@
      "title": "AIRTABLE dalla A alla Z 📊 CORSO COMPLETO al DATABASE per ORGANIZZARE il LAVORO e la VITA",
      "dur": 8296,
      "date": "2026-10-19T13:52:02+00:00"
-    },
-    {
-     "id": "QMUHTuLFbks",
-     "title": "PAPERCLIP 📎 Come creare un'AZIENDA di AGENTI AI - CORSO COMPLETO",
-     "dur": 8527,
-     "date": "2026-10-08T13:22:55+00:00"
     }
    ]
   },
@@ -2079,6 +2079,12 @@
    "id": "UC4yFUEcq0SGs3_BHxF9q5Ww",
    "videos": [
     {
+     "id": "T7ZwPRrIDas",
+     "title": "Clone Your Own Voice in 9 Minutes (Step-by-Step)",
+     "dur": 540,
+     "date": "2026-12-18T14:30:23+00:00"
+    },
+    {
      "id": "tM1GcjPi72o",
      "title": "I Tested Muse Video 2.0 so You Don't Have to...",
      "dur": 609,
@@ -2143,12 +2149,6 @@
      "title": "Seedance 2.5 4k Costs are Worse than I Ever Imagined",
      "dur": 641,
      "date": "2026-11-22T13:54:06+00:00"
-    },
-    {
-     "id": "d8mXqoZRLs0",
-     "title": "I Tried HeyGen's New Avatar 6 + Voice so You Don't Have to...",
-     "dur": 553,
-     "date": "2026-11-21T13:39:41+00:00"
     }
    ]
   },
@@ -2235,6 +2235,12 @@
    "id": "UCBahpZUV9wGy0ZdiVL2rqCA",
    "videos": [
     {
+     "id": "BQys6PB2bJc",
+     "title": "Come MARVEL ha rotto tutti i RECORD con AVENGERS",
+     "dur": 1741,
+     "date": "2026-12-18T17:00:09+00:00"
+    },
+    {
      "id": "ENOYHsFv4iE",
      "title": "Come i MORATTI hanno costruito l’impero del PETROLIO ITALIANO",
      "dur": 1432,
@@ -2299,12 +2305,6 @@
      "title": "LUNEDÍ NERO: Il giorno PEGGIORE della storia di WALL STREET",
      "dur": 1352,
      "date": "2026-10-20T16:00:37+00:00"
-    },
-    {
-     "id": "NQeYRDIf6SU",
-     "title": "Perché la CRISI VOLKSWAGEN può TRASCINARE con sè L'INDUSTRIA ITALIANA",
-     "dur": 992,
-     "date": "2026-10-16T16:00:04+00:00"
     }
    ]
   },
@@ -2859,6 +2859,12 @@
    "id": "UCkkP8HpQG0LuMzGUMJzLEMw",
    "videos": [
     {
+     "id": "W50n77d4MdQ",
+     "title": "Bitcoin in accumulo? Il Chaikin Money Flow dice di no",
+     "dur": 1138,
+     "date": "2026-12-18T17:00:37+00:00"
+    },
+    {
      "id": "mUZ6ugZmaWU",
      "title": "Bitcoin bear market: quando inizia la ripresa?",
      "dur": 1119,
@@ -2923,12 +2929,6 @@
      "title": "Bitcoin e Nasdaq: si soffre fino a febbraio?",
      "dur": 1370,
      "date": "2026-11-25T17:00:19+00:00"
-    },
-    {
-     "id": "XRvzk-BXQv4",
-     "title": "Bitcoin e Nvidia volano: come nella bolla di internet?",
-     "dur": 1348,
-     "date": "2026-11-23T17:00:20+00:00"
     }
    ]
   },
@@ -3093,6 +3093,12 @@
    "id": "UCngfIs8G9JHVTeyXPEyb_tQ",
    "videos": [
     {
+     "id": "hB_lsr4P95k",
+     "title": "Il Rischio è nel Debito non nei Prezzi: il caso Oracle e Nvidia",
+     "dur": 2359,
+     "date": "2026-12-18T14:24:10+00:00"
+    },
+    {
      "id": "pTYsbmDMtgk",
      "title": "Il Rischio è nel Debito non nei Prezzi: il caso Oracle e Nvidia",
      "dur": 2535,
@@ -3157,12 +3163,6 @@
      "title": "Il Mercato Riduce gli ECCESSI: che segnali guardare con @massimorea-quant-analyst",
      "dur": 3015,
      "date": "2026-11-25T14:23:17+00:00"
-    },
-    {
-     "id": "0vOgvjNiQnw",
-     "title": "Bolla AI o Correzione: non confondere un rimbalzo con la fine della Discesa",
-     "dur": 2518,
-     "date": "2026-11-23T14:26:53+00:00"
     }
    ]
   },
@@ -3170,6 +3170,12 @@
    "name": "AfterSide Crypto",
    "id": "UCyeE5RmrX5foJY_wGX-YPqA",
    "videos": [
+    {
+     "id": "RNDcgml5ZwU",
+     "title": "🚨 URGENTE: QUA ARRIVERA' IL PUMP DI BITCOIN ... IL SEGNALE DA ATTENDERE",
+     "dur": 594,
+     "date": "2026-12-18T17:29:40+00:00"
+    },
     {
      "id": "L5mUVvV1rmc",
      "title": "BITCOIN: TE NE ACCORGERAI QUANDO SARA' TROPPO TARDI... ALTCOINS attenzione",
@@ -3235,12 +3241,6 @@
      "title": "🚨 PAURA? Loro stanno COMPRANDO SENZA SOSTA... BITCOIN / ALTCOINS DIVORATI",
      "dur": 670,
      "date": "2026-11-20T14:57:53+00:00"
-    },
-    {
-     "id": "gchTU8oTnWg",
-     "title": "🚨 ASSURDO: E' UNA SIMULAZIONE ... Bitcoin / Altcoins: COSA SUCCEDERA'",
-     "dur": 736,
-     "date": "2026-11-18T16:33:54+00:00"
     }
    ]
   },
@@ -3561,12 +3561,6 @@
    "id": "UCqeIh2DOh4w4iXAGPFtb2Jw",
    "videos": [
     {
-     "id": "-DSRHSuoeLw",
-     "title": "HEGEL HA CREATO UNA DESTRA E UNA SINISTRA",
-     "dur": 0,
-     "date": "2026-12-17T10:44:07+00:00"
-    },
-    {
      "id": "NbttSfx_5rM",
      "title": "Giulia Innocenzi: Cosa c'è dietro al tuo piatto?",
      "dur": 1553,
@@ -3631,6 +3625,12 @@
      "title": "Dario Fabbri spiega la guerra USA in IRAN",
      "dur": 4745,
      "date": "2026-04-07T17:00:06+00:00"
+    },
+    {
+     "id": "E59OXp0vPmU",
+     "title": "Prof.Silvio Garattini: Nessun farmaco è innocuo",
+     "dur": 2848,
+     "date": "2026-01-04T19:45:06+00:00"
     }
    ]
   },
