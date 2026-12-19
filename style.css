@@ -671,3 +671,6 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .mdin{position:sticky;bottom:0;background:var(--bg,#0b0c0e);padding:8px 0}
 .mtab tr.bad td{color:#F97316}
 .warnbox{border-color:#F97316}.warnbox h3{color:#F97316}.warnbox ul{margin:4px 0 0 18px;padding:0}
+.mdok{color:#22C55E;font-weight:600}.mdko{color:#EF4444;font-weight:600}.mdq{color:#F97316;font-weight:600}
+.mdnow .mdrow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
+.mdnow .mdrow.tot{border-bottom:0}
