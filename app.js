@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "155";
+const APP_VERSION = "156";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3133,8 +3133,14 @@ async function mdSaveChat(date){ const d=mdDay(date); if(!d.chat.length||!st.set
   if((st.preps||[]).length) await ghPut(`alimentazione/preparazioni.json`,JSON.stringify(st.preps,null,1)+"\n",`Diario: preparazioni`); }
 async function openMeals(date){
   const today=ymdLocal(Date.now()); date=date||today;
-  if(st.settings.ghToken) await loadFood(); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
+  if(st.settings.ghToken) await loadFood(!(st.foodQ||[]).some(x=>x.date===date)); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
   const d=mdDay(date);
+  /* il diario su GitHub è la copia di riferimento: se il giorno è stato corretto lì (e qui non c'è niente in coda), riprendo quella versione */
+  if(!(st.foodQ||[]).some(x=>x.date===date)){ const rows=((food&&food.alimenti)||[]).filter(r=>r.data===date);
+    if(rows.length){ const old={}; d.meals.forEach(m=>m.foods.forEach(f=>{ old[mdName(m.pasto)+"|"+f.q+"|"+f.nome]=f; }));
+      const by={}; rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; const o=old[mdName(r.pasto)+"|"+r.quantita+"|"+r.alimento]||{};
+        m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||"",...(o.prep?{prep:o.prep,frac:o.frac}:{})}); });
+      const nm=Object.values(by); if(JSON.stringify(nm.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))!==JSON.stringify(d.meals.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))){ d.meals=nm; save(); } } }
   const msgs=d.chat.map(x=>x.r==="u"?`<div class="msg me">${esc(x.t).replace(/\n/g,"<br>")}</div>`:`<div class="msg ai">${x.html||esc(x.t)}</div>`).join("");
   openSheet("🍽 Pasti",`<div class="fdtop"><input type="date" class="inp" id="mdDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span>
       <label class="chk xs" style="margin-left:auto"><input type="checkbox" id="mdClosed" ${d.closed?"checked":""}> Giornata chiusa</label></div>
