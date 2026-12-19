@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "156";
+const APP_VERSION = "157";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -840,8 +840,13 @@ ${allExLastTxt()}`;
 }
 async function callGemini(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.apiKey; if(!key) return {err:"manca la chiave Gemini"};
-  const models=[...new Set([...(opt.models||[]),st.settings.model||"gemini-3.8-flash","gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash"])];
-  let err="", retried=false;
+  const models=[...new Set([...(opt.models||[]),st.settings.model||"gemini-3.8-flash",...(st.settings.gemFound||[]),"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash"])];
+  let err="", retried=false, listed=false;
+  /* se nessun nome è valido chiedo a Google l'elenco dei modelli disponibili per questa chiave e uso i "flash" */
+  const discover=async()=>{ if(listed) return; listed=true; try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`); if(!r.ok) return;
+      const j=await r.json(); const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace(/^models\//,"")).filter(n=>/flash/.test(n)&&!/image|tts|audio|live|embed|lite/.test(n));
+      ok.sort((a,b)=>(/latest/.test(b)?1:0)-(/latest/.test(a)?1:0)||b.localeCompare(a,undefined,{numeric:true}));
+      if(ok.length){ st.settings.gemFound=ok.slice(0,4); save(); ok.slice(0,4).forEach(n=>{ if(!models.includes(n)) models.push(n); }); } }catch(e){} };
   // livelli di ragionamento da provare se il modello rifiuta quello scelto
   const lv0=["minimal","low","medium"].includes(st.settings.think)?st.settings.think:"low";
   let levels=lv0==="minimal"?["minimal","low",null]:[lv0,null];
@@ -854,7 +859,7 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{
         method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[...(img?[{inlineData:{mimeType:img.mime,data:img.data}}]:[]),{text:prompt}]}],generationConfig:gc})});
-      if(r.status===404){ clearTimeout(to); err="modello Gemini non trovato"; continue; }
+      if(r.status===404){ clearTimeout(to); err="modello Gemini non trovato"; if(model===models[models.length-1]) await discover(); continue; }
       if(r.status===429){ clearTimeout(to); if(opt.models){ err="limite gratuito di Gemini raggiunto per ora"; continue; } return {err:"limite gratuito di Gemini raggiunto per ora"}; }
       if(r.status===400||r.status===401||r.status===403){ clearTimeout(to); const j=await r.json().catch(()=>({})); const m=(j.error&&j.error.message)||"";
         if(think && r.status===400 && /think/i.test(m)){ levels=levels.slice(1); models.splice(models.indexOf(model)+1,0,model); continue; }
