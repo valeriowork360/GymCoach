@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "154";
+const APP_VERSION = "155";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3001,7 +3001,7 @@ async function flushFoodQ(){
       st.foodQ=st.foodQ.filter(j=>!jobs.includes(j)); save(); }
       food=null; try{ localStorage.removeItem("gc_food"); }catch(e){}
       return true;
-    }catch(e){ return false; }
+    }catch(e){ st.foodQErr=`${typeof e==="number"?"GitHub "+e:(e&&e.message)||e} · ${new Date().toLocaleTimeString("it-IT")}`; save(); return false; }
   })();
   try{ return await fdFlushing; } finally{ fdFlushing=null; }
 }
@@ -3125,7 +3125,7 @@ function mdQueueSave(date){ const d=mdDay(date), T=mdTarget();
   st.foodQ=(st.foodQ||[]).filter(x=>!(x.date===date&&x.md));
   const meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app"}))}; });
   st.foodQ.push({md:true,dir:"alimentazione/",raw:"",date,meals,tot:null,complete:!!d.closed,replace:true,target:fdTargetCols(T),tgt:T,nota:"",at:Date.now()}); save();
-  clearTimeout(mdSaveT); mdSaveT=setTimeout(async()=>{ const ok=await flushFoodQ(); if(ok) mdSaveChat(date).catch(()=>{}); const s=$("#mdSync"); if(s) s.textContent=ok?"☁ Salvato nel diario":"⏳ In coda: salvo appena c'è rete"; if(ok) loadFood(true); },1500); }
+  clearTimeout(mdSaveT); mdSaveT=setTimeout(async()=>{ const ok=await flushFoodQ(); if(ok) mdSaveChat(date).catch(()=>{}); const s=$("#mdSync"); if(s) s.textContent=ok?"☁ Salvato nel diario":`⏳ In coda, non salvato (${st.foodQErr||"motivo sconosciuto"}). Riprovo da solo.`; if(ok) loadFood(true); },1500); }
 /* copia di sicurezza: i messaggi originali e le risposte del giorno in alimentazione/chat/AAAA-MM-GG.md (per ricostruire tutto anche dopo settimane) */
 async function mdSaveChat(date){ const d=mdDay(date); if(!d.chat.length||!st.settings.ghToken) return;
   const md=[`# G${dayNo(date)} — ${date}`,"",...d.chat.map(x=>x.r==="u"?`**Tu:** ${x.t}`:`**Diario:** ${x.t}`),"","## Pasti registrati",...[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).flatMap(m=>["",`### ${mdName(m.pasto)}`,"| Alimento | Quantità | kcal | P | C | F | Aff. |","|---|---|--:|--:|--:|--:|---|",...m.foods.map(f=>`| ${f.nome} | ${f.q} | ${mdF(f.kcal,0)} | ${mdF(f.p)} | ${mdF(f.c)} | ${mdF(f.g)} | ${f.aff||""} |`)])].join("\n");
@@ -3142,12 +3142,13 @@ async function openMeals(date){
     ${d.meals.length?mdSummary(date):""}
     ${(()=>{ const w=mdChecks(date); return w.length?`<div class="card warnbox"><h3>⚠ Da controllare</h3><ul>${w.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""; })()}
     ${(()=>{ const pr=mdPrepsOpen(); return pr.length?`<div class="card"><h3>🥘 Preparazioni aperte</h3>${pr.map(x=>`<div class="fmeal"><b>${esc(x.nome)}</b> <span class="muted">dal ${x.creata.slice(8,10)}/${x.creata.slice(5,7)}${x.peso?` · resa ${mdF(x.peso,0)} g`:" · resa non nota"}</span><br>Rimasto <b>${Math.max(0,Math.round(x.left*100))}%</b>${x.peso?` (~${mdF(Math.max(0,x.left)*x.peso,0)} g)`:""} · ${mdF(Math.max(0,x.left)*x.tot.kcal,0)} kcal · P ${mdF(Math.max(0,x.left)*x.tot.p)} <button type="button" class="btn sm" data-pclose="${x.id}">Finita</button></div>`).join("")}<p class="muted xs">Scrivi per esempio "ne ho mangiato 240 g" o "un quinto": calcolo la porzione dalla preparazione intera.</p></div>`:""; })()}
-    <p class="muted xs" id="mdSync">${(st.foodQ||[]).some(x=>x.date===date)?"⏳ In coda":""}</p>
+    <p class="muted xs" id="mdSync">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ In coda, non ancora su GitHub${st.foodQErr?` (ultimo errore: ${esc(st.foodQErr)})`:""} <button type="button" class="btn sm" id="mdRetry">Riprova ora</button>`:""}</p><p class="muted xs">App v${APP_VERSION}</p>
     <div class="mdin"><textarea class="inp" id="mdText" rows="2" placeholder="Es. Pranzo 150g riso crudo, 4 uova, un filo d'olio"></textarea>
       <div class="row">${SR?`<button type="button" class="btn" id="mdMic">🎤</button>`:""}<button type="button" class="btn acc" id="mdGo">Invia</button>${(d.undo||[]).length?`<button type="button" class="btn" id="mdUndo">↶ Annulla ultima modifica</button>`:""}</div></div>
     ${aiReady()?"":`<p class="warn">Serve una chiave Gemini, OpenRouter o Groq in ⚙ Impostazioni.</p>`}${st.settings.ghToken?"":`<p class="warn">Per salvare nel diario collega il backup GitHub in ⚙.</p>`}`);
   const log=$("#mdLog"); log.scrollTop=log.scrollHeight; const sb=$("#sheetBody"); if(d.chat.length) setTimeout(()=>sb.scrollTop=sb.scrollHeight,30);
   $("#mdDate").onchange=e=>openMeals(e.target.value);
+  if($("#mdRetry")) $("#mdRetry").onclick=async()=>{ const s=$("#mdSync"); s.textContent="Salvo…"; const ok=await flushFoodQ(); if(ok){ await mdSaveChat(date).catch(()=>{}); loadFood(true); } s.textContent=ok?"☁ Salvato nel diario":`⏳ Non salvato (${st.foodQErr||"?"})`; };
   $("#sheetBody").querySelectorAll("[data-pclose]").forEach(b=>b.onclick=()=>{ const x=(st.preps||[]).find(y=>y.id===b.dataset.pclose); if(x){ x.chiusa=date; save(); mdSaveChat(date).catch(()=>{}); } openMeals(date); });
   if($("#mdUndo")) $("#mdUndo").onclick=()=>{ const s=d.undo.pop(); if(s==null) return; d.meals=JSON.parse(s); d.chat.push({r:"a",t:"Annullata l'ultima modifica.",html:"<p>↶ Annullata l'ultima modifica.</p>"+mdSummary(date)}); save(); mdQueueSave(date); openMeals(date); };
   $("#mdClosed").onchange=e=>{ d.closed=e.target.checked; save(); mdQueueSave(date); openMeals(date); };
