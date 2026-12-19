@@ -670,3 +670,4 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .mtab.sum td:first-child{width:28%}
 .mdin{position:sticky;bottom:0;background:var(--bg,#0b0c0e);padding:8px 0}
 .mtab tr.bad td{color:#F97316}
+.warnbox{border-color:#F97316}.warnbox h3{color:#F97316}.warnbox ul{margin:4px 0 0 18px;padding:0}
