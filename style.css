@@ -657,3 +657,15 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .chain .cc{display:inline-flex;flex-direction:column;align-items:center;border:1px solid;border-radius:9px;padding:3px 7px;font-size:12.5px;line-height:1.15}
 .chain .cc i{font-style:normal;font-size:9.5px;opacity:.65}
 .chain .ca{color:#5b6068;font-size:12px;padding:0 1px}
+/* 🍽 Pasti: tabelle del diario quasi a tutta larghezza */
+.mdlog .msg{max-width:100%}
+.mdlog .msg.ai{width:100%;box-sizing:border-box}
+.mdt{width:96%;margin:10px auto}
+.mdt h4{margin:6px 0;font-size:15px}
+.mtab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:auto}
+.mtab th,.mtab td{padding:5px 3px;border-bottom:1px solid #2a2e35;text-align:right;white-space:nowrap}
+.mtab th:first-child,.mtab td:first-child{text-align:left;white-space:normal}
+.mtab td.q{white-space:normal}
+.mtab tr.tot td{font-weight:700}
+.mtab.sum td:first-child{width:28%}
+.mdin{position:sticky;bottom:0;background:var(--bg,#0b0c0e);padding:8px 0}

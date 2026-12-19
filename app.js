@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "151";
+const APP_VERSION = "152";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1639,6 +1639,7 @@ function drawHome(){
     ${nx==="REST"?`<div class="card" style="margin:0 0 12px"><h3>Prossimo passaggio: riposo</h3><p class="muted" style="margin:0 0 10px">Se hai già riposato, segnalo e passa a ${nextSess}.</p><button class="btn" id="restDone">Riposo fatto ✓</button></div>`:""}
     <button class="big" data-s="${nextSess}">▶ Inizia ${nextSess}<small>${cnt(nextSess)}${nx==="REST"?" · dopo il riposo":""}</small></button>
     <div class="grid">${Object.keys(SESSIONS).filter(s=>s!==nextSess&&!isExtraSess(s)&&!isOptSess(s)).map(s=>`<button class="sbtn" data-s="${s}"><b>${s}</b><span>${cnt(s)}</span></button>`).join("")}</div>
+    <button class="btn wide" id="homeMeals" style="margin-top:8px">🍽 Pasti di oggi · G${Math.round((Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-Date.UTC(2026,7,22))/864e5)+1}</button>
     <button class="btn wide ghost" id="homeProg" style="margin-top:8px">✏️ ${st.program?"Il tuo programma":"Personalizza il programma"}</button>
     <h3 class="sec">Hai saltato un giorno? <span class="muted">· Full Body del piano precedente, fuori dal ciclo</span></h3>
     <div class="grid">${(typeof OPT_SESSIONS!=="undefined"?OPT_SESSIONS:[]).filter(s=>SESSIONS[s]).map(s=>`<button class="sbtn alt" data-s="${s}"><b>${s}</b><span>${cnt(s)}</span></button>`).join("")}</div>
@@ -1647,6 +1648,7 @@ function drawHome(){
     <div class="card"><h3>Come funziona</h3><p class="muted" style="margin:0">Durante ogni esercizio vedi i suoi video. A fine serie scrivi o detta, per esempio <i>24 kg 9 rip RIR 2</i>: registro la serie, ti dico se il carico è giusto, alto o basso, e parte il recupero. Puoi anche fare domande sull'esercizio${st.settings.apiKey?"":" (serve la chiave Gemini gratuita in ⚙)"}.</p></div>`;
   $("#home").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>startSession(b.dataset.s));
   const ep=$("#homeProg"); if(ep) ep.onclick=()=>openProgram();
+  const hm=$("#homeMeals"); if(hm) hm.onclick=()=>openMeals();
   const rd=$("#restDone"); if(rd) rd.onclick=()=>{ st.cyclePos=ni; save(); drawHome(); };
 }
 function startSession(s){
@@ -3006,6 +3008,119 @@ async function flushFoodQ(){
 window.addEventListener("online",()=>{ if((st.foodQ||[]).length) flushFoodQ(); });
 if((st.foodQ||[]).length) setTimeout(flushFoodQ,4000);
 $("#btnFood").onclick=()=>openFoodDash();
+/* ---------------- 🍽 Pasti: scrivi i pasti come in chat, l'AI li calcola e risponde con le tabelle del diario (formato V4.5) ----------------
+   Ogni giorno: st.mealDays[data] = {meals:[{pasto,foods:[{nome,q,kcal,p,c,g,aff}]}], chat:[{r:"u"|"a",t,html}], closed}.
+   Dopo ogni aggiornamento il giorno intero viene salvato in alimentazione/ (sostituisce lo stesso giorno, senza duplicati). */
+const MD_KG=84.5;
+/* target dal diario (ultimo giorno salvato: minimo = 92,5% del target), altrimenti quello delle impostazioni */
+function mdTarget(){ const g=(food&&food.giorni)||[]; for(let i=g.length-1;i>=0;i--){ const r=g[i], k=fdNum(r.kcal_min);
+    if(k&&fdNum(r.carboidrati_min_g)) return {k:Math.round(k/0.925),p:Math.round(fdNum(r.proteine_min_g)/0.925),c:Math.round(fdNum(r.carboidrati_min_g)/0.925),g:Math.round(fdNum(r.grassi_min_g)/0.925)}; }
+  return fdTarget(); }
+const MD_RULES=`Sei il responsabile del diario alimentare. L'utente scrive in italiano (a volte con errori o dettato vocale) i pasti consumati: ogni alimento descritto è consumato, salvo indicazione contraria.
+Regole:
+- Una riga per alimento o ingrediente; separa albumi e tuorli, scarti, brodo bevuto e avanzato. Conta solo l'olio e i condimenti ingeriti.
+- Quantità: peso misurato > quantità dichiarata > conversione volumetrica concordata > stima. Usa "~" per le stime. Per le polveri scrivi volume e peso equivalente, es. "40 ml (~15,1 g)". Per alimenti a pezzi numero e peso edibile stimato.
+- Valori: etichetta verificata > produttore > banca dati attendibile > stima centrale. Mai intervalli min/max: un solo valore centrale.
+- Affidabilità per alimento: "Alta", "Media" o "Bassa".
+- Nomi dei pasti: "Colazione", "Pranzo", "Cena", "Snack 1", "Snack 2"… in ordine cronologico; "Snack N." solo per lo snack prima di dormire. Vietati: Colazione 2, Snack senza numero, Spuntino, Snack sera.
+- Le aggiunte allo stesso pasto vanno nello stesso pasto: restituisci il pasto completo (alimenti già registrati + nuovi). Le correzioni sostituiscono i dati precedenti. Non duplicare e non inventare.
+- Se qualcosa non è chiaro (quantità mancante decisiva, unità ambigua g/ml, prodotto incerto) NON registrare quel pasto: scrivi cosa hai capito e fai domande brevi.
+Riferimenti fissi:
+- Nitro-Tech Whey Gold (whey dell'utente, "whey", "nutritech"): 34 g = 90 ml; per 34 g 130 kcal, P 24, C 3, F 2,5.
+- Yogurt dell'utente (naturale locale): per 100 g 70 kcal, P 4,75, C 5,15, F 3,65.
+- Corn Flakes: per 100 g 371 kcal, P 8, C 81, F 1. Netto 3 cereali: per 100 g 386 kcal, P 8, C 82, F 2. "Cereali mix" = metà e metà.
+- Burro d'arachidi: 6 kcal/g, P 0,25, C 0,2, F 0,5 per g; 1 cucchiaio ≈ 16 g. Pane quadrato ≈ 27 g a fetta.
+- Cacao amaro in polvere ≈ 0,375 g/ml. Banana edibile in volume ≈ 0,64 g/ml.
+Rispondi SOLO con JSON valido:
+{"capito":"una frase su cosa hai registrato o capito","domande":["…"],"pasti":[{"pasto":"Colazione","alimenti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}]}],"elimina":["nome pasto da togliere"],"rinomina":[["vecchio","nuovo"]],"nota":"breve nota sulle stime o vuota"}
+"pasti" contiene solo i pasti nuovi o modificati, ciascuno completo. Lascia [] ciò che non serve.`;
+function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals:[],chat:[],closed:false};
+  if(!d.init){ const rows=((food&&food.alimenti)||[]).filter(r=>r.data===date);
+    if(rows.length&&!d.meals.length){ const by={}; rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||""}); }); d.meals=Object.values(by);
+      const g=((food&&food.giorni)||[]).find(r=>r.data===date); d.closed=!!(g&&g.giorno_completo==="sì"); }
+    d.init=true; }
+  return d; }
+const mdName=n=>String(n||"").trim().replace(/^spuntino\s*(\d+)$/i,"Snack $1").replace(/^spuntino notturno$/i,"Snack N.").replace(/^colaz\.?$/i,"Colazione");
+const mdOrder=m=>{ const n=mdName(m.pasto); return /^colazione/i.test(n)?0:/^snack n\.?$/i.test(n)?9:1; };
+const mdSum=(list,k)=>list.reduce((a,x)=>a+(x[k]||0),0);
+const mdTot=m=>({kcal:mdSum(m.foods,"kcal"),p:mdSum(m.foods,"p"),c:mdSum(m.foods,"c"),g:mdSum(m.foods,"g")});
+const mdF=(v,d=1)=>{ if(v==null) return ""; const x=Math.round(v*10**d)/10**d, s=Math.abs(x).toFixed(x%1?d:0).split("."); return (x<0?"−":"")+s[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+(s[1]?","+s[1]:""); };
+const MD_COL=r=>r<0.85?"#60A5FA":r<0.925?"#FFFF00":r<=1.05?"#22C55E":r<=1.10?"#F97316":r<=1.15?"#EF4444":"#FF00FF";
+function mdMealTable(date,m){ const t=mdTot(m);
+  return `<div class="mdt"><h4>G${dayNo(date)} — ${date.slice(8,10)}/${date.slice(5,7)}/${date.slice(0,4)} — ${esc(mdName(m.pasto))}</h4><table class="mtab"><tr><th>Alimento</th><th>Quantità</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th>Aff.</th></tr>
+    ${m.foods.map(f=>`<tr><td>${esc(f.nome)}</td><td class="q">${esc(f.q||"")}</td><td>${mdF(f.kcal,0)}</td><td>${mdF(f.p)}</td><td>${mdF(f.c)}</td><td>${mdF(f.g)}</td><td class="q">${esc(f.aff||"")}</td></tr>`).join("")}
+    <tr class="tot"><td>Totale pasto</td><td></td><td>${mdF(t.kcal,0)}</td><td>${mdF(t.p)}</td><td>${mdF(t.c)}</td><td>${mdF(t.g)}</td><td></td></tr></table></div>`; }
+function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b));
+  const A={kcal:0,p:0,c:0,g:0}; meals.forEach(m=>{ const t=mdTot(m); Object.keys(A).forEach(k=>A[k]+=t[k]); });
+  const tk={kcal:T.k,p:T.p,c:T.c,g:T.g}, K=["kcal","p","c","g"], r=k=>A[k]/tk[k];
+  const cell=(v,col,b)=>`<td style="color:${col||"inherit"}${b?";font-weight:600":""}">${v}</td>`;
+  const miss=k=>{ const x=tk[k]-A[k], dec=k==="kcal"?0:1; return Math.abs(x)<(dec?0.05:0.5)?cell("0","#E89AAE",1):x>0?cell(mdF(x,dec),"#E89AAE",1):cell("+"+mdF(-x,dec),"#EF4444",1); };
+  return `<div class="mdt"><h4>Riepilogo giornaliero — G${dayNo(date)}${d.closed?"":" · aperto"}</h4><table class="mtab sum"><tr><th>Pasto</th><th>kcal</th><th>P</th><th>C</th><th>F</th></tr>
+    ${meals.map(m=>{ const t=mdTot(m), n=mdName(m.pasto); return `<tr><td>${esc(/^colazione$/i.test(n)?"Colaz.":n)}</td><td>${mdF(t.kcal,0)}</td><td>${mdF(t.p)}</td><td>${mdF(t.c)}</td><td>${mdF(t.g)}</td></tr>`; }).join("")}
+    <tr>${cell("Assunti","#60A5FA",1)}${cell(mdF(A.kcal,0),"#60A5FA",1)}${["p","c","g"].map(k=>cell(mdF(A[k]),MD_COL(r(k)),1)).join("")}</tr>
+    <tr><td>% assunti</td>${cell(mdF(100*r("kcal"))+"%",r("kcal")<0.85?"#2DD4BF":MD_COL(r("kcal")))}${["p","c","g"].map(k=>cell(mdF(100*r(k))+"%",MD_COL(r(k)))).join("")}</tr>
+    <tr><td>Target</td><td>${mdF(tk.kcal,0)}</td><td>${mdF(tk.p,0)}</td><td>${mdF(tk.c,0)}</td><td>${mdF(tk.g,0)}</td></tr>
+    <tr>${cell("Mancanti","#E89AAE",1)}${K.map(miss).join("")}</tr>
+    <tr><td>g/kg</td><td>—</td>${["p","c","g"].map(k=>cell((Math.round(A[k]/MD_KG*100)/100).toLocaleString("it-IT",{minimumFractionDigits:2}),MD_COL(r(k)))).join("")}</tr></table></div>`; }
+function mdRefs(text){ const sc=(food&&food.schede)||[]; const words=new Set(exKey(text).split(" ").filter(w=>w.length>=4)); const out=[];
+  sc.forEach(s=>{ const keys=exKey((s.nome||"")+" "+(s.alias||"").replace(/;/g," ")).split(" "); if(keys.some(w=>words.has(w))) out.push(s); });
+  return out.slice(0,40).map(s=>`${s.nome} | per ${s.per}: ${s.kcal} kcal, P ${s.proteine_g}, C ${s.carboidrati_g}, F ${s.grassi_g}${s.densita_g_ml?` | densità ${s.densita_g_ml} g/ml`:""}${s.pezzo_g?` | pezzo ${s.pezzo_g} g`:""}${s.porzione?` | porzione ${s.porzione}${s.porzione_g?` = ${s.porzione_g} g`:""}`:""}`).join("\n"); }
+async function mdAsk(date,text){
+  const d=mdDay(date), T=mdTarget();
+  const cur=d.meals.length?d.meals.map(m=>`${mdName(m.pasto)}: `+m.foods.map(f=>`${f.nome} ${f.q} (${mdF(f.kcal,0)} kcal, P ${mdF(f.p)}, C ${mdF(f.c)}, F ${mdF(f.g)})`).join("; ")).join("\n"):"(nessun pasto registrato)";
+  const hist=d.chat.slice(-8).map(x=>(x.r==="u"?"Utente: ":"Diario: ")+(x.t||"")).join("\n");
+  const refs=mdRefs(hist+" "+text);
+  const prompt=`Giorno G${dayNo(date)} (${date}). Target ${T.k} kcal · P ${T.p} · C ${T.c} · F ${T.g}. Peso 84,5 kg.\nPasti già registrati oggi:\n${cur}\n${refs?`\nSchede alimenti dell'utente (usale se corrispondono):\n${refs}\n`:""}${hist?`\nConversazione recente:\n${hist}\n`:""}\nNuovo messaggio dell'utente:\n${text}`;
+  const errs=[];
+  for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
+    if(r.out){ try{ return JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); }catch(e){ errs.push("risposta non leggibile"); continue; } }
+    errs.push(r.err); if(r.offline) break; }
+  return {err:errs.filter(Boolean).join("; ")||"nessuna chiave AI configurata"}; }
+function mdApply(date,j){ const d=mdDay(date), changed=[];
+  (j.rinomina||[]).forEach(([a,b])=>{ const m=d.meals.find(x=>mdName(x.pasto).toLowerCase()===mdName(a).toLowerCase()); if(m&&b) m.pasto=mdName(b); });
+  (j.elimina||[]).forEach(n=>{ d.meals=d.meals.filter(x=>mdName(x.pasto).toLowerCase()!==mdName(n).toLowerCase()); });
+  (j.pasti||[]).forEach(p=>{ const foods=(p.alimenti||[]).map(f=>({nome:String(f.nome||"").trim(),q:String(f.quantita||f.q||"").trim(),kcal:fdNum(f.kcal),p:fdNum(f.p),c:fdNum(f.c),g:fdNum(f.f??f.g),aff:f.aff||""})).filter(f=>f.nome);
+    if(!foods.length) return; const name=mdName(p.pasto)||"Snack"; const i=d.meals.findIndex(x=>mdName(x.pasto).toLowerCase()===name.toLowerCase());
+    const m={pasto:name,foods}; if(i>=0) d.meals[i]=m; else d.meals.push(m); changed.push(m); });
+  return changed; }
+let mdSaveT=null;
+function mdQueueSave(date){ const d=mdDay(date), T=mdTarget();
+  st.foodQ=(st.foodQ||[]).filter(x=>!(x.date===date&&x.md));
+  const meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app"}))}; });
+  st.foodQ.push({md:true,dir:"alimentazione/",raw:"",date,meals,tot:null,complete:!!d.closed,replace:true,target:fdTargetCols(T),tgt:T,nota:"",at:Date.now()}); save();
+  clearTimeout(mdSaveT); mdSaveT=setTimeout(async()=>{ const ok=await flushFoodQ(); const s=$("#mdSync"); if(s) s.textContent=ok?"☁ Salvato nel diario":"⏳ In coda: salvo appena c'è rete"; if(ok) loadFood(true); },1500); }
+async function openMeals(date){
+  const today=ymdLocal(Date.now()); date=date||today;
+  if(st.settings.ghToken) await loadFood(); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
+  const d=mdDay(date);
+  const msgs=d.chat.map(x=>x.r==="u"?`<div class="msg me">${esc(x.t).replace(/\n/g,"<br>")}</div>`:`<div class="msg ai">${x.html||esc(x.t)}</div>`).join("");
+  openSheet("🍽 Pasti",`<div class="fdtop"><input type="date" class="inp" id="mdDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span>
+      <label class="chk xs" style="margin-left:auto"><input type="checkbox" id="mdClosed" ${d.closed?"checked":""}> Giornata chiusa</label></div>
+    <div id="mdLog" class="mdlog">${msgs||`<p class="muted">Scrivi i pasti come li scrivi di solito, per esempio:<br><i>Colazione 250g yogurt 30g cereali 40ml whey</i>. Se qualcosa non è chiaro ti faccio una domanda.</p>`}</div>
+    ${d.meals.length?mdSummary(date):""}
+    <p class="muted xs" id="mdSync">${(st.foodQ||[]).some(x=>x.date===date)?"⏳ In coda":""}</p>
+    <div class="mdin"><textarea class="inp" id="mdText" rows="2" placeholder="Es. Pranzo 150g riso crudo, 4 uova, un filo d'olio"></textarea>
+      <div class="row">${SR?`<button type="button" class="btn" id="mdMic">🎤</button>`:""}<button type="button" class="btn acc" id="mdGo">Invia</button></div></div>
+    ${aiReady()?"":`<p class="warn">Serve una chiave Gemini, OpenRouter o Groq in ⚙ Impostazioni.</p>`}${st.settings.ghToken?"":`<p class="warn">Per salvare nel diario collega il backup GitHub in ⚙.</p>`}`);
+  const log=$("#mdLog"); log.scrollTop=log.scrollHeight; const sb=$("#sheetBody"); if(d.chat.length) setTimeout(()=>sb.scrollTop=sb.scrollHeight,30);
+  $("#mdDate").onchange=e=>openMeals(e.target.value);
+  $("#mdClosed").onchange=e=>{ d.closed=e.target.checked; save(); mdQueueSave(date); };
+  if($("#mdMic")) $("#mdMic").onclick=()=>{ const ta=$("#mdText"), b=$("#mdMic"); if(b._rec){ b._rec.stop(); return; }
+    const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
+    r.onresult=ev=>{ for(let k=ev.resultIndex;k<ev.results.length;k++) if(ev.results[k].isFinal) said+=" "+ev.results[k][0].transcript; ta.value=(base+" "+said).trim(); };
+    r.onend=()=>{ b._rec=null; b.textContent="🎤"; b.classList.remove("on"); }; r.start(); b._rec=r; b.textContent="⏹"; b.classList.add("on"); };
+  $("#mdGo").onclick=async()=>{ const ta=$("#mdText"), text=ta.value.trim(); if(!text) return; if(!aiReady()){ return; }
+    d.chat.push({r:"u",t:text}); save(); ta.value=""; log.insertAdjacentHTML("beforeend",`<div class="msg me">${esc(text).replace(/\n/g,"<br>")}</div><div class="msg ai" id="mdWait">…</div>`); sb.scrollTop=sb.scrollHeight;
+    const j=await mdAsk(date,text);
+    if(j.err){ d.chat.push({r:"a",t:"Non riesco a rispondere ora ("+j.err+"). Riprova."}); save(); return openMeals(date); }
+    const changed=mdApply(date,j);
+    const qs=(j.domande||[]).filter(Boolean);
+    const html=`${j.capito?`<p>${esc(j.capito)}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}`;
+    d.chat.push({r:"a",t:[j.capito,...qs].filter(Boolean).join(" ")+(changed.length?" [registrati: "+changed.map(m=>mdName(m.pasto)).join(", ")+"]":""),html}); save();
+    if(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length) mdQueueSave(date);
+    openMeals(date); };
+}
+
 
 /* ---------------- 🍽 Alimentazione: dashboard (come il report del diario) + inserimento ---------------- */
 /* scala colori sul % del target: blu <85, giallo 85–92,5, verde 92,5–105, arancione 105–110, rosso 110–115, fucsia >115 */
