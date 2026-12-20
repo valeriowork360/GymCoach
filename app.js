@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "171";
+const APP_VERSION = "172";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2919,7 +2919,7 @@ function openDiary(date){
   $("#fdTrial").onchange=e=>{ st.settings.foodTrial=e.target.checked; save(); openDiary(date); };
   $("#tSave").onclick=()=>{ const n=id=>Math.max(0,+$(id).value||0); st.settings.foodT={k:n("#tK"),p:n("#tP"),c:n("#tC"),g:n("#tG")}; save(); openDiary(date); };
   if($("#fdGo")) $("#fdGo").onclick=async()=>{
-    const txt=$("#fdText").value.trim(); D.text=txt; if(!txt) return; const msg=$("#fdMsg"); if(D.mode==="paste") D.rawText=txt;
+    const txt=$("#fdText").value.trim(); D.text=txt; if(!txt) return; nbRecord(D.date,txt,D.mode==="paste"?"Diario · incolla":"Diario"); const msg=$("#fdMsg"); if(D.mode==="paste") D.rawText=txt;
     let meals=[], tot=null;
     if(D.mode==="paste"){
       // più giorni nello stesso testo: li leggo tutti e propongo di salvarli insieme
@@ -3319,6 +3319,15 @@ async function mdWebFill(j){ const todo=[]; (j.pasti||[]).forEach(p=>(p.alimenti
     const tries=br?[()=>webOFF(br,br)]:[()=>en&&webUSDA(en)];
     for(const t of tries){ try{ const v=await Promise.race([t(),new Promise(r=>setTimeout(()=>r(null),8000))]); if(v&&v.k>=0&&v.k<=900){ f._web={...v,gr}; return; } }catch(e){} } })); }
 function mdWebCard(f){ return {nome:f.nome,alias:[f.nome,f.web.nome].filter(Boolean),per:"100 g",k:Math.round(f.web.k*10)/10,p:Math.round(f.web.p*100)/100,c:Math.round(f.web.c*100)/100,g:Math.round(f.web.g*100)/100,dens:null,por_g:null,por_ml:null,pz_g:null,ean:f.web.fonte==="Open Food Facts"?String(f.web.id||""):"",src:"etichetta",fonte:`${f.web.fonte} ${f.web.id||""}: ${f.web.nome}`,usi:0,ultimo:ymdLocal(Date.now())}; }
+function nbRecord(date,text,tag){ text=String(text||"").trim(); if(!text) return; const ts=Date.now();
+  (st.inbox ||= []).push({id:ts.toString(36)+Math.random().toString(36).slice(2,5),ts,date:date||ymdLocal(ts),text:(tag?`[${tag}] `:"")+text,saved:false,done:true,html:`<p class="muted xs">Inviato da ${esc(tag||"altra schermata")}: registrato lì, qui solo come copia.</p>`});
+  save(); flushInbox().catch(()=>{}); }
+/* note già su GitHub ma assenti sul telefono (telefono nuovo, memoria cancellata): le recupero per poterle vedere */
+async function nbPullRemote(date){ if(!st.settings.ghToken) return false; try{ const g=await gh(`alimentazione/inbox/${date}.md`); if(!g.ok) return false;
+    const j=await g.json(); const remote=nbParse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,""))))); const have=new Set((st.inbox||[]).map(x=>x.id)); let n=0;
+    remote.forEach(x=>{ if(have.has(x.id)) return; const [h,m]=x.time.split(":").map(Number); const d=new Date(date+"T00:00:00"); d.setHours(h,m);
+      (st.inbox ||= []).push({id:x.id,ts:d.getTime(),date,text:x.text,saved:true,done:true,html:`<p class="muted xs">☁ Nota recuperata da GitHub.</p>`}); n++; });
+    if(n) save(); return n>0; }catch(e){ return false; } }
 /* calcolo di una nota con l'AI: registra i pasti, restituisce l'HTML con esito, tabella del pasto e riepilogo del giorno */
 async function nbProcess(x){ const date=x.date, d=mdDay(date); d.chat.push({r:"u",t:x.text}); save();
   const j=await mdAsk(date,x.text);
@@ -3359,6 +3368,7 @@ async function openNotes(date){
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
     <p class="xs" id="orStat">${orChk?`<span class="${orChk.ok?"mdok":"mdko"}">${orChk.ok?"✅":"❌"} ${esc(orChk.t)}</span>`:"Controllo OpenRouter…"}</p>
+    <p class="xs"><a href="https://github.com/${esc(st.settings.ghRepo||"valeriowork360/GymCoach-dati")}/tree/main/alimentazione/inbox" target="_blank" rel="noopener">📂 Archivio di tutte le note (GitHub)</a> · <a href="https://github.com/${esc(st.settings.ghRepo||"valeriowork360/GymCoach-dati")}/tree/main/alimentazione/chat" target="_blank" rel="noopener">risposte e tabelle</a></p>
     <p class="muted xs">App v${APP_VERSION} · modelli pasti (gratuiti): ${esc((st.settings.orFree||["da scegliere"]).join(", "))}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
   $("#sheetBody").querySelectorAll("[data-savecard]").forEach(b=>b.onclick=()=>{ try{ const card=JSON.parse(decodeURIComponent(b.dataset.savecard));
@@ -3369,6 +3379,7 @@ async function openNotes(date){
   $("#nbPhoto").onclick=()=>$("#nbFile").click();
   $("#nbFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) fcPhoto(ND,f); };
   $("#nbScan").onclick=()=>fcScan(ND,null);
+  if(!openNotes._pulled) openNotes._pulled={}; if(!openNotes._pulled[date]){ openNotes._pulled[date]=1; nbPullRemote(date).then(n=>{ if(n&&$("#nbDate")&&$("#nbDate").value===date) openNotes(date); }); }
   orCheck().then(c=>{ const el=$("#orStat"); if(el) el.innerHTML=`<span class="${c.ok?"mdok":"mdko"}">${c.ok?"✅":"❌"} ${esc(c.t)}</span>`; });
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
   if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
@@ -3653,7 +3664,7 @@ function fcBindRes(D){
       if(!al){ b.textContent="🤖 Non riesco"; return; }
       (D.fcAi ||= {})[x.raw]={nome:al.nome||x.rest,k:fdNum(al.kcal),p:fdNum(al.p),c:fdNum(al.c),g:fdNum(al.g),src:"ai",names:[]};
       fcRender(D); } });
-  const add=$("#fcAdd"); if(add) add.onclick=()=>{
+  const add=$("#fcAdd"); if(add) add.onclick=()=>{ nbRecord(D.date,D.fcText,"Diario · calcolatore");
     L.forEach(x=>{ if(!x.card) return; const c=x.calc, src=x.card.src==="base"||x.card.src==="ai"||x.card.stim?"stimato":"diario", aff=x.card.src==="ai"?"Bassa":(x.card.src==="base"||x.card.stim||c.def)?"Media":"Alta";
       let m=D.meals.find(z=>z.pasto===x.meal); if(!m){ m={pasto:x.meal,foods:[],desc:"",kcal:0,p:0,c:0,g:0,src:"diario"}; D.meals.push(m); }
       m.foods.push({nome:x.card.nome,q:c.qt,kcal:c.kcal,p:c.p,c:c.c,g:c.g,aff,src});
