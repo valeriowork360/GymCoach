@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "176";
+const APP_VERSION = "177";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -915,7 +915,12 @@ async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
 async function callGroq(sys,prompt,onDelta,img){
   const key=st.settings.groqKey; if(!key) return {err:"manca la chiave Groq"};
   if(img) return {err:"Groq non legge le foto"};
-  const models=[...new Set([st.settings.groqModel||"openai/gpt-oss-120b","openai/gpt-oss-120b","openai/gpt-oss-20b"])];
+  /* modelli attivi sulla chiave (elenco di Groq, aggiornato una volta al giorno): GPT-OSS, Qwen, Llama, Kimi, compound; esclusi audio e filtri */
+  if(!st.settings.groqFoundT||Date.now()-st.settings.groqFoundT>864e5){ try{ const r=await fetch("https://api.groq.com/openai/v1/models",{headers:{"Authorization":"Bearer "+key}});
+      if(r.ok){ const ids=((await r.json()).data||[]).map(m=>m.id).filter(id=>/gpt-oss|qwen|llama|kimi|compound|deepseek/i.test(id)&&!/whisper|tts|guard|safeguard|prompt|orpheus|playai/i.test(id));
+        const rk=id=>/gpt-oss-120b/.test(id)?0:/qwen/i.test(id)?1:/kimi|deepseek/i.test(id)?2:/llama-4|70b/i.test(id)?3:/gpt-oss-20b/.test(id)?4:/compound/.test(id)?6:5;
+        st.settings.groqFound=ids.sort((a,b)=>rk(a)-rk(b)); st.settings.groqFoundT=Date.now(); save(); } }catch(e){} }
+  const models=[...new Set([st.settings.groqModel||"openai/gpt-oss-120b","openai/gpt-oss-120b",...(st.settings.groqFound||[]),"openai/gpt-oss-20b"])].slice(0,6);
   let err="";
   for(const m of models){
     try{
