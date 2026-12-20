@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "160";
+const APP_VERSION = "161";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3023,7 +3023,7 @@ const MD_KG=84.5;
 /* target dal diario (ultimo giorno salvato: minimo = 92,5% del target), altrimenti quello delle impostazioni */
 function mdTarget(){ const g=(food&&food.giorni)||[]; for(let i=g.length-1;i>=0;i--){ const r=g[i], k=fdNum(r.kcal_min);
     if(k&&fdNum(r.carboidrati_min_g)) return {k:Math.round(k/0.925),p:Math.round(fdNum(r.proteine_min_g)/0.925),c:Math.round(fdNum(r.carboidrati_min_g)/0.925),g:Math.round(fdNum(r.grassi_min_g)/0.925)}; }
-  return fdTarget(); }
+  return {k:2675,p:170,c:330,g:75}; }
 const MD_RULES=`Sei il responsabile del diario alimentare. L'utente scrive in italiano (a volte con errori o dettato vocale) i pasti consumati: ogni alimento descritto è consumato, salvo indicazione contraria.
 Regole:
 - Una riga per alimento o ingrediente; separa albumi e tuorli, scarti, brodo bevuto e avanzato. Conta solo l'olio e i condimenti ingeriti.
@@ -3156,17 +3156,32 @@ async function flushInbox(){ if(nbBusy) return nbBusy; if(!st.settings.ghToken) 
       catch(e){ ok=false; st.nbErr=`${typeof e==="number"?"GitHub "+e:(e&&e.message)||e} · ${nbTime(Date.now())}`; save(); } }
     return ok; })();
   try{ return await nbBusy; } finally{ nbBusy=null; } }
+/* calcolo di una nota con l'AI: registra i pasti, restituisce l'HTML con esito, tabella del pasto e riepilogo del giorno */
+async function nbProcess(x){ const date=x.date, d=mdDay(date); d.chat.push({r:"u",t:x.text}); save();
+  const j=await mdAsk(date,x.text);
+  if(j.err){ x.html=`<p class="mdko">❌ Calcolo non riuscito (${esc(j.err)}). La nota è salvata: tocca "Ricalcola" o la compilo dopo.</p>`; x.done=false; save(); return; }
+  const changed=mdApply(date,j), qs=(j.domande||[]).filter(Boolean), bad=changed.flatMap(m=>m.foods.filter(mdBad).map(f=>f.nome));
+  const what=m=>`<b>${esc(mdName(m.pasto))}</b>: ${m.foods.map(f=>`${esc(f.nome)} ${esc(f.q||"")} (${mdF(f.kcal,0)} kcal)`).join(" · ")} — <b>${mdF(mdTot(m).kcal,0)} kcal</b>`;
+  const esito=changed.length?`<p class="mdok">✅ Registrato</p><p>${changed.map(what).join("<br>")}</p>`
+    :(j.elimina||[]).length?`<p class="mdok">✅ Tolto dal diario: ${esc((j.elimina||[]).join(", "))}</p>`
+    :qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi con una nuova nota.</p>`:`<p class="mdko">❌ Niente registrato da questa nota.</p>`;
+  x.html=`${esito}${(j._miss||[]).length?`<p class="warn">⚠ Non registrato: ${esc(j._miss.join(", "))} (manca la resa della preparazione).</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: ${esc(bad.join(", "))}.</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}`;
+  x.done=!!(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length);
+  d.chat.push({r:"a",t:[j.capito,...qs].filter(Boolean).join(" ")+(changed.length?" [registrati: "+changed.map(m=>mdName(m.pasto)).join(", ")+"]":"")}); save();
+  if(x.done) mdQueueSave(date); else if((j.preparazioni_nuove||[]).length) mdSaveChat(date).catch(()=>{}); }
 async function openNotes(date){
   const today=ymdLocal(Date.now()); date=date||today;
+  if(st.settings.ghToken) await loadFood(!(st.foodQ||[]).some(x=>x.date===date)); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
   const notes=(st.inbox||[]).filter(x=>x.date===date).sort((a,b)=>a.ts-b.ts);
   const day=((typeof food!=="undefined"&&food&&food.pasti)||[]).filter(r=>r.data===date);
   openSheet("📝 Pasti",`<div class="fdtop"><input type="date" class="inp" id="nbDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span></div>
-    <p class="muted" style="margin-top:4px">Scrivi o detta tutto quello che mangi, come viene: quantità, preparazioni, correzioni, foto di etichette descritte a parole. <b>Ogni nota viene salvata subito così com'è</b>; il diario viene compilato dopo, con controlli.</p>
-    <textarea class="inp" id="nbText" rows="3" placeholder="Es. pranzo 150g riso crudo 4 uova un filo d'olio"></textarea>
-    <div class="row" style="margin:8px 0">${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
-    <div class="card"><h3>Note di G${dayNo(date)}</h3>${notes.length?notes.map(x=>`<div class="nbrow"><span class="muted">${nbTime(x.ts)}</span> ${esc(x.text).replace(/\n/g,"<br>")} <b class="${x.saved?"mdok":"mdq"}">${x.saved?"✓ salvata":"⏳ non ancora salvata"}</b></div>`).join(""):`<p class="muted">Nessuna nota da questo telefono.</p>`}
+    <p class="muted" style="margin-top:4px">Scrivi o detta tutto quello che mangi, come viene: quantità, preparazioni, correzioni, foto di etichette descritte a parole. <b>Ogni nota viene salvata subito così com'è</b>, poi calcolo il pasto e ti mostro cosa ho registrato con la tabella.</p>
+    <div class="nblog">${notes.length?notes.map(x=>`<div class="nbrow"><div class="msg me">${esc(x.text).replace(/\n/g,"<br>")}<br><small class="muted">${nbTime(x.ts)} · ${x.saved?"✓ nota salvata":"⏳ nota non ancora salvata"}</small></div>${x.html?`<div class="msg ai">${x.html}${x.done?"":`<button type="button" class="btn sm" data-reproc="${x.id}">↻ Ricalcola</button>`}</div>`:x.busy?`<div class="msg ai">Calcolo…</div>`:aiReady()?`<div class="msg ai"><button type="button" class="btn sm" data-reproc="${x.id}">Calcola</button></div>`:""}</div>`).join(""):`<p class="muted">Ancora nessuna nota oggi.</p>`}
       ${notes.some(x=>!x.saved)?`<p class="mdq xs">⏳ Alcune note non sono ancora su GitHub${st.nbErr?` (${esc(st.nbErr)})`:""}. Restano sul telefono finché non vanno. <button type="button" class="btn sm" id="nbRetry">Salva ora</button></p>`:notes.length?`<p class="mdok xs">☁ Tutte le note sono su GitHub.</p>`:""}</div>
-    <div class="card"><h3>Diario compilato per G${dayNo(date)}</h3>${day.length?day.map(r=>`<div class="mdrow"><span>${esc(r.pasto)}</span><span><b>${mdF(fdNum(r.kcal),0)} kcal</b> · P ${mdF(fdNum(r.proteine_g))}</span></div>`).join("")+`<div class="mdrow tot"><span>Totale</span><span><b>${mdF(day.reduce((a,r)=>a+fdNum(r.kcal),0),0)} kcal</b></span></div>`:`<p class="muted">Non ancora compilato.</p>`}</div>
+    <textarea class="inp" id="nbText" rows="3" placeholder="Es. pranzo 150g riso crudo 4 uova un filo d'olio"></textarea>
+    <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
+    ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
+    <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
     <p class="muted xs">App v${APP_VERSION}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
@@ -3174,9 +3189,13 @@ async function openNotes(date){
     const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
     r.onresult=ev=>{ for(let k=ev.resultIndex;k<ev.results.length;k++) if(ev.results[k].isFinal) said+=" "+ev.results[k][0].transcript; ta.value=(base+" "+said).trim(); };
     r.onend=()=>{ b._rec=null; b.textContent="🎤 Detta"; }; r.start(); b._rec=r; b.textContent="⏹ Stop"; };
+  const run=async x=>{ x.busy=true; openNotes(date); try{ await nbProcess(x); }finally{ x.busy=false; save(); } openNotes(date); };
+  $("#sheetBody").querySelectorAll("[data-reproc]").forEach(b=>b.onclick=()=>{ const x=(st.inbox||[]).find(y=>y.id===b.dataset.reproc); if(x) run(x); });
+  if($("#mdUndo2")) $("#mdUndo2").onclick=()=>{ const d=mdDay(date), s=(d.undo||[]).pop(); if(s==null) return; d.meals=JSON.parse(s); save(); mdQueueSave(date); (st.inbox||[]).filter(y=>y.date===date).slice(-1).forEach(y=>{ y.html=(y.html||"")+`<p class="mdok">↶ Annullato: il diario è tornato com'era prima di questa nota.</p>`; y.done=false; }); save(); openNotes(date); };
   $("#nbGo").onclick=async()=>{ const text=$("#nbText").value.trim(); if(!text) return; const ts=Date.now();
-    (st.inbox ||= []).push({id:ts.toString(36)+Math.random().toString(36).slice(2,5),ts,date,text,saved:false}); save();
-    $("#nbText").value=""; openNotes(date); await flushInbox(); openNotes(date); };
+    const x={id:ts.toString(36)+Math.random().toString(36).slice(2,5),ts,date,text,saved:false}; (st.inbox ||= []).push(x); save();
+    $("#nbText").value=""; flushInbox().then(()=>{ const s=(st.inbox||[]).find(y=>y.id===x.id); if(s&&$("#nbDate")) openNotes(date); });
+    if(aiReady()) await run(x); else openNotes(date); };
   if(st.settings.ghToken && !food) loadFood().then(()=>{}).catch(()=>{});
 }
 async function openMeals(date){
