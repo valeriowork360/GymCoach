@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "170";
+const APP_VERSION = "171";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -840,7 +840,7 @@ ${allExLastTxt()}`;
 }
 async function callGemini(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.apiKey; if(!key) return {err:"manca la chiave Gemini"};
-  const models=[...new Set([...(opt.models||[]),st.settings.model||"gemini-3.8-flash",...(st.settings.gemFound||[]),"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash"])];
+  const models=[...new Set([...(opt.models||[]),"gemini-4-hydrogen",st.settings.model||"gemini-3.8-flash",...(st.settings.gemFound||[]),"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash"])];
   let err="", retried=false, listed=false;
   /* se nessun nome è valido chiedo a Google l'elenco dei modelli disponibili per questa chiave e uso i "flash" */
   const discover=async()=>{ if(listed) return; listed=true; try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`); if(!r.ok) return;
@@ -860,7 +860,7 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
         method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[...(img?[{inlineData:{mimeType:img.mime,data:img.data}}]:[]),{text:prompt}]}],generationConfig:gc})});
       if(r.status===404){ clearTimeout(to); err="modello Gemini non trovato"; if(model===models[models.length-1]) await discover(); continue; }
-      if(r.status===429){ clearTimeout(to); if(opt.models){ err="limite gratuito di Gemini raggiunto per ora"; continue; } return {err:"limite gratuito di Gemini raggiunto per ora"}; }
+      if(r.status===429){ clearTimeout(to); err=`quota gratuita di Gemini esaurita (${model}${models.indexOf(model)<models.length-1?", provo il modello successivo":""})`; continue; }
       if(r.status===400||r.status===401||r.status===403){ clearTimeout(to); const j=await r.json().catch(()=>({})); const m=(j.error&&j.error.message)||"";
         if(think && r.status===400 && /think/i.test(m)){ levels=levels.slice(1); models.splice(models.indexOf(model)+1,0,model); continue; }
         return {err:/API key/i.test(m)?"chiave Gemini non valida":"Gemini: "+(m||r.status)}; }
@@ -3042,7 +3042,7 @@ Regole:
 Riferimenti fissi:
 - Nitro-Tech Whey Gold (whey dell'utente, "whey", "nutritech"): 34 g = 90 ml; per 34 g 130 kcal, P 24, C 3, F 2,5.
 - Yogurt dell'utente (naturale locale): per 100 g 70 kcal, P 4,75, C 5,15, F 3,65.
-- Corn Flakes: per 100 g 371 kcal, P 8, C 81, F 1. Netto 3 cereali: per 100 g 386 kcal, P 8, C 82, F 2. "Cereali mix" = metà e metà.
+- Cereali dell'utente: Netto Corn flakes (per 100 g 385 kcal, P 8, C 84, F 1,1) e Netto Pétales 3 cereali (per 100 g 386 kcal, P 8, C 82, F 2). "Cereali mix" = metà Netto Corn flakes e metà Netto 3 cereali (due righe). I Kellogg's Corn Flakes solo se li nomina esplicitamente.
 - Burro d'arachidi: 6 kcal/g, P 0,25, C 0,2, F 0,5 per g; 1 cucchiaio ≈ 16 g. Pane quadrato ≈ 27 g a fetta.
 - Cacao amaro in polvere ≈ 0,375 g/ml. Banana edibile in volume ≈ 0,64 g/ml.
 Preparazioni mangiate in più volte (ragù, purè, shake, pollo cotto per più pasti…):
@@ -3059,6 +3059,13 @@ function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals
     if(rows.length&&!d.meals.length){ const by={}; rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||""}); }); d.meals=Object.values(by);
       const g=((food&&food.giorni)||[]).find(r=>r.data===date); d.closed=!!(g&&g.giorno_completo==="sì"); }
     d.init=true; }
+  else { const rows=((typeof food!=="undefined"&&food&&food.alimenti)||[]).filter(r=>r.data===date);
+    if(rows.length&&!(st.foodQ||[]).some(x=>x.date===date)){
+      const sR=rows.map(r=>`${mdName(r.pasto)}|${r.alimento}|${Math.round(fdNum(r.kcal)||0)}`).sort().join(";");
+      const sL=d.meals.flatMap(m=>m.foods.map(f=>`${mdName(m.pasto)}|${f.nome}|${Math.round(f.kcal||0)}`)).sort().join(";");
+      if(sR!==sL){ const old={}; d.meals.forEach(m=>m.foods.forEach(f=>{ if(f.prep) old[f.nome]=f; })); const by={};
+        rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; const o=old[r.alimento]; m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||"",src:String(r.fonte||"").replace(/^app · /,""),...(o?{prep:o.prep,frac:o.frac}:{})}); });
+        (d.undo ||= []).push(JSON.stringify(d.meals)); d.meals=Object.values(by); save(); } } }
   return d; }
 const mdName=n=>String(n||"").trim().replace(/^spuntino\s*(\d+)$/i,"Snack $1").replace(/^spuntino notturno$/i,"Snack N.").replace(/^colaz\.?$/i,"Colazione");
 const mdOrder=m=>{ const n=mdName(m.pasto); return /^colazione/i.test(n)?0:/^snack n\.?$/i.test(n)?9:1; };
@@ -3089,7 +3096,8 @@ function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=[...d.meals].
 const MD_CARDS=[
  {nome:"Nitro-Tech Whey Gold",alias:"whey; nutritech; nitrotech; proteine in polvere",per:"100 g",kcal:"382.35",proteine_g:"70.59",carboidrati_g:"8.82",grassi_g:"7.35",densita_g_ml:"0.3778",porzione:"1 misurino = 90 ml = 34 g",fonte:"etichetta"},
  {nome:"Yogurt naturale locale",alias:"yogurt; yougurt; yogurt bianco",per:"100 g",kcal:"70",proteine_g:"4.75",carboidrati_g:"5.15",grassi_g:"3.65",densita_g_ml:"1.05",fonte:"etichetta"},
- {nome:"Kellogg's Corn Flakes",alias:"corn flakes; cornflakes; cereali kellogg",per:"100 g",kcal:"371",proteine_g:"8",carboidrati_g:"81",grassi_g:"1",fonte:"etichetta"},
+ {nome:"Netto Corn flakes",alias:"corn flakes netto; netto corn flakes; corn flakes; cornflakes",per:"100 g",kcal:"385",proteine_g:"8",carboidrati_g:"84",grassi_g:"1.1",fonte:"etichetta (codice a barre 3250392156619)"},
+ {nome:"Kellogg's Corn Flakes",alias:"kellogg's; kelloggs; cereali kellogg",per:"100 g",kcal:"371",proteine_g:"8",carboidrati_g:"81",grassi_g:"1",fonte:"etichetta"},
  {nome:"Netto Pétales & Form' 3 cereali",alias:"netto; petales; 3 cereali; cereali netto; thiers",per:"100 g",kcal:"386",proteine_g:"8",carboidrati_g:"82",grassi_g:"2",fonte:"etichetta"},
  {nome:"Burro d'arachidi",alias:"peanut butter; burro di arachidi; peanuts butter",per:"100 g",kcal:"600",proteine_g:"25",carboidrati_g:"20",grassi_g:"50",porzione:"1 cucchiaio = 16 g",fonte:"diario"},
  {nome:"Pane in cassetta",alias:"pane quadrato; pancarré; pan carrè",per:"100 g",kcal:"265",proteine_g:"8.5",carboidrati_g:"49",grassi_g:"3.2",pezzo_g:"27",porzione:"1 fetta = 27 g",fonte:"diario"},
@@ -3121,14 +3129,14 @@ function mdRefs(text){ const sc=mdCards().slice(MD_CARDS.length); const words=ne
 /* modello predefinito per i pasti: DeepSeek V3.x (economico, modello completo); di riserva GPT-5 mini, sempre via OpenRouter */
 /* solo modelli GRATUITI di OpenRouter (id che finiscono con ":free", prezzo 0): nessun credito consumato.
    Preferenza: DeepSeek, Qwen grande, GPT-OSS 120B, poi gli altri gratuiti. Fino a 3 nella stessa richiesta come riserva. */
-async function mdFreeModels(){ const s=st.settings; if(s.orFreeV!==167){ s.orFree=[]; s.orFreeV=167; } if((s.orFree||[]).length&&Date.now()-(s.orFreeT||0)<864e5) return s.orFree;
+async function mdFreeModels(){ const s=st.settings; if(s.orFreeV!==171){ s.orFree=[]; s.orFreeV=171; } if((s.orFree||[]).length&&Date.now()-(s.orFreeT||0)<864e5) return s.orFree;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
     const free=(j.data||[]).filter(m=>/:free$/.test(m.id)&&+(m.pricing?.prompt||0)===0&&+(m.pricing?.completion||0)===0&&(m.context_length||0)>=32000);
-    const rank=id=>/nvidia\/|^~/.test(id)?9:/deepseek\/deepseek-(v3|chat|r1)/.test(id)?0:/z-ai\/glm-\d/.test(id)?1:/qwen\/qwen3[^/]*(235b|max|plus|coder)/.test(id)?2:/gpt-oss-120b/.test(id)?2:/kimi|llama-4-maverick/.test(id)?3:/gemma-4-31b|gemini/.test(id)?4:/gemma-4|mistral-small/.test(id)?5:9;
+    const rank=id=>/^~|nano|lightning/.test(id)?9:/nvidia\/nemotron-3-ultra/.test(id)?1.5:/nvidia\/nemotron-3\.5-super/.test(id)?4.5:/deepseek\/deepseek-(v3|chat|r1)/.test(id)?0:/z-ai\/glm-\d/.test(id)?1:/qwen\/qwen3[^/]*(235b|max|plus|coder)/.test(id)?2:/gpt-oss-120b/.test(id)?2:/kimi|llama-4-maverick/.test(id)?3:/gemma-4-31b|gemini/.test(id)?4:/gemma-4|mistral-small/.test(id)?5:9;
     const list=free.filter(m=>rank(m.id)<9).sort((a,b)=>rank(a.id)-rank(b.id)||(b.created||0)-(a.created||0)).map(m=>m.id).slice(0,3);
     if(list.length){ s.orFree=list; s.orFreeT=Date.now(); save(); return list; } }catch(e){}
   return (s.orFree||[]).length?s.orFree:OR_FREE_DEF; }
-const OR_FREE_DEF=["z-ai/glm-5.3:free","google/gemma-4-31b-it:free","openrouter/free"];
+const OR_FREE_DEF=["z-ai/glm-5.3:free","nvidia/nemotron-3-ultra-550b-a55b:free","google/gemma-4-31b-it:free"];
 async function mdDefModel(){ return (await mdFreeModels())[0]; }
 async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMealT||0)<7*864e5) return s.orMeal;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
@@ -3196,10 +3204,12 @@ async function mdAsk(date,text,onlyModel){
   const errs=[];
   if(onlyModel){ const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[onlyModel],temperature:0}); if(!r.out) return {err:r.err};
     try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||onlyModel; return j; }catch(e){ return {err:"JSON non valido"}; } }
+  const pj=(r,by)=>{ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=by; return j; }catch(e){ errs.push("risposta non leggibile"); return null; } };
+  if(st.settings.apiKey){ const r=await callGemini(MD_RULES,prompt); if(r.out){ const j=pj(r,"Gemini · "+r.by); if(j) return j; } else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
   if(st.settings.orKey){ const fl=await mdFreeModels(); const mm=st.settings.mealModel&&/:free$/.test(st.settings.mealModel)?[st.settings.mealModel,...fl]:fl; const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[...new Set(mm)].slice(0,3),temperature:0});
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||mm[0]; return j; }catch(e){ errs.push("risposta non leggibile"); } }
     else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
-  for(const f of aiOrder().filter(f=>!(st.settings.orKey&&f===callOpenRouter))){ const r=await f(MD_RULES,prompt);
+  for(const f of aiOrder().filter(f=>f!==callGemini&&!(st.settings.orKey&&f===callOpenRouter))){ const r=await f(MD_RULES,prompt);
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by="riserva: "+(r.by||f.name.replace("call","")); return j; }catch(e){ errs.push("risposta non leggibile"); continue; } }
     errs.push(r.err); if(r.offline) break; }
   return {err:errs.filter(Boolean).join("; ")||"nessuna chiave AI configurata"}; }
@@ -3709,8 +3719,8 @@ async function fcPhoto(D,file){
   const img=await new Promise(res=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,1280/Math.max(im.width,im.height)), c=document.createElement("canvas"); c.width=im.width*k; c.height=im.height*k; c.getContext("2d").drawImage(im,0,0,c.width,c.height); res({mime:"image/jpeg",data:c.toDataURL("image/jpeg",0.85).split(",")[1]}); URL.revokeObjectURL(im.src); }; im.src=URL.createObjectURL(file); });
   const sys='Leggi la tabella nutrizionale nella foto di un\'etichetta. Rispondi SOLO con JSON: {"nome":"marca e prodotto se visibili","per":"100 g" o "100 ml","kcal":n,"p":n,"c":n,"g":n,"porzione_g":n o null,"porzione_testo":"come scritta" o null}. Usa la colonna per 100 g/100 ml; se c\'è solo quella per porzione, ricava i valori per 100 g dalla porzione. Non inventare: null se non leggibile.';
   let res=null; const errs=[];
-  if(st.settings.apiKey){ res=await callGemini(sys,"Estrai i valori.",null,img,{models:["gemini-flash-lite-latest","gemini-2.5-flash-lite"]}); if(!res.out){ errs.push(res.err); res=null; } }
-  if(!res&&st.settings.orKey){ res=await callOpenRouter(sys,"Estrai i valori.",null,img,{models:["google/gemma-4-31b-it:free","google/gemma-4-26b-a4b-it:free","openrouter/free"],temperature:0}); if(!res.out){ errs.push(res.err); res=null; } }
+  if(st.settings.apiKey){ res=await callGemini(sys,"Estrai i valori.",null,img,{models:["gemini-4-hydrogen","gemini-3.8-flash","gemini-flash-lite-latest"]}); if(!res.out){ errs.push(res.err); res=null; } }
+  if(!res&&st.settings.orKey){ res=await callOpenRouter(sys,"Estrai i valori.",null,img,{models:["nvidia/nemotron-3.5-super-vl:free","google/gemma-4-31b-it:free","openrouter/free"],temperature:0}); if(!res.out){ errs.push(res.err); res=null; } }
   let j=null; try{ j=res&&JSON.parse(res.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); }catch(e){}
   fcForm(D,j?{nome:j.nome||(line?line.rest:""),alias:line?line.rest:"",per:j.per==="100 ml"?"100 ml":"100 g",k:j.kcal,p:j.p,c:j.c,g:j.g,por_g:j.porzione_g||"",fromPhoto:true,msg:`Letta dalla foto${j.porzione_testo?` · porzione: ${j.porzione_testo}`:""}. Controlla i numeri prima di salvare.`}
     :{nome:line?line.rest:"",alias:line?line.rest:"",msg:`Non sono riuscito a leggere la foto (${errs.join("; ")||"risposta non valida"}). Copia i valori dall'etichetta qui.`});
