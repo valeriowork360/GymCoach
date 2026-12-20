@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "167";
+const APP_VERSION = "168";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3095,7 +3095,9 @@ const MD_CARDS=[
  {nome:"Uovo intero",alias:"uovo; uova; eggs",per:"1 pz",kcal:"72",proteine_g:"6.3",carboidrati_g:"0.35",grassi_g:"4.8",pezzo_g:"50",fonte:"banca dati"},
  {nome:"Olio extravergine",alias:"olio; olio evo; olio d'oliva; oil",per:"100 g",kcal:"884",proteine_g:"0",carboidrati_g:"0",grassi_g:"100",densita_g_ml:"0.92",porzione:"1 cucchiaio = 13,5 g; 1 cucchiaino = 4,5 g",fonte:"banca dati"},
  {nome:"Miele",alias:"miele; honey",per:"100 g",kcal:"304",proteine_g:"0.3",carboidrati_g:"82.4",grassi_g:"0",porzione:"1 cucchiaio = 21 g",fonte:"banca dati"}];
-const mdCards=()=>{ const seen=new Set(MD_CARDS.map(c=>exKey(c.nome))); return [...MD_CARDS,...(((typeof food!=="undefined"&&food&&food.schede)||[]).filter(s=>s.nome&&!seen.has(exKey(s.nome))))]; };
+const mdCards=()=>{ const seen=new Set(MD_CARDS.map(c=>exKey(c.nome)));
+  const mine=(st.foodCards||[]).filter(c=>c.nome&&c.k!=null&&!seen.has(exKey(c.nome))).map(c=>{ seen.add(exKey(c.nome)); return {nome:c.nome,alias:(c.alias||[]).join("; "),per:c.per||"100 g",kcal:String(c.k),proteine_g:String(c.p??0),carboidrati_g:String(c.c??0),grassi_g:String(c.g??0),densita_g_ml:c.dens?String(c.dens):"",pezzo_g:c.pz_g?String(c.pz_g):"",porzione:c.por_g?`${c.por_g} g`:c.por_ml?`${c.por_ml} ml`:"",porzione_g:c.por_g?String(c.por_g):"",fonte:c.fonte||"etichetta"}; });
+  return [...MD_CARDS,...mine,...(((typeof food!=="undefined"&&food&&food.schede)||[]).filter(s=>s.nome&&!seen.has(exKey(s.nome))))]; };
 const mdCardFind=n=>{ const k=exKey(n||""); if(!k) return null; return mdCards().find(c=>exKey(c.nome)===k)||null; };
 /* valori dalla scheda: per 100 g, 100 ml o 1 pezzo; converte con densità e peso del pezzo */
 function mdFromCard(c,f){ const g=fdNum(f.g), ml=fdNum(f.ml), pz=fdNum(f.pezzi), d=fdNum(c.densita_g_ml), pg=fdNum(c.pezzo_g); let k=null;
@@ -3293,11 +3295,17 @@ async function openNotes(date){
       ${notes.some(x=>!x.saved)?`<p class="mdq xs">⏳ Alcune note non sono ancora su GitHub${st.nbErr?` (${esc(st.nbErr)})`:""}. Restano sul telefono finché non vanno. <button type="button" class="btn sm" id="nbRetry">Salva ora</button></p>`:notes.length?`<p class="mdok xs">☁ Tutte le note sono su GitHub.</p>`:""}</div>
     <textarea class="inp" id="nbText" rows="3" placeholder="Es. pranzo 150g riso crudo 4 uova un filo d'olio"></textarea>
     <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
+    <div class="row" style="margin:0 0 8px"><button type="button" class="btn sm" id="nbPhoto">📸 Foto etichetta</button><button type="button" class="btn sm" id="nbScan">📷 Codice a barre</button><input type="file" id="nbFile" accept="image/*" capture="environment" hidden></div>
+    <div id="fcForm"></div>
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
     <p class="xs" id="orStat">${orChk?`<span class="${orChk.ok?"mdok":"mdko"}">${orChk.ok?"✅":"❌"} ${esc(orChk.t)}</span>`:"Controllo OpenRouter…"}</p>
     <p class="muted xs">App v${APP_VERSION} · modelli pasti (gratuiti): ${esc((st.settings.orFree||["da scegliere"]).join(", "))}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
+  const ND={notes:true};
+  $("#nbPhoto").onclick=()=>$("#nbFile").click();
+  $("#nbFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) fcPhoto(ND,f); };
+  $("#nbScan").onclick=()=>fcScan(ND,null);
   orCheck().then(c=>{ const el=$("#orStat"); if(el) el.innerHTML=`<span class="${c.ok?"mdok":"mdko"}">${c.ok?"✅":"❌"} ${esc(c.t)}</span>`; });
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
   if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
@@ -3612,7 +3620,7 @@ function fcForm(D,v){
     const card={nome,alias:$("#ffA").value.split(";").map(x=>x.trim()).filter(Boolean),per:$("#ffPer").value,k:n("#ffK"),p:n("#ffP"),c:n("#ffC"),g:n("#ffG"),dens,por_g:por,por_ml:ml&&!por?ml:null,pz_g:null,ean:v.ean||"",src:"etichetta",fonte:v.ean?"codice a barre (Open Food Facts)":v.fromPhoto?"foto etichetta":"etichetta",usi:0,ultimo:ymdLocal(Date.now())};
     st.foodCards=[...(st.foodCards||[]).filter(c=>fnorm(c.nome)!==fnorm(nome)),card]; (st.cardQ ||= []).push(card); save(); flushCards();
     if(D.fcFor){ (D.fcPick ||= {})[D.fcFor]=nome; D.fcFor=null; }
-    F.innerHTML=`<p class="okmsg">✓ Scheda "${esc(nome)}" salvata: la riconosco anche le prossime volte.</p>`; fcRender(D); };
+    F.innerHTML=`<p class="okmsg">✓ Scheda "${esc(nome)}" salvata: la riconosco anche le prossime volte.${D.notes?` Ora scrivi la nota con la quantità (es. "150 g ${esc(nome)}").`:""}</p>`; if(!D.notes) fcRender(D); };
 }
 /* codice a barre: fotocamera (BarcodeDetector) oppure codice scritto; valori da Open Food Facts */
 async function fcScan(D,line){
@@ -3625,7 +3633,7 @@ async function fcScan(D,line){
   const close=()=>{ stop=true; if(stream) stream.getTracks().forEach(t=>t.stop()); ov.remove(); };
   ov.querySelector("#scX").onclick=close;
   const look=async code=>{ stop=true; const msg=ov.querySelector("#scMsg"); msg.textContent=`Cerco ${code}…`;
-    const known=fcCards().find(c=>c.ean&&String(c.ean)===String(code)); if(known){ close(); if(line){ (D.fcPick ||= {})[line.raw]=known.nome; fcRender(D); } else { const ta=$("#fcText"); ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+`${fcPorTxt(known)} ${known.nome}`.trim(); ta.oninput(); } return; }
+    const known=fcCards().find(c=>c.ean&&String(c.ean)===String(code)); if(known){ close(); if(D.notes){ const F=$("#fcForm"); if(F) F.innerHTML=`<p class="okmsg">✓ "${esc(known.nome)}" ha già la scheda (${esc(known.per||"100 g")}: ${fcR(known.k)} kcal). Scrivi la nota con la quantità.</p>`; return; } if(line){ (D.fcPick ||= {})[line.raw]=known.nome; fcRender(D); } else { const ta=$("#fcText"); ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+`${fcPorTxt(known)} ${known.nome}`.trim(); ta.oninput(); } return; }
     try{ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_it,product_name_en,brands,nutriments,serving_quantity,serving_size,quantity`); const j=await r.json();
       const p=j&&j.status===1&&j.product; const nu=p&&p.nutriments||{};
       if(!p||nu["energy-kcal_100g"]==null&&nu["energy-kcal_100ml"]==null){ close(); D.fcFor=line?line.raw:null; fcForm(D,{nome:line?line.rest:"",alias:line?line.rest:"",ean:code,msg:`Il codice ${code} non è su Open Food Facts (o non ha i valori): inseriscili dall'etichetta oppure usa 📸 Foto etichetta.`}); return; }
@@ -3649,7 +3657,7 @@ async function fcPhoto(D,file){
   const sys='Leggi la tabella nutrizionale nella foto di un\'etichetta. Rispondi SOLO con JSON: {"nome":"marca e prodotto se visibili","per":"100 g" o "100 ml","kcal":n,"p":n,"c":n,"g":n,"porzione_g":n o null,"porzione_testo":"come scritta" o null}. Usa la colonna per 100 g/100 ml; se c\'è solo quella per porzione, ricava i valori per 100 g dalla porzione. Non inventare: null se non leggibile.';
   let res=null; const errs=[];
   if(st.settings.apiKey){ res=await callGemini(sys,"Estrai i valori.",null,img,{models:["gemini-flash-lite-latest","gemini-2.5-flash-lite"]}); if(!res.out){ errs.push(res.err); res=null; } }
-  if(!res&&st.settings.orKey){ res=await callOpenRouter(sys,"Estrai i valori.",null,img); if(!res.out){ errs.push(res.err); res=null; } }
+  if(!res&&st.settings.orKey){ res=await callOpenRouter(sys,"Estrai i valori.",null,img,{models:["google/gemma-4-31b-it:free","google/gemma-4-26b-a4b-it:free","openrouter/free"],temperature:0}); if(!res.out){ errs.push(res.err); res=null; } }
   let j=null; try{ j=res&&JSON.parse(res.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); }catch(e){}
   fcForm(D,j?{nome:j.nome||(line?line.rest:""),alias:line?line.rest:"",per:j.per==="100 ml"?"100 ml":"100 g",k:j.kcal,p:j.p,c:j.c,g:j.g,por_g:j.porzione_g||"",fromPhoto:true,msg:`Letta dalla foto${j.porzione_testo?` · porzione: ${j.porzione_testo}`:""}. Controlla i numeri prima di salvare.`}
     :{nome:line?line.rest:"",alias:line?line.rest:"",msg:`Non sono riuscito a leggere la foto (${errs.join("; ")||"risposta non valida"}). Copia i valori dall'etichetta qui.`});
