@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "158";
+const APP_VERSION = "159";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1653,7 +1653,7 @@ function drawHome(){
     <div class="card"><h3>Come funziona</h3><p class="muted" style="margin:0">Durante ogni esercizio vedi i suoi video. A fine serie scrivi o detta, per esempio <i>24 kg 9 rip RIR 2</i>: registro la serie, ti dico se il carico è giusto, alto o basso, e parte il recupero. Puoi anche fare domande sull'esercizio${st.settings.apiKey?"":" (serve la chiave Gemini gratuita in ⚙)"}.</p></div>`;
   $("#home").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>startSession(b.dataset.s));
   const ep=$("#homeProg"); if(ep) ep.onclick=()=>openProgram();
-  const hm=$("#homeMeals"); if(hm) hm.onclick=()=>openMeals();
+  const hm=$("#homeMeals"); if(hm) hm.onclick=()=>openNotes();
   const rd=$("#restDone"); if(rd) rd.onclick=()=>{ st.cyclePos=ni; save(); drawHome(); };
 }
 function startSession(s){
@@ -3011,6 +3011,7 @@ async function flushFoodQ(){
   try{ return await fdFlushing; } finally{ fdFlushing=null; }
 }
 window.addEventListener("online",()=>{ if((st.foodQ||[]).length) flushFoodQ(); });
+window.addEventListener("online",()=>{ if((st.inbox||[]).some(x=>!x.saved)) flushInbox(); }); setTimeout(()=>{ if((st.inbox||[]).some(x=>!x.saved)) flushInbox(); },4000);
 if((st.foodQ||[]).length) setTimeout(flushFoodQ,4000);
 $("#btnFood").onclick=()=>openFoodDash();
 /* ---------------- 🍽 Pasti: scrivi i pasti come in chat, l'AI li calcola e risponde con le tabelle del diario (formato V4.5) ----------------
@@ -3136,6 +3137,46 @@ async function mdSaveChat(date){ const d=mdDay(date); if(!d.chat.length||!st.set
   const md=[`# G${dayNo(date)} — ${date}`,"",...d.chat.map(x=>x.r==="u"?`**Tu:** ${x.t}`:`**Diario:** ${x.t}`),"","## Pasti registrati",...[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).flatMap(m=>["",`### ${mdName(m.pasto)}`,"| Alimento | Quantità | kcal | P | C | F | Aff. |","|---|---|--:|--:|--:|--:|---|",...m.foods.map(f=>`| ${f.nome} | ${f.q} | ${mdF(f.kcal,0)} | ${mdF(f.p)} | ${mdF(f.c)} | ${mdF(f.g)} | ${f.aff||""} |`)])].join("\n");
   await ghPut(`alimentazione/chat/${date}.md`,md+"\n",`Diario: chat ${date}`);
   if((st.preps||[]).length) await ghPut(`alimentazione/preparazioni.json`,JSON.stringify(st.preps,null,1)+"\n",`Diario: preparazioni`); }
+
+/* ---------------- 📝 Note pasti: il testo che scrivi viene salvato così com'è, subito, in alimentazione/inbox/AAAA-MM-GG.md.
+   Nessuna AI in mezzo: niente può andare perso o essere capito male. Il diario (CSV) viene compilato dopo, leggendo queste note. */
+const nbDate=ts=>ymdLocal(ts), nbTime=ts=>new Date(ts).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+function nbParse(md){ const out=[]; String(md||"").split("\n").forEach(l=>{ const m=l.match(/^- (\d\d:\d\d) · ([\s\S]*?) <!--n:([\w-]+)-->\s*$/); if(m) out.push({id:m[3],time:m[1],text:m[2].replace(/⏎/g,"\n")}); }); return out; }
+let nbBusy=null;
+async function flushInbox(){ if(nbBusy) return nbBusy; if(!st.settings.ghToken) return false;
+  nbBusy=(async()=>{ let ok=true; const dates=[...new Set((st.inbox||[]).filter(x=>!x.saved).map(x=>x.date))];
+    for(const date of dates){ try{ const path=`alimentazione/inbox/${date}.md`; const g=await gh(path); let remote=[];
+        if(g.ok){ const j=await g.json(); remote=nbParse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,""))))); } else if(g.status!==404) throw g.status;
+        const mine=(st.inbox||[]).filter(x=>x.date===date), ids=new Set(remote.map(x=>x.id));
+        const all=[...remote,...mine.filter(x=>!ids.has(x.id)).map(x=>({id:x.id,time:nbTime(x.ts),text:x.text}))].sort((a,b)=>a.time.localeCompare(b.time));
+        const md=`# Note pasti G${dayNo(date)} — ${date}\n\nTesto scritto nell'app, salvato così com'è. Da qui si compila il diario.\n\n`+all.map(x=>`- ${x.time} · ${x.text.replace(/\n/g,"⏎")} <!--n:${x.id}-->`).join("\n")+"\n";
+        await ghPut(path,md,`Note pasti ${date}`); mine.forEach(x=>x.saved=true); st.nbErr=""; save(); }
+      catch(e){ ok=false; st.nbErr=`${typeof e==="number"?"GitHub "+e:(e&&e.message)||e} · ${nbTime(Date.now())}`; save(); } }
+    return ok; })();
+  try{ return await nbBusy; } finally{ nbBusy=null; } }
+async function openNotes(date){
+  const today=ymdLocal(Date.now()); date=date||today;
+  const notes=(st.inbox||[]).filter(x=>x.date===date).sort((a,b)=>a.ts-b.ts);
+  const day=((typeof food!=="undefined"&&food&&food.pasti)||[]).filter(r=>r.data===date);
+  openSheet("📝 Pasti",`<div class="fdtop"><input type="date" class="inp" id="nbDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span></div>
+    <p class="muted" style="margin-top:4px">Scrivi o detta tutto quello che mangi, come viene: quantità, preparazioni, correzioni, foto di etichette descritte a parole. <b>Ogni nota viene salvata subito così com'è</b>; il diario viene compilato dopo, con controlli.</p>
+    <textarea class="inp" id="nbText" rows="3" placeholder="Es. pranzo 150g riso crudo 4 uova un filo d'olio"></textarea>
+    <div class="row" style="margin:8px 0">${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
+    <div class="card"><h3>Note di G${dayNo(date)}</h3>${notes.length?notes.map(x=>`<div class="nbrow"><span class="muted">${nbTime(x.ts)}</span> ${esc(x.text).replace(/\n/g,"<br>")} <b class="${x.saved?"mdok":"mdq"}">${x.saved?"✓ salvata":"⏳ non ancora salvata"}</b></div>`).join(""):`<p class="muted">Nessuna nota da questo telefono.</p>`}
+      ${notes.some(x=>!x.saved)?`<p class="mdq xs">⏳ Alcune note non sono ancora su GitHub${st.nbErr?` (${esc(st.nbErr)})`:""}. Restano sul telefono finché non vanno. <button type="button" class="btn sm" id="nbRetry">Salva ora</button></p>`:notes.length?`<p class="mdok xs">☁ Tutte le note sono su GitHub.</p>`:""}</div>
+    <div class="card"><h3>Diario compilato per G${dayNo(date)}</h3>${day.length?day.map(r=>`<div class="mdrow"><span>${esc(r.pasto)}</span><span><b>${mdF(fdNum(r.kcal),0)} kcal</b> · P ${mdF(fdNum(r.proteine_g))}</span></div>`).join("")+`<div class="mdrow tot"><span>Totale</span><span><b>${mdF(day.reduce((a,r)=>a+fdNum(r.kcal),0),0)} kcal</b></span></div>`:`<p class="muted">Non ancora compilato.</p>`}</div>
+    <p class="muted xs">App v${APP_VERSION}</p>`);
+  $("#nbDate").onchange=e=>openNotes(e.target.value);
+  if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
+  if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
+    const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
+    r.onresult=ev=>{ for(let k=ev.resultIndex;k<ev.results.length;k++) if(ev.results[k].isFinal) said+=" "+ev.results[k][0].transcript; ta.value=(base+" "+said).trim(); };
+    r.onend=()=>{ b._rec=null; b.textContent="🎤 Detta"; }; r.start(); b._rec=r; b.textContent="⏹ Stop"; };
+  $("#nbGo").onclick=async()=>{ const text=$("#nbText").value.trim(); if(!text) return; const ts=Date.now();
+    (st.inbox ||= []).push({id:ts.toString(36)+Math.random().toString(36).slice(2,5),ts,date,text,saved:false}); save();
+    $("#nbText").value=""; openNotes(date); await flushInbox(); openNotes(date); };
+  if(st.settings.ghToken && !food) loadFood().then(()=>{}).catch(()=>{});
+}
 async function openMeals(date){
   const today=ymdLocal(Date.now()); date=date||today;
   if(st.settings.ghToken) await loadFood(!(st.foodQ||[]).some(x=>x.date===date)); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
