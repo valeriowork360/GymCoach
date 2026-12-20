@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "172";
+const APP_VERSION = "173";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3060,6 +3060,8 @@ function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals
       const g=((food&&food.giorni)||[]).find(r=>r.data===date); d.closed=!!(g&&g.giorno_completo==="sì"); }
     d.init=true; }
   else { const rows=((typeof food!=="undefined"&&food&&food.alimenti)||[]).filter(r=>r.data===date);
+    const gR=((typeof food!=="undefined"&&food&&food.giorni)||[]).find(r=>r.data===date);
+    if(gR&&!(st.foodQ||[]).some(x=>x.date===date)){ const rc=gR.giorno_completo==="sì"; if(d.closedLocal){ if(rc===d.closed) d.closedLocal=false; } else d.closed=rc; }
     if(rows.length&&!(st.foodQ||[]).some(x=>x.date===date)){
       const sR=rows.map(r=>`${mdName(r.pasto)}|${r.alimento}|${Math.round(fdNum(r.kcal)||0)}`).sort().join(";");
       const sL=d.meals.flatMap(m=>m.foods.map(f=>`${mdName(m.pasto)}|${f.nome}|${Math.round(f.kcal||0)}`)).sort().join(";");
@@ -3365,12 +3367,17 @@ async function openNotes(date){
     <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
     <div class="row" style="margin:0 0 8px"><button type="button" class="btn sm" id="nbPhoto">📸 Foto etichetta</button><button type="button" class="btn sm" id="nbScan">📷 Codice a barre</button><input type="file" id="nbFile" accept="image/*" capture="environment" hidden></div>
     <div id="fcForm"></div>
+    ${mdDay(date).meals.length?`<label class="chk" style="display:block;margin:6px 0"><input type="checkbox" id="nbClosed" ${mdDay(date).closed?"checked":""}> ✅ Giornata finita (entra nelle medie e nel grafico)${mdDay(date).autoClosed?' <span class="muted xs">· chiusa in automatico</span>':""}</label>`:""}
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
     <p class="xs" id="orStat">${orChk?`<span class="${orChk.ok?"mdok":"mdko"}">${orChk.ok?"✅":"❌"} ${esc(orChk.t)}</span>`:"Controllo OpenRouter…"}</p>
     <p class="xs"><a href="https://github.com/${esc(st.settings.ghRepo||"valeriowork360/GymCoach-dati")}/tree/main/alimentazione/inbox" target="_blank" rel="noopener">📂 Archivio di tutte le note (GitHub)</a> · <a href="https://github.com/${esc(st.settings.ghRepo||"valeriowork360/GymCoach-dati")}/tree/main/alimentazione/chat" target="_blank" rel="noopener">risposte e tabelle</a></p>
     <p class="muted xs">App v${APP_VERSION} · modelli pasti (gratuiti): ${esc((st.settings.orFree||["da scegliere"]).join(", "))}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
+  if($("#nbClosed")) $("#nbClosed").onchange=e=>{ const d=mdDay(date); d.closed=e.target.checked; d.closedLocal=true; d.autoClosed=false; d.reopened=!e.target.checked&&date<ymdLocal(Date.now()); save(); mdQueueSave(date); openNotes(date); };
+  /* i giorni passati rimasti aperti si chiudono da soli (si possono riaprire col segno di spunta) */
+  if(st.settings.ghToken&&typeof food!=="undefined"&&food){ const today0=ymdLocal(Date.now());
+    (food.giorni||[]).filter(r=>r.giorno_completo!=="sì"&&r.data<today0&&r.data>=ymdLocal(Date.now()-10*864e5)).forEach(r=>{ const d=mdDay(r.data); if(!d.closed&&d.meals.length&&!d.reopened){ d.closed=true; d.closedLocal=true; d.autoClosed=true; save(); mdQueueSave(r.data); } }); }
   $("#sheetBody").querySelectorAll("[data-savecard]").forEach(b=>b.onclick=()=>{ try{ const card=JSON.parse(decodeURIComponent(b.dataset.savecard));
     st.foodCards=[...(st.foodCards||[]).filter(c=>fnorm(c.nome)!==fnorm(card.nome)),card]; (st.cardQ ||= []).push(card); save(); flushCards();
     (st.inbox||[]).forEach(y=>{ if(y.html&&y.html.includes(b.dataset.savecard)) y.html=y.html.split(`<button type="button" class="btn sm" data-savecard="${b.dataset.savecard}">📌 Salva come scheda</button>`).join("✓ scheda salvata"); }); save();
