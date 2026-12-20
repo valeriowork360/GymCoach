@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "186";
+const APP_VERSION = "187";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -482,6 +482,11 @@ async function onSend(text){
   if(/^(annulla|cancella)( ultima)?( serie)?$/.test(t)) return undoSet();
   if(/^(sposta|metti|muovi)\b/.test(t)&&/(precedente|prima|successiv|dopo)/.test(t)) return moveLastSet(t);
   if(/^(salta|prossimo|successivo|avanti|next)( esercizio)?$/.test(t)) return goEx(st.cur.exIdx+1);
+  { const m=!st.cur.pending && t.match(/^(same( as before)?|same again|come prima|uguale|stessa( serie)?|idem|ripeti)\b(.*)$/);
+    if(m){ const last=setsOf(st.cur.exIdx).filter(x=>x.kg!=null&&x.reps&&x.sec==null).pop();
+      if(!last) return bot("Su questo esercizio non c'è ancora una serie da ripetere.");
+      const o=m[m.length-1].trim()?parseSet(m[m.length-1]):{};
+      return logSet({kg:o.kg??(last.pv!=null?last.pv:valOf(last)),unit:o.kg!=null?(o.unit??unitOf(last)):unitOf(last),unitOk:true,reps:o.reps??last.reps,rir:o.rir??last.rir}); } }
   if(!st.cur.pending && /carrucol|pulley|\b2\s*[:x×]\s*1\b|met[aà] (del|sul) pacco/.test(t) && !/\d+\s*(kg|lb|rip|x\s*\d)/.test(t)){ const k=st.cur.exIdx, off=/(senza|niente|no|togli)\b/.test(t);
     setAdj(k,off?1:2,adjOf(k).cw); save(); drawExbar(); drawTop(); drawChips();
     return sys(off?`⚙ ${EX[item()[0]].n}: carrucola tolta.`:`⚙ ${EX[item()[0]].n}: carrucola 2:1 — il carico reale è metà del pacco${setsOf(k).length?" (corrette anche le serie di oggi)":""}.`); }
