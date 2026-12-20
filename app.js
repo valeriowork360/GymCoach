@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "185";
+const APP_VERSION = "186";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -507,8 +507,9 @@ async function onSend(text){
       let u=null;
       if(/lb|libbr|pound/.test(t)) u="lb"; else if(/kg|chil|kil/.test(t)) u="kg"; else if(/^s[iì]\b/.test(t)) u=pend.alt; else if(/^no\b/.test(t)) u=pend.unit;
       if(/carrucol|pulley|\b2\s*[:x×]\s*1\b|met[aà] (del|sul) pacco/.test(t)){ setAdj(st.cur.exIdx,2,adjOf(st.cur.exIdx).cw); return logSet({...pend,unit:pend.unit,unitOk:true}); }
+      if(/pacco|palestra|macchina/.test(t)){ const k=st.cur.exIdx; logSet({...pend,unit:pend.unit,unitOk:true,noPr:true}); openList(); const g=$(`#sheetBody [data-gym="${k}"]`); if(g) g.click(); return; }
       if(u){ return logSet({...pend,unit:u,unitOk:true}); }
-      bot("Scegli una delle tre risposte qui sotto."); return drawChips();
+      bot("Scegli una risposta qui sotto."); return drawChips();
     }
     if(pend.need==="rir"){ const hm=t.match(/^\D*(\d)\s*[-–\/]\s*(\d)\D*$/); const v=p.rir??(hm&&+hm[2]>+hm[1]?(+hm[1]+ +hm[2])/2:only?+only[1].replace(",","."):null); if(v!=null && v<=10) return logSet({...pend,rir:v}); }
     if(pend.need==="reps"){ const v=p.reps??(only?+only[1]:null); if(v) return logSet({...pend,reps:v,rir:pend.rir??p.rir}); }
@@ -622,7 +623,7 @@ function logSet(p){
     else if(c.w!=null) txt+=` Serie ${num+1}: <b>${c.v==="heavy"?"scendi":"sali"} a ${wTxt(c.w,u)}</b>.`;
     txt+=quickWeights(id, c.v==="ok"||c.w==null?val:c.w, u);
   }
-  const pr=prCheck(id,set,i); if(pr) txt=pr+txt;
+  const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
@@ -1447,7 +1448,7 @@ function drawChips0(){
   let html="";
   if(pend && pend.need==="dropOr2") html=`<button class="chip acc" data-cmd="asDrop">⬇ Drop set</button><button class="chip" data-cmd="as2">Due serie</button>`;
   else if(pend && pend.need==="undoPrev") html= `<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
-  else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button><button class="chip" data-say="carrucola">⚙ Carrucola 2:1 (= ${wTxt(Math.round(pend.kg/2*100)/100,pend.unit)})</button>`;
+  else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button><button class="chip" data-say="carrucola">⚙ Carrucola 2:1 (= ${wTxt(Math.round(pend.kg/2*100)/100,pend.unit)})</button><button class="chip" data-say="pacco diverso">🏋 Pacco pesi diverso</button>`;
   else if(pend && pend.need==="rir") html=[0,1,1.5,2,2.5,3,4,5,6].map(v=>`<button class="chip ${v>=RIR_MIN&&v<=RIR_MAX?"acc":""}" data-say="RIR ${v}">RIR ${v%1?`${Math.floor(v)}/${Math.ceil(v)}`:v}</button>`).join("");
   else if(pend && pend.need==="reps"){ const [, ,lo,hi]=item(); for(let v=1;v<=Math.max(30,hi+10);v++) html+=`<button class="chip ${v>=lo&&v<=hi?"acc":""}" data-say="${v} rip">${v}</button>`; }
   else {
