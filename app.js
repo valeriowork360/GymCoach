@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "173";
+const APP_VERSION = "174";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3050,8 +3050,9 @@ Preparazioni mangiate in più volte (ragù, purè, shake, pollo cotto per più p
 - Se più avanti dice di averne mangiata un'altra parte, usa la preparazione aperta indicata nel contesto con "prep" e "frazione". Se indica i grammi ma la resa non è nota, chiedi il peso totale. Se comunica la resa, mettila in "preparazioni_aggiorna".
 Controlli (scrivili in "anomalie", brevi): quantità poco plausibili, possibili doppioni con pasti già registrati, pasti principali che sembrano mancare rispetto all'ora attuale, preparazione usata oltre il 100%, valori incoerenti.
 Schede: se un alimento corrisponde a una scheda dell'elenco, scrivi il suo nome ESATTO in "scheda" e la quantità in numeri in "g", "ml" o "pezzi". Cucchiai e cucchiaini NON convertirli: metti il numero in "cucchiai" o "cucchiaini" (1,5 se "colmo"), li converte l'app. Misurini, tazze e bicchieri convertili in ml; fette e pezzi in "pezzi". In quel caso kcal e macro li calcola l'app dalla scheda: puoi lasciarli 0. Solo se nessuna scheda corrisponde lascia "scheda" vuota e stima kcal e macro; in quel caso compila SEMPRE anche "nome_en" (nome in inglese nello stile USDA, poche parole chiave, es. "chicken thigh raw", "rice white cooked"), "marca" (marca e prodotto se è un confezionato, altrimenti "") e "g" (peso in grammi, stimato se serve): l'app cercherà i valori online. Precedenza tra schede simili: fonte etichetta > standard > storico. Scegli la scheda cruda o cotta secondo come l'utente ha pesato.
+Ordine dei pasti: per ogni pasto metti "ora" (HH:MM) se l'utente la dice o si capisce ("a metà mattina" 10:30, "dopo pranzo" 15:30, "prima di cena" 18:30, "mi ero dimenticato la colazione" 08:00), altrimenti null. Un pasto NUOVO non deve mai avere il nome di un pasto già registrato: per uno snack nuovo usa il primo numero libero (la numerazione per ora la rifà l'app). Se l'utente corregge un pasto esistente usa il suo nome e metti "correzione": true.
 Rispondi SOLO con JSON valido:
-{"capito":"una frase su cosa hai registrato o capito","domande":["…"],"pasti":[{"pasto":"Colazione","alimenti":[{"nome":"","quantita":"","scheda":"","g":null,"ml":null,"pezzi":null,"cucchiai":null,"cucchiaini":null,"nome_en":"","marca":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}]}],"elimina":["nome pasto da togliere"],"rinomina":[["vecchio","nuovo"]],"preparazioni_nuove":[{"nome":"","ingredienti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}],"peso_totale_g":null}],"preparazioni_aggiorna":[{"nome":"","peso_totale_g":0}],"anomalie":["…"],"nota":"breve nota sulle stime o vuota"}
+{"capito":"una frase su cosa hai registrato o capito","domande":["…"],"pasti":[{"pasto":"Colazione","ora":null,"correzione":false,"alimenti":[{"nome":"","quantita":"","scheda":"","g":null,"ml":null,"pezzi":null,"cucchiai":null,"cucchiaini":null,"nome_en":"","marca":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}]}],"elimina":["nome pasto da togliere"],"rinomina":[["vecchio","nuovo"]],"preparazioni_nuove":[{"nome":"","ingredienti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}],"peso_totale_g":null}],"preparazioni_aggiorna":[{"nome":"","peso_totale_g":0}],"anomalie":["…"],"nota":"breve nota sulle stime o vuota"}
 Una riga da preparazione nel pasto: {"nome":"Ragù","quantita":"240 g","prep":"Ragù","frazione":0.12}
 "pasti" contiene solo i pasti nuovi o modificati, ciascuno completo. Lascia [] ciò che non serve.`;
 function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals:[],chat:[],closed:false};
@@ -3070,7 +3071,12 @@ function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals
         (d.undo ||= []).push(JSON.stringify(d.meals)); d.meals=Object.values(by); save(); } } }
   return d; }
 const mdName=n=>String(n||"").trim().replace(/^spuntino\s*(\d+)$/i,"Snack $1").replace(/^spuntino notturno$/i,"Snack N.").replace(/^colaz\.?$/i,"Colazione");
-const mdOrder=m=>{ const n=mdName(m.pasto); return /^colazione/i.test(n)?0:/^snack n\.?$/i.test(n)?9:1; };
+const mdHM=t=>{ const m=String(t||"").match(/^(\d{1,2})[:.](\d{2})$/); return m?(+m[1])*60+(+m[2]):null; };
+const mdAnchor=n=>/^colazione/i.test(n)?480:/^pranzo/i.test(n)?780:/^cena/i.test(n)?1200:/^snack n\.?$/i.test(n)?1410:null;
+function mdFillTimes(meals){ let prev=0; meals.forEach(m=>{ if(m.t==null){ const h=mdHM(m.ora), a=mdAnchor(mdName(m.pasto)); m.t=h!=null?h:a!=null?a:prev+1; } prev=Math.max(prev,m.t); }); return meals; }
+const mdOrder=m=>m.t!=null?m.t:(mdAnchor(mdName(m.pasto))??600);
+/* dopo ogni modifica: pasti in ordine di ora e snack rinumerati Snack 1, 2, 3… (Snack N. resta l'ultimo) */
+function mdReorder(d){ mdFillTimes(d.meals); d.meals.sort((a,b)=>a.t-b.t); let k=0; d.meals.forEach(m=>{ const n=mdName(m.pasto); if(/^snack(\s*\d+)?$/i.test(n)) m.pasto="Snack "+(++k); }); }
 const mdSum=(list,k)=>list.reduce((a,x)=>a+(x[k]||0),0);
 const mdTot=m=>({kcal:mdSum(m.foods,"kcal"),p:mdSum(m.foods,"p"),c:mdSum(m.foods,"c"),g:mdSum(m.foods,"g")});
 const mdF=(v,d=1)=>{ if(v==null) return ""; const x=Math.round(v*10**d)/10**d, s=Math.abs(x).toFixed(x%1?d:0).split("."); return (x<0?"−":"")+s[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+(s[1]?","+s[1]:""); };
@@ -3082,7 +3088,7 @@ function mdMealTable(date,m){ const t=mdTot(m);
   return `<div class="mdt"><h4>G${dayNo(date)} — ${date.slice(8,10)}/${date.slice(5,7)}/${date.slice(0,4)} — ${esc(mdName(m.pasto))}</h4><table class="mtab"><tr><th>Alimento</th><th>Quantità</th><th>kcal</th><th>P</th><th>C</th><th>F</th><th>Aff.</th></tr>
     ${m.foods.map(f=>`<tr${mdBad(f)?' class="bad"':''}><td>${mdBad(f)?"⚠ ":""}${esc(f.nome)}</td><td class="q">${esc(f.q||"")}</td><td>${mdF(f.kcal,0)}</td><td>${mdF(f.p)}</td><td>${mdF(f.c)}</td><td>${mdF(f.g)}</td><td class="q">${esc(f.aff||"")}</td></tr>`).join("")}
     <tr class="tot"><td>Totale pasto</td><td></td><td>${mdF(t.kcal,0)}</td><td>${mdF(t.p)}</td><td>${mdF(t.c)}</td><td>${mdF(t.g)}</td><td></td></tr></table></div>`; }
-function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b));
+function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=mdFillTimes([...d.meals]).sort((a,b)=>mdOrder(a)-mdOrder(b));
   const A={kcal:0,p:0,c:0,g:0}; meals.forEach(m=>{ const t=mdTot(m); Object.keys(A).forEach(k=>A[k]+=t[k]); });
   const tk={kcal:T.k,p:T.p,c:T.c,g:T.g}, K=["kcal","p","c","g"], r=k=>A[k]/tk[k];
   const cell=(v,col,b)=>`<td style="color:${col||"inherit"}${b?";font-weight:600":""}">${v}</td>`;
@@ -3270,18 +3276,21 @@ function mdApply(date,j){ const d=mdDay(date), changed=[]; (d.undo ||= []).push(
   (j.pasti||[]).forEach(p=>{ const foods=(p.alimenti||[]).map(f=>{ if(!f.prep) return nf(f); const r=mdPrepFood(f); if(!r) j._miss.push(`${f.nome||f.prep} ${f.quantita||""}`.trim()); return r; }).filter(f=>f&&f.nome);
     const noq=foods.filter(f=>!f.prep&&!(f.kcal>0)&&!/acqua|caff[eè]|\bt[eè]\b|water|ghiaccio|dolcificante|stevia|\bsale\b|\bpepe\b|spezie|aceto/i.test(f.nome));
     if(noq.length){ (j._noq ||= []).push(...noq.map(f=>`${f.nome} ${f.q||""}`.trim())); return; }
-    if(!foods.length) return; const name=mdName(p.pasto)||"Snack"; const i=d.meals.findIndex(x=>mdName(x.pasto).toLowerCase()===name.toLowerCase());
-    const m={pasto:name,foods}; if(i>=0) d.meals[i]=m; else d.meals.push(m); changed.push(m); });
+    if(!foods.length) return; let name=mdName(p.pasto)||"Snack"; let i=d.meals.findIndex(x=>mdName(x.pasto).toLowerCase()===name.toLowerCase());
+    if(i>=0&&/^snack\s*\d+$/i.test(name)&&!p.correzione){ const ok=new Set(d.meals[i].foods.map(f=>exKey(f.nome))); if(!foods.some(f=>ok.has(exKey(f.nome)))){ name="Snack 99"; i=-1; (j.anomalie ||= []).push(`Registrato come snack nuovo (non ha sostituito ${mdName(p.pasto)}). Se invece era una correzione di ${mdName(p.pasto)}, scrivilo.`); } }
+    const old=i>=0?d.meals[i]:null; const h=mdHM(p.ora);
+    const m={pasto:name,foods,ora:p.ora||(old&&old.ora)||null,t:h!=null?h:old?old.t:(mdAnchor(name)??(d.meals.length?Math.max(...mdFillTimes(d.meals).map(x=>x.t))+1:600))}; if(i>=0) d.meals[i]=m; else d.meals.push(m); changed.push(m); });
+  mdReorder(d);
   return changed; }
 let mdSaveT=null;
 function mdQueueSave(date){ const d=mdDay(date), T=mdTarget();
   st.foodQ=(st.foodQ||[]).filter(x=>!(x.date===date&&x.md));
-  const meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app · "+(f.src||"stima AI")}))}; });
+  const meals=mdFillTimes([...d.meals]).sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app · "+(f.src||"stima AI")}))}; });
   st.foodQ.push({md:true,dir:"alimentazione/",raw:"",date,meals,tot:null,complete:!!d.closed,replace:true,target:fdTargetCols(T),tgt:T,nota:"",at:Date.now()}); save();
   clearTimeout(mdSaveT); mdSaveT=setTimeout(async()=>{ const ok=await flushFoodQ(); if(ok) mdSaveChat(date).catch(()=>{}); const s=$("#mdSync"); if(s){ s.textContent=ok?"☁ Salvato su GitHub":`⏳ Non ancora su GitHub (${st.foodQErr||"motivo sconosciuto"}). Riprovo da solo.`; s.className=(ok?"mdok":"mdq")+" xs"; } if(ok) loadFood(true); },1500); }
 /* copia di sicurezza: i messaggi originali e le risposte del giorno in alimentazione/chat/AAAA-MM-GG.md (per ricostruire tutto anche dopo settimane) */
 async function mdSaveChat(date){ const d=mdDay(date); if(!d.chat.length||!st.settings.ghToken) return;
-  const md=[`# G${dayNo(date)} — ${date}`,"",...d.chat.map(x=>x.r==="u"?`**Tu:** ${x.t}`:`**Diario:** ${x.t}`),"","## Pasti registrati",...[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).flatMap(m=>["",`### ${mdName(m.pasto)}`,"| Alimento | Quantità | kcal | P | C | F | Aff. |","|---|---|--:|--:|--:|--:|---|",...m.foods.map(f=>`| ${f.nome} | ${f.q} | ${mdF(f.kcal,0)} | ${mdF(f.p)} | ${mdF(f.c)} | ${mdF(f.g)} | ${f.aff||""} |`)])].join("\n");
+  const md=[`# G${dayNo(date)} — ${date}`,"",...d.chat.map(x=>x.r==="u"?`**Tu:** ${x.t}`:`**Diario:** ${x.t}`),"","## Pasti registrati",...mdFillTimes([...d.meals]).sort((a,b)=>mdOrder(a)-mdOrder(b)).flatMap(m=>["",`### ${mdName(m.pasto)}`,"| Alimento | Quantità | kcal | P | C | F | Aff. |","|---|---|--:|--:|--:|--:|---|",...m.foods.map(f=>`| ${f.nome} | ${f.q} | ${mdF(f.kcal,0)} | ${mdF(f.p)} | ${mdF(f.c)} | ${mdF(f.g)} | ${f.aff||""} |`)])].join("\n");
   await ghPut(`alimentazione/chat/${date}.md`,md+"\n",`Diario: chat ${date}`);
   if((st.preps||[]).length) await ghPut(`alimentazione/preparazioni.json`,JSON.stringify(st.preps,null,1)+"\n",`Diario: preparazioni`); }
 
@@ -3415,7 +3424,7 @@ async function openMeals(date){
   const msgs=d.chat.map(x=>x.r==="u"?`<div class="msg me">${esc(x.t).replace(/\n/g,"<br>")}</div>`:`<div class="msg ai">${x.html||esc(x.t)}</div>`).join("");
   openSheet("🍽 Pasti",`<div class="fdtop"><input type="date" class="inp" id="mdDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span>
       <label class="chk xs" style="margin-left:auto"><input type="checkbox" id="mdClosed" ${d.closed?"checked":""}> Giornata chiusa</label></div>
-    ${(()=>{ const ms=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)), tot=ms.reduce((s,m)=>s+mdTot(m).kcal,0), pend=(st.foodQ||[]).some(x=>x.date===date);
+    ${(()=>{ const ms=mdFillTimes([...d.meals]).sort((a,b)=>mdOrder(a)-mdOrder(b)), tot=ms.reduce((s,m)=>s+mdTot(m).kcal,0), pend=(st.foodQ||[]).some(x=>x.date===date);
       return `<div class="card mdnow"><h3>Nel diario per G${dayNo(date)}</h3>${ms.length?ms.map(m=>`<div class="mdrow"><span>${esc(mdName(m.pasto))}</span><span>${m.foods.length} alim. · <b>${mdF(mdTot(m).kcal,0)} kcal</b></span></div>`).join("")+`<div class="mdrow tot"><span>Totale</span><span><b>${mdF(tot,0)} kcal</b></span></div>`:`<p class="muted">Ancora nessun pasto.</p>`}
         <p class="${pend?"mdq":"mdok"} xs" id="mdSync">${pend?`⏳ Non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""} <button type="button" class="btn sm" id="mdRetry">Salva ora</button>`:ms.length?"☁ Salvato su GitHub":""}</p></div>`; })()}
     <div id="mdLog" class="mdlog">${msgs||`<p class="muted">Scrivi i pasti come li scrivi di solito, per esempio:<br><i>Colazione 250g yogurt 30g cereali 40ml whey</i>. Se qualcosa non è chiaro ti faccio una domanda.</p>`}</div>
