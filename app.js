@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "166";
+const APP_VERSION = "167";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -13,7 +13,7 @@ function defState(){
     history:[],           // sessioni archiviate
     sugg:{},              // carico consigliato per la prossima volta, per esercizio
     ui:{videoHidden:false},
-    settings:{provider:"gemini",groqKey:"",groqModel:"openai/gpt-oss-120b",orKey:"",orModel:"moonshotai/kimi-k2.6:free",apiKey:"",model:"gemini-3.8-flash",inc:{db:2,bb:1.25,plate:1.25,cable:2.5,machine:2.5,bw:2.5},incLb:{db:5,bb:2.5,plate:2.5,cable:5,machine:10,bw:5},defUnit:"kg",think:"low",ghToken:"",ghRepo:"valeriowork360/GymCoach-dati"},
+    settings:{provider:"gemini",groqKey:"",groqModel:"openai/gpt-oss-120b",orKey:"",orModel:"z-ai/glm-5.3:free",apiKey:"",model:"gemini-3.8-flash",inc:{db:2,bb:1.25,plate:1.25,cable:2.5,machine:2.5,bw:2.5},incLb:{db:5,bb:2.5,plate:2.5,cable:5,machine:10,bw:5},defUnit:"kg",think:"low",ghToken:"",ghRepo:"valeriowork360/GymCoach-dati"},
     sync:{pending:false,last:0,err:""}
   };
 }
@@ -897,7 +897,8 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
 }
 async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.orKey; if(!key) return {err:"manca la chiave OpenRouter"};
-  const models=opt.models&&opt.models.length?opt.models.slice(0,3):[...new Set([st.settings.orModel||"moonshotai/kimi-k2.6:free","moonshotai/kimi-k2.6:free","moonshotai/kimi-k2:free","openrouter/free"])];
+  let models=opt.models&&opt.models.length?opt.models.slice(0,3):[...new Set([...(/:free$/.test(st.settings.orModel||"")&&!/kimi/.test(st.settings.orModel)?[st.settings.orModel]:[]),...((st.settings.orFree||[]).length?st.settings.orFree:OR_FREE_DEF)])].slice(0,3);
+  if(!opt.paid) models=models.filter(m=>/:free$/.test(m)||m==="openrouter/free"); if(!models.length) return {err:"nessun modello gratuito indicato"};
   try{
     const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,"HTTP-Referer":location.origin,"X-Title":"Gym Coach"},
@@ -1879,7 +1880,7 @@ function openSettings(){
       <div class="card"><h3>Azzera l'app su questo telefono</h3><p class="muted" style="margin:0 0 10px">Cancella archivio, impostazioni, chiavi e token da questo telefono. Il backup su GitHub non viene toccato. Per confermare scrivi <b>CANCELLA</b>.</p>
       <div class="m-form"><input class="inp" id="sWipeTxt" placeholder="CANCELLA" autocomplete="off" autocapitalize="characters"><button class="btn danger" id="sWipe" disabled>Azzera</button></div></div>
     </details>`);
-  const collect=()=>{ s.ghToken=$("#sGhTok").value.trim(); s.ghRepo=$("#sGhRepo").value.trim().replace(/^https?:\/\/github.com\//,"").replace(/\/$/,""); s.apiKey=$("#sKey").value.replace(/[\s"'`]/g,""); s.model=$("#sModel").value.trim()||"gemini-3.8-flash"; s.provider=$("#sProv").value; s.think=$("#sThink").value; s.allAI=$("#sAll").value==="1"; s.orKey=$("#sOrKey").value.replace(/[\s"'`]/g,""); s.orModel=$("#sOrModel").value.trim()||"moonshotai/kimi-k2.6:free"; s.groqKey=$("#sGroqKey").value.replace(/[\s"'`]/g,""); s.groqModel=$("#sGroqModel").value.trim()||"openai/gpt-oss-120b";
+  const collect=()=>{ s.ghToken=$("#sGhTok").value.trim(); s.ghRepo=$("#sGhRepo").value.trim().replace(/^https?:\/\/github.com\//,"").replace(/\/$/,""); s.apiKey=$("#sKey").value.replace(/[\s"'`]/g,""); s.model=$("#sModel").value.trim()||"gemini-3.8-flash"; s.provider=$("#sProv").value; s.think=$("#sThink").value; s.allAI=$("#sAll").value==="1"; s.orKey=$("#sOrKey").value.replace(/[\s"'`]/g,""); s.orModel=$("#sOrModel").value.trim()||"z-ai/glm-5.3:free"; s.groqKey=$("#sGroqKey").value.replace(/[\s"'`]/g,""); s.groqModel=$("#sGroqModel").value.trim()||"openai/gpt-oss-120b";
     document.querySelectorAll("[data-inc]").forEach(i=>{ const v=parseFloat(i.value.replace(",",".")); if(v>0) s.inc[i.dataset.inc]=v; });
     document.querySelectorAll("[data-inclb]").forEach(i=>{ const v=parseFloat(i.value.replace(",",".")); if(v>0) s.incLb[i.dataset.inclb]=v; });
     s.defUnit=$("#sUnit").value;
@@ -3110,13 +3111,14 @@ function mdRefs(text){ const sc=mdCards().slice(MD_CARDS.length); const words=ne
 /* modello predefinito per i pasti: DeepSeek V3.x (economico, modello completo); di riserva GPT-5 mini, sempre via OpenRouter */
 /* solo modelli GRATUITI di OpenRouter (id che finiscono con ":free", prezzo 0): nessun credito consumato.
    Preferenza: DeepSeek, Qwen grande, GPT-OSS 120B, poi gli altri gratuiti. Fino a 3 nella stessa richiesta come riserva. */
-async function mdFreeModels(){ const s=st.settings; if((s.orFree||[]).length&&Date.now()-(s.orFreeT||0)<864e5) return s.orFree;
+async function mdFreeModels(){ const s=st.settings; if(s.orFreeV!==167){ s.orFree=[]; s.orFreeV=167; } if((s.orFree||[]).length&&Date.now()-(s.orFreeT||0)<864e5) return s.orFree;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
     const free=(j.data||[]).filter(m=>/:free$/.test(m.id)&&+(m.pricing?.prompt||0)===0&&+(m.pricing?.completion||0)===0&&(m.context_length||0)>=32000);
-    const rank=id=>/deepseek\/deepseek-(v3|chat|r1)/.test(id)?0:/qwen\/qwen3[^/]*(235b|max|plus|coder)/.test(id)?1:/gpt-oss-120b/.test(id)?2:/llama-4-maverick|kimi|glm/.test(id)?3:/gemini|gemma-3-27b|mistral-small|nemotron/.test(id)?4:9;
+    const rank=id=>/nvidia\/|^~/.test(id)?9:/deepseek\/deepseek-(v3|chat|r1)/.test(id)?0:/z-ai\/glm-\d/.test(id)?1:/qwen\/qwen3[^/]*(235b|max|plus|coder)/.test(id)?2:/gpt-oss-120b/.test(id)?2:/kimi|llama-4-maverick/.test(id)?3:/gemma-4-31b|gemini/.test(id)?4:/gemma-4|mistral-small/.test(id)?5:9;
     const list=free.filter(m=>rank(m.id)<9).sort((a,b)=>rank(a.id)-rank(b.id)||(b.created||0)-(a.created||0)).map(m=>m.id).slice(0,3);
     if(list.length){ s.orFree=list; s.orFreeT=Date.now(); save(); return list; } }catch(e){}
-  return (s.orFree||[]).length?s.orFree:["deepseek/deepseek-chat-v3.1:free","openai/gpt-oss-120b:free","qwen/qwen3-235b-a22b:free"]; }
+  return (s.orFree||[]).length?s.orFree:OR_FREE_DEF; }
+const OR_FREE_DEF=["z-ai/glm-5.3:free","google/gemma-4-31b-it:free","openrouter/free"];
 async function mdDefModel(){ return (await mdFreeModels())[0]; }
 async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMealT||0)<7*864e5) return s.orMeal;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
@@ -3167,7 +3169,7 @@ async function bmRun(onProg){ const r=await fetch("https://openrouter.ai/api/v1/
 function openBench(){ const b=st.bench;
   const rows=b?[...b.res].sort((x,y)=>y.ok-x.ok||x.month-y.month).map(x=>`<tr><td>${esc(x.n)}<br><small class="muted">${esc(x.id)}</small></td><td class="${x.ok===BM_CASES.length?"mdok":x.ok>=BM_CASES.length-1?"mdq":"mdko"}">${x.ok}/${BM_CASES.length}</td><td>~${x.month.toFixed(2)} $</td><td>${(x.ms/BM_CASES.length/1000).toFixed(1)} s</td><td><button type="button" class="btn sm ${st.settings.mealModel===x.id?"acc":""}" data-use="${esc(x.id)}">${st.settings.mealModel===x.id?"In uso":"Usa"}</button></td></tr>${x.errs.length?`<tr><td colspan="5" class="muted xs">${x.errs.map(esc).join("<br>")}</td></tr>`:""}`).join(""):"";
   openSheet("🧪 Prova modelli",`<p class="muted">Mando gli stessi ${BM_CASES.length} messaggi veri che hai scritto dal 12 al 19/12 a ogni modello (con la tua chiave OpenRouter) e controllo le risposte contro il diario verificato: alimenti, quantità, preparazioni, domande quando servono. Costo totale: pochi centesimi.</p>
-    <button class="btn acc wide" id="bmGo" ${st.settings.orKey?"":"disabled"}>${b?"Rifai la prova":"Avvia la prova"}</button>${st.settings.orKey?"":`<p class="warn">Serve la chiave OpenRouter in ⚙.</p>`}
+    <p class="warn">Disattivata: questa prova usa modelli a pagamento e consumerebbe credito.</p><button class="btn acc wide" id="bmGo" disabled>${b?"Rifai la prova":"Avvia la prova"}</button>${st.settings.orKey?"":`<p class="warn">Serve la chiave OpenRouter in ⚙.</p>`}
     <p id="bmProg" class="muted"></p>
     ${b?`<p class="muted xs">Ultima prova: ${new Date(b.at).toLocaleString("it-IT")}. Costo al mese stimato su ~1,2 M token in entrata e 0,17 M in uscita.</p><table class="mtab"><tr><th>Modello</th><th>Giusti</th><th>Mese</th><th>Tempo</th><th></th></tr>${rows}</table>`:""}
     <p class="muted xs">Modello in uso per i pasti: <b>${esc(st.settings.mealModel||"DeepSeek V3.2 (predefinito)")}</b></p>`);
@@ -3185,10 +3187,10 @@ async function mdAsk(date,text,onlyModel){
   if(onlyModel){ const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[onlyModel],temperature:0}); if(!r.out) return {err:r.err};
     try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||onlyModel; return j; }catch(e){ return {err:"JSON non valido"}; } }
   if(st.settings.orKey){ const fl=await mdFreeModels(); const mm=st.settings.mealModel&&/:free$/.test(st.settings.mealModel)?[st.settings.mealModel,...fl]:fl; const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[...new Set(mm)].slice(0,3),temperature:0});
-    if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||m; return j; }catch(e){ errs.push("risposta non leggibile"); } }
+    if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||mm[0]; return j; }catch(e){ errs.push("risposta non leggibile"); } }
     else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
   for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
-    if(r.out){ try{ return JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); }catch(e){ errs.push("risposta non leggibile"); continue; } }
+    if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by="riserva: "+(r.by||f.name.replace("call","")); return j; }catch(e){ errs.push("risposta non leggibile"); continue; } }
     errs.push(r.err); if(r.offline) break; }
   return {err:errs.filter(Boolean).join("; ")||"nessuna chiave AI configurata"}; }
 /* preparazioni: st.preps=[{id,nome,foods,tot,peso,creata,chiusa}]; quanto ne resta = 1 − frazioni usate in tutti i giorni */
@@ -3224,6 +3226,8 @@ function mdApply(date,j){ const d=mdDay(date), changed=[]; (d.undo ||= []).push(
   (j.preparazioni_aggiorna||[]).forEach(x=>{ const pr=mdPrepFind(x.nome), w=fdNum(x.peso_totale_g); if(pr&&w>0) pr.peso=w; });
   j._miss=[];
   (j.pasti||[]).forEach(p=>{ const foods=(p.alimenti||[]).map(f=>{ if(!f.prep) return nf(f); const r=mdPrepFood(f); if(!r) j._miss.push(`${f.nome||f.prep} ${f.quantita||""}`.trim()); return r; }).filter(f=>f&&f.nome);
+    const noq=foods.filter(f=>!f.prep&&!(f.kcal>0)&&!/acqua|caff[eè]|\bt[eè]\b|water|ghiaccio|dolcificante|stevia|\bsale\b|\bpepe\b|spezie|aceto/i.test(f.nome));
+    if(noq.length){ (j._noq ||= []).push(...noq.map(f=>`${f.nome} ${f.q||""}`.trim())); return; }
     if(!foods.length) return; const name=mdName(p.pasto)||"Snack"; const i=d.meals.findIndex(x=>mdName(x.pasto).toLowerCase()===name.toLowerCase());
     const m={pasto:name,foods}; if(i>=0) d.meals[i]=m; else d.meals.push(m); changed.push(m); });
   return changed; }
@@ -3263,11 +3267,21 @@ async function nbProcess(x){ const date=x.date, d=mdDay(date); d.chat.push({r:"u
   const what=m=>`<b>${esc(mdName(m.pasto))}</b>: ${m.foods.map(f=>`${esc(f.nome)} ${esc(f.q||"")} (${mdF(f.kcal,0)} kcal, ${f.prep?"dalla preparazione":/^scheda/.test(f.src||"")?"📇 scheda":"⚠ stima"})`).join(" · ")} — <b>${mdF(mdTot(m).kcal,0)} kcal</b>`;
   const esito=changed.length?`<p class="mdok">✅ Registrato</p><p>${changed.map(what).join("<br>")}</p>`
     :(j.elimina||[]).length?`<p class="mdok">✅ Tolto dal diario: ${esc((j.elimina||[]).join(", "))}</p>`
-    :qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi con una nuova nota.</p>`:`<p class="mdko">❌ Niente registrato da questa nota.</p>`;
-  x.html=`${esito}${(j._miss||[]).length?`<p class="warn">⚠ Non registrato: ${esc(j._miss.join(", "))} (manca la resa della preparazione).</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: ${esc(bad.join(", "))}.</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}<p class="muted xs">Calcolato con ${esc(j._by||"AI di riserva")}</p>`;
-  x.done=!!(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length);
+    :(j._noq||[]).length?"":qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi con una nuova nota.</p>`:`<p class="mdko">❌ Niente registrato da questa nota.</p>`;
+  x.html=`${esito}${(j._noq||[]).length?`<p class="mdko">❌ Pasto NON registrato: non so calcolare ${esc(j._noq.join(", "))}. Riscrivilo con i grammi (o ml) oppure dammi i valori dell'etichetta.</p>`:""}${(j._miss||[]).length?`<p class="warn">⚠ Non registrato: ${esc(j._miss.join(", "))} (manca la resa della preparazione).</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: ${esc(bad.join(", "))}.</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}<p class="muted xs">Calcolato con ${esc(j._by||"AI di riserva")}</p>`;
+  x.done=!(j._noq||[]).length&&!!(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length);
   d.chat.push({r:"a",t:[j.capito,...qs].filter(Boolean).join(" ")+(changed.length?" [registrati: "+changed.map(m=>mdName(m.pasto)).join(", ")+"]":"")}); save();
   if(x.done) mdQueueSave(date); else if((j.preparazioni_nuove||[]).length) mdSaveChat(date).catch(()=>{}); }
+let orChk=null;
+async function orCheck(force){ const key=st.settings.orKey; if(!key) return {ok:false,t:"Manca la chiave OpenRouter in ⚙: uso solo le riserve (Gemini/Groq) se hai le loro chiavi."};
+  if(!force&&orChk&&Date.now()-orChk.at<10*60e3) return orChk;
+  try{ const r=await fetch("https://openrouter.ai/api/v1/key",{headers:{"Authorization":"Bearer "+key}});
+    if(r.status===401) return orChk={at:Date.now(),ok:false,t:"Chiave OpenRouter non valida: correggila in ⚙."};
+    if(!r.ok) return orChk={at:Date.now(),ok:false,t:"OpenRouter non risponde ("+r.status+"): userò le riserve."};
+    const d=(await r.json()).data||{}; const used=+d.usage_daily||0;
+    const lim=d.free_model_daily_requests||(d.is_free_tier===false?1000:50);
+    return orChk={at:Date.now(),ok:true,t:`OpenRouter pronto · solo modelli gratuiti (max ${lim} calcoli al giorno)${used>0?` · ⚠ oggi risultano ${used.toFixed(4)} $ di credito usati: controlla`:" · 0 $ spesi oggi"}`}; }
+  catch(e){ return {ok:false,t:navigator.onLine===false?"Offline: le note restano sul telefono.":"Non riesco a controllare OpenRouter ("+(e.message||e.name)+")."}; } }
 async function openNotes(date){
   const today=ymdLocal(Date.now()); date=date||today;
   if(st.settings.ghToken) await loadFood(!(st.foodQ||[]).some(x=>x.date===date)); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
@@ -3281,8 +3295,10 @@ async function openNotes(date){
     <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
+    <p class="xs" id="orStat">${orChk?`<span class="${orChk.ok?"mdok":"mdko"}">${orChk.ok?"✅":"❌"} ${esc(orChk.t)}</span>`:"Controllo OpenRouter…"}</p>
     <p class="muted xs">App v${APP_VERSION} · modelli pasti (gratuiti): ${esc((st.settings.orFree||["da scegliere"]).join(", "))}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
+  orCheck().then(c=>{ const el=$("#orStat"); if(el) el.innerHTML=`<span class="${c.ok?"mdok":"mdko"}">${c.ok?"✅":"❌"} ${esc(c.t)}</span>`; });
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
   if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
     const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
@@ -3343,7 +3359,7 @@ async function openMeals(date){
     const esito=changed.length?`<p class="mdok">✅ Registrato nel diario: ${changed.map(m=>`<b>${esc(mdName(m.pasto))}</b> (${kc(m)} kcal)`).join(", ")}</p>`
       :(j.elimina||[]).length?`<p class="mdok">✅ Tolto dal diario: ${esc((j.elimina||[]).join(", "))}</p>`
       :qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi alle domande qui sotto.</p>`:`<p class="mdko">❌ Niente registrato.</p>`;
-    const html=`${esito}${bad.length?`<p class="warn">⚠ Da ricontrollare: kcal non coerenti con i macro per ${esc(bad.join(", "))}. Scrivimi il valore giusto o chiedi di ricalcolare.</p>`:""}${j.capito?`<p>${esc(j.capito)}</p>`:""}${(j._miss||[]).length?`<p class="warn">⚠ Non ho registrato ${esc(j._miss.join(", "))}: non so quanto pesa la preparazione intera (o non la trovo). Scrivimi la resa totale in grammi, oppure la quota (es. un quinto).</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${(j.preparazioni_nuove||[]).length?`<p class="muted">🥘 Preparazione salvata: ${esc((j.preparazioni_nuove||[]).map(x=>x.nome).join(", "))}. La prossima volta scrivi solo quanto ne mangi.</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}`;
+    const html=`${esito}${(j._noq||[]).length?`<p class="mdko">❌ Pasto NON registrato: non so calcolare ${esc(j._noq.join(", "))}. Riscrivilo con i grammi (o ml) oppure dammi i valori dell'etichetta.</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: kcal non coerenti con i macro per ${esc(bad.join(", "))}. Scrivimi il valore giusto o chiedi di ricalcolare.</p>`:""}${j.capito?`<p>${esc(j.capito)}</p>`:""}${(j._miss||[]).length?`<p class="warn">⚠ Non ho registrato ${esc(j._miss.join(", "))}: non so quanto pesa la preparazione intera (o non la trovo). Scrivimi la resa totale in grammi, oppure la quota (es. un quinto).</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${(j.preparazioni_nuove||[]).length?`<p class="muted">🥘 Preparazione salvata: ${esc((j.preparazioni_nuove||[]).map(x=>x.nome).join(", "))}. La prossima volta scrivi solo quanto ne mangi.</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}`;
     d.chat.push({r:"a",t:[j.capito,...qs].filter(Boolean).join(" ")+(changed.length?" [registrati: "+changed.map(m=>mdName(m.pasto)).join(", ")+"]":""),html}); save();
     if(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length) mdQueueSave(date); else if((j.preparazioni_nuove||[]).length) mdSaveChat(date).catch(()=>{});
     openMeals(date); };
