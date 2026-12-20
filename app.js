@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "161";
+const APP_VERSION = "162";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -895,13 +895,13 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
   }
   return {err};
 }
-async function callOpenRouter(sys,prompt,onDelta,img){
+async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.orKey; if(!key) return {err:"manca la chiave OpenRouter"};
-  const models=[...new Set([st.settings.orModel||"moonshotai/kimi-k2.6:free","moonshotai/kimi-k2.6:free","moonshotai/kimi-k2:free","openrouter/free"])];
+  const models=opt.models&&opt.models.length?opt.models.slice(0,3):[...new Set([st.settings.orModel||"moonshotai/kimi-k2.6:free","moonshotai/kimi-k2.6:free","moonshotai/kimi-k2:free","openrouter/free"])];
   try{
     const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",
       headers:{"Content-Type":"application/json","Authorization":"Bearer "+key,"HTTP-Referer":location.origin,"X-Title":"Gym Coach"},
-      body:JSON.stringify({model:models[0],models,messages:[{role:"system",content:sys},{role:"user",content:img?[{type:"text",text:prompt},{type:"image_url",image_url:{url:`data:${img.mime};base64,${img.data}`}}]:prompt}]})});
+      body:JSON.stringify({model:models[0],models,...(opt.temperature!=null?{temperature:opt.temperature}:{}),messages:[{role:"system",content:sys},{role:"user",content:img?[{type:"text",text:prompt},{type:"image_url",image_url:{url:`data:${img.mime};base64,${img.data}`}}]:prompt}]})});
     if(r.status===401) return {err:"chiave OpenRouter non valida"};
     if(r.status===402) return {err:"credito OpenRouter esaurito"};
     if(r.status===429) return {err:"limite gratuito di OpenRouter raggiunto (50 domande al giorno senza credito)"};
@@ -3081,6 +3081,12 @@ function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=[...d.meals].
 function mdRefs(text){ const sc=(food&&food.schede)||[]; const words=new Set(exKey(text).split(" ").filter(w=>w.length>=4)); const out=[];
   sc.forEach(s=>{ const keys=exKey((s.nome||"")+" "+(s.alias||"").replace(/;/g," ")).split(" "); if(keys.some(w=>words.has(w))) out.push(s); });
   return out.slice(0,40).map(s=>`${s.nome} | per ${s.per}: ${s.kcal} kcal, P ${s.proteine_g}, C ${s.carboidrati_g}, F ${s.grassi_g}${s.densita_g_ml?` | densità ${s.densita_g_ml} g/ml`:""}${s.pezzo_g?` | pezzo ${s.pezzo_g} g`:""}${s.porzione?` | porzione ${s.porzione}${s.porzione_g?` = ${s.porzione_g} g`:""}`:""}`).join("\n"); }
+/* pasti: Claude Sonnet via OpenRouter (più preciso). L'id esatto lo prendo dall'elenco pubblico dei modelli. */
+async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMealT||0)<7*864e5) return s.orMeal;
+  try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
+    const c=(j.data||[]).filter(m=>/^anthropic\/claude-(\d[\d.]*-)?sonnet/.test(m.id)&&!/:/.test(m.id)).sort((a,b)=>(b.created||0)-(a.created||0));
+    if(c.length){ s.orMeal=c[0].id; s.orMealT=Date.now(); save(); return s.orMeal; } }catch(e){}
+  return s.orMeal||"anthropic/claude-sonnet-4.5"; }
 async function mdAsk(date,text){
   const d=mdDay(date), T=mdTarget();
   const cur=d.meals.length?d.meals.map(m=>`${mdName(m.pasto)}: `+m.foods.map(f=>`${f.nome} ${f.q} (${mdF(f.kcal,0)} kcal, P ${mdF(f.p)}, C ${mdF(f.c)}, F ${mdF(f.g)})`).join("; ")).join("\n"):"(nessun pasto registrato)";
@@ -3090,6 +3096,9 @@ async function mdAsk(date,text){
   const now=new Date(), ora=date===ymdLocal(Date.now())?` Ora attuale ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}.`:" Giorno passato.";
   const prompt=`Giorno G${dayNo(date)} (${date}).${ora}${prepTxt?`\nPreparazioni aperte:\n${prepTxt}`:""} Target ${T.k} kcal · P ${T.p} · C ${T.c} · F ${T.g}. Peso 84,5 kg.\nPasti già registrati oggi:\n${cur}\n${refs?`\nSchede alimenti dell'utente (usale se corrispondono):\n${refs}\n`:""}${hist?`\nConversazione recente:\n${hist}\n`:""}\nNuovo messaggio dell'utente:\n${text}`;
   const errs=[];
+  if(st.settings.orKey){ const m=await mdSonnet(); const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[m],temperature:0});
+    if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||m; return j; }catch(e){ errs.push("Sonnet: risposta non leggibile"); } }
+    else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
   for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
     if(r.out){ try{ return JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); }catch(e){ errs.push("risposta non leggibile"); continue; } }
     errs.push(r.err); if(r.offline) break; }
@@ -3165,7 +3174,7 @@ async function nbProcess(x){ const date=x.date, d=mdDay(date); d.chat.push({r:"u
   const esito=changed.length?`<p class="mdok">✅ Registrato</p><p>${changed.map(what).join("<br>")}</p>`
     :(j.elimina||[]).length?`<p class="mdok">✅ Tolto dal diario: ${esc((j.elimina||[]).join(", "))}</p>`
     :qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi con una nuova nota.</p>`:`<p class="mdko">❌ Niente registrato da questa nota.</p>`;
-  x.html=`${esito}${(j._miss||[]).length?`<p class="warn">⚠ Non registrato: ${esc(j._miss.join(", "))} (manca la resa della preparazione).</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: ${esc(bad.join(", "))}.</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}`;
+  x.html=`${esito}${(j._miss||[]).length?`<p class="warn">⚠ Non registrato: ${esc(j._miss.join(", "))} (manca la resa della preparazione).</p>`:""}${bad.length?`<p class="warn">⚠ Da ricontrollare: ${esc(bad.join(", "))}.</p>`:""}${(j.anomalie||[]).filter(Boolean).length?`<p class="warn">⚠ ${(j.anomalie||[]).filter(Boolean).map(esc).join("<br>⚠ ")}</p>`:""}${qs.length?`<ul>${qs.map(q=>`<li>${esc(q)}</li>`).join("")}</ul>`:""}${changed.map(m=>mdMealTable(date,m)).join("")}${changed.length||(j.elimina||[]).length?mdSummary(date):""}${j.nota?`<p class="muted xs">${esc(j.nota)}</p>`:""}<p class="muted xs">Calcolato con ${esc(j._by||"AI di riserva")}</p>`;
   x.done=!!(changed.length||(j.elimina||[]).length||(j.rinomina||[]).length);
   d.chat.push({r:"a",t:[j.capito,...qs].filter(Boolean).join(" ")+(changed.length?" [registrati: "+changed.map(m=>mdName(m.pasto)).join(", ")+"]":"")}); save();
   if(x.done) mdQueueSave(date); else if((j.preparazioni_nuove||[]).length) mdSaveChat(date).catch(()=>{}); }
