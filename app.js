@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "163";
+const APP_VERSION = "164";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3112,7 +3112,57 @@ async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMea
     const c=(j.data||[]).filter(m=>/^anthropic\/claude-(\d[\d.]*-)?sonnet/.test(m.id)&&!/:/.test(m.id)).sort((a,b)=>(b.created||0)-(a.created||0));
     if(c.length){ s.orMeal=c[0].id; s.orMealT=Date.now(); save(); return s.orMeal; } }catch(e){}
   return s.orMeal||"anthropic/claude-sonnet-4.5"; }
-async function mdAsk(date,text){
+
+/* ---------------- 🧪 Prova modelli: i tuoi messaggi veri (12–19/12) con il risultato giusto già verificato nel diario.
+   Ogni modello riceve lo stesso prompt dell'app; punteggio = casi giusti senza errori. Si sceglie il più economico che fa tutto giusto. */
+const BM_MODELS=[["DeepSeek V3.2",/^deepseek\/deepseek-v3\.\d/],["Qwen Plus",/^qwen\/qwen3[.\d]*-plus$/],["GPT-5 mini",/^openai\/gpt-5(\.\d+)?-mini$/],["Amazon Ergo",/^amazon\/ergo/],["Amazon Nova 2 Lite",/^amazon\/nova-2-lite/],["Nemotron 3 Ultra",/^nvidia\/nemotron-3-ultra/],["Mistral Large",/^mistralai\/mistral-large/],["Gemini Flash (ultimo)",/^google\/gemini-[\d.]+-flash(-preview)?$/],["Gemini Pro (ultimo)",/^google\/gemini-[\d.]+-pro(-preview)?$/],["Claude Haiku",/^anthropic\/claude-(haiku-[\d.]+|[\d.]+-haiku)$/],["Claude Sonnet",/^anthropic\/claude-(sonnet-[\d.]+|[\d.]+-sonnet)$/]];
+/* atteso: elenco di [regex alimento, quantità, unità] oppure ask:true (deve chiedere), prep:frazione attesa */
+const BM_CASES=[
+ {t:"Colazione\nYougurt 170g\nCereali 50g",exp:[[/yog/,170,"g"],[/cereal|corn|netto/,50,"g"]]},
+ {t:"Pranzo\n300g pollo cotto\n225g riso cotto",exp:[[/pollo/,300,"g"],[/riso/,225,"g"]]},
+ {t:"50ml whey\n200ml milk\n200ml banana",exp:[[/whey|nitro|protein/,50,"ml"],[/latte|milk/,200,"ml"],[/banan/,200,"ml"]]},
+ {t:"Cena\n200ml latte\n240g banana\n135ml whey\n70g pollo",exp:[[/latte|milk/,200,"ml"],[/banan/,240,"g"],[/whey|nitro|protein/,135,"ml"],[/pollo/,70,"g"]]},
+ {t:"3 fette di pane quadrato 27 l una\nBurro d arachidi 37g\n3g miele",exp:[[/pane/,81,"g"],[/arachid|peanut/,37,"g"],[/miele/,3,"g"]]},
+ {t:"Pranzo\n170g pollo crudo (110g cotta e marinata con aceto e salsa di soia)\n300g patate dolci e normali\n50 ml latte",exp:[[/pollo/,170,"g"],[/patat/,300,"g"],[/latte/,50,"ml"]]},
+ {t:"Gelato algida neopolitana 700ml diviso 4",exp:[[/gelat|algida|neapol|neopol/,175,"ml"]]},
+ {t:"Pasta rummo 250g crudi\nPecorino romano 65g",exp:[[/pasta|rummo/,250,"g"],[/pecorino/,65,"g"]]},
+ {t:"Ragu con 500g di carne e 900ml di passata di pomodoro piu 6 pomodori a pezzi preparato di questo ne ho mangiato un quinto",prep:0.2},
+ {t:"Da 900g patate e 300ml latte ho ottenuto 1.1kg di pure\nNe mangio 550g\nE 415g pollo crudo",prep:0.5,exp:[[/pollo/,415,"g"]]},
+ {t:"بدأت منer le latte ottanta grammi cacao novanta ml whey duecento cinquanta grammi banane e mirtilli",ask:true},
+ {t:"Colazione\n215g yougurt\n50g cereal\n2 cucchiai miele",exp:[[/yog/,215,"g"],[/cereal|corn|netto/,50,"g"],[/miele/,42,"g",0.35]]},
+ {t:"Pranzo\n150g riso crudo\n4 uova (solo 3 tuorli)\nUn filo di olio meno di un cucchiaino",exp:[[/riso/,150,"g"],[/olio/,4,"g",0.6]],eggs:true}];
+function bmQty(f){ const g=fdNum(f.g), ml=fdNum(f.ml), pz=fdNum(f.pezzi); const q=String(f.quantita||"");
+  const mg=q.match(/(\d+(?:[.,]\d+)?)\s*g\b/), mm=q.match(/(\d+(?:[.,]\d+)?)\s*ml\b/);
+  return {g:g!=null?g:(mg?fdNum(mg[1]):null),ml:ml!=null?ml:(mm?fdNum(mm[1]):null),pz}; }
+function bmScore(c,j){ const errs=[]; const foods=(j.pasti||[]).flatMap(p=>p.alimenti||[]);
+  if(c.ask){ if(!(j.domande||[]).filter(Boolean).length) errs.push("non ha chiesto chiarimenti"); if(foods.some(f=>/latte|milk/i.test(f.nome))) errs.push("ha registrato il latte senza quantità"); return errs; }
+  if(c.prep!=null){ const pf=foods.find(f=>f.prep); if(!(j.preparazioni_nuove||[]).length) errs.push("preparazione non salvata"); if(!pf) errs.push("porzione dalla preparazione mancante"); else if(Math.abs(fdNum(pf.frazione)-c.prep)>0.02) errs.push(`quota ${pf.frazione} invece di ${c.prep}`); }
+  (c.exp||[]).forEach(([re,v,u,tol])=>{ const f=foods.find(x=>re.test((x.nome+" "+(x.scheda||"")).toLowerCase())); if(!f){ errs.push(`manca ${re.source.split("|")[0]}`); return; }
+    const q=bmQty(f), have=u==="g"?(q.g!=null?q.g:null):q.ml; const t=tol||0.06;
+    if(have==null) errs.push(`${f.nome}: quantità in ${u} assente`); else if(Math.abs(have-v)>v*t) errs.push(`${f.nome}: ${have} ${u} invece di ${v}`); });
+  if(c.eggs){ const yolk=foods.filter(f=>/tuorl/i.test(f.nome)), white=foods.filter(f=>/album/i.test(f.nome)); if(!yolk.length||!white.length) errs.push("uova non separate in albumi e tuorli"); }
+  return errs; }
+async function bmRun(onProg){ const r=await fetch("https://openrouter.ai/api/v1/models"); const all=((await r.json()).data||[]).filter(m=>!/:free|:beta|:extended|:thinking|:online/.test(m.id));
+  const picks=BM_MODELS.map(([n,re])=>{ const c=all.filter(m=>re.test(m.id)).sort((a,b)=>(b.created||0)-(a.created||0))[0]; return c?{n,id:c.id,pin:+c.pricing?.prompt*1e6,pout:+c.pricing?.completion*1e6}:null; }).filter(Boolean);
+  const T="2099-01-01", save0={md:st.mealDays,pr:st.preps}, out=[];
+  for(const m of picks){ const res={...m,ok:0,errs:[],ms:0,fail:0};
+    for(const [i,c] of BM_CASES.entries()){ onProg(`${m.n}: caso ${i+1}/${BM_CASES.length}`);
+      st.mealDays={[T]:{meals:[],chat:[],init:true}}; st.preps=[];
+      const t0=Date.now(); let j; try{ j=await mdAsk(T,c.t,m.id); }finally{ st.mealDays=save0.md; st.preps=save0.pr; } res.ms+=Date.now()-t0;
+      if(j.err){ res.fail++; res.errs.push(`caso ${i+1}: nessuna risposta (${j.err})`); continue; }
+      const e=bmScore(c,j); if(!e.length) res.ok++; else res.errs.push(`caso ${i+1}: ${e.join("; ")}`); }
+    res.month=(1.2*(res.pin||0)+0.17*(res.pout||0)); out.push(res); }
+  st.bench={at:Date.now(),res:out}; save(); return out; }
+function openBench(){ const b=st.bench;
+  const rows=b?[...b.res].sort((x,y)=>y.ok-x.ok||x.month-y.month).map(x=>`<tr><td>${esc(x.n)}<br><small class="muted">${esc(x.id)}</small></td><td class="${x.ok===BM_CASES.length?"mdok":x.ok>=BM_CASES.length-1?"mdq":"mdko"}">${x.ok}/${BM_CASES.length}</td><td>~${x.month.toFixed(2)} $</td><td>${(x.ms/BM_CASES.length/1000).toFixed(1)} s</td><td><button type="button" class="btn sm ${st.settings.mealModel===x.id?"acc":""}" data-use="${esc(x.id)}">${st.settings.mealModel===x.id?"In uso":"Usa"}</button></td></tr>${x.errs.length?`<tr><td colspan="5" class="muted xs">${x.errs.map(esc).join("<br>")}</td></tr>`:""}`).join(""):"";
+  openSheet("🧪 Prova modelli",`<p class="muted">Mando gli stessi ${BM_CASES.length} messaggi veri che hai scritto dal 12 al 19/12 a ogni modello (con la tua chiave OpenRouter) e controllo le risposte contro il diario verificato: alimenti, quantità, preparazioni, domande quando servono. Costo totale: pochi centesimi.</p>
+    <button class="btn acc wide" id="bmGo" ${st.settings.orKey?"":"disabled"}>${b?"Rifai la prova":"Avvia la prova"}</button>${st.settings.orKey?"":`<p class="warn">Serve la chiave OpenRouter in ⚙.</p>`}
+    <p id="bmProg" class="muted"></p>
+    ${b?`<p class="muted xs">Ultima prova: ${new Date(b.at).toLocaleString("it-IT")}. Costo al mese stimato su ~1,2 M token in entrata e 0,17 M in uscita.</p><table class="mtab"><tr><th>Modello</th><th>Giusti</th><th>Mese</th><th>Tempo</th><th></th></tr>${rows}</table>`:""}
+    <p class="muted xs">Modello in uso per i pasti: <b>${esc(st.settings.mealModel||"Claude Sonnet (predefinito)")}</b></p>`);
+  $("#bmGo").onclick=async()=>{ $("#bmGo").disabled=true; try{ await bmRun(t=>{ const p=$("#bmProg"); if(p) p.textContent="⏳ "+t; }); }catch(e){ const p=$("#bmProg"); if(p) p.textContent="Errore: "+(e.message||e); return; } openBench(); };
+  $("#sheetBody").querySelectorAll("[data-use]").forEach(x=>x.onclick=()=>{ st.settings.mealModel=x.dataset.use; save(); openBench(); }); }
+async function mdAsk(date,text,onlyModel){
   const d=mdDay(date), T=mdTarget();
   const cur=d.meals.length?d.meals.map(m=>`${mdName(m.pasto)}: `+m.foods.map(f=>`${f.nome} ${f.q} (${mdF(f.kcal,0)} kcal, P ${mdF(f.p)}, C ${mdF(f.c)}, F ${mdF(f.g)})`).join("; ")).join("\n"):"(nessun pasto registrato)";
   const hist=d.chat.slice(-8).map(x=>(x.r==="u"?"Utente: ":"Diario: ")+(x.t||"")).join("\n");
@@ -3121,7 +3171,9 @@ async function mdAsk(date,text){
   const now=new Date(), ora=date===ymdLocal(Date.now())?` Ora attuale ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}.`:" Giorno passato.";
   const prompt=`Giorno G${dayNo(date)} (${date}).${ora}${prepTxt?`\nPreparazioni aperte:\n${prepTxt}`:""} Target ${T.k} kcal · P ${T.p} · C ${T.c} · F ${T.g}. Peso 84,5 kg.\nPasti già registrati oggi:\n${cur}\n${refs?`\nSchede alimenti dell'utente (usale se corrispondono):\n${refs}\n`:""}${hist?`\nConversazione recente:\n${hist}\n`:""}\nNuovo messaggio dell'utente:\n${text}`;
   const errs=[];
-  if(st.settings.orKey){ const m=await mdSonnet(); const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[m],temperature:0});
+  if(onlyModel){ const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[onlyModel],temperature:0}); if(!r.out) return {err:r.err};
+    try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||onlyModel; return j; }catch(e){ return {err:"JSON non valido"}; } }
+  if(st.settings.orKey){ const m=st.settings.mealModel||await mdSonnet(); const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[m],temperature:0});
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||m; return j; }catch(e){ errs.push("Sonnet: risposta non leggibile"); } }
     else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
   for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
@@ -3218,7 +3270,9 @@ async function openNotes(date){
     <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
-    <p class="muted xs">App v${APP_VERSION}</p>`);
+    <button type="button" class="btn wide ghost" id="nbBench" style="margin-top:8px">🧪 Prova modelli AI</button>
+    <p class="muted xs">App v${APP_VERSION} · modello pasti: ${esc(st.settings.mealModel||"Claude Sonnet")}</p>`);
+  $("#nbBench").onclick=()=>openBench();
   $("#nbDate").onchange=e=>openNotes(e.target.value);
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
   if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
