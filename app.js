@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "179";
+const APP_VERSION = "181";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -493,7 +493,7 @@ function logDrop(pairs,text){
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
-    afterExercise(i,rest); }
+    if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest); }
   else startTimer(rest);
   drawExbar(); drawTop(); drawChips();
 }
@@ -518,6 +518,8 @@ async function onSend(text){
     return askAI(text);
   }
 
+  // più righe con serie: una riga = una serie
+  { const L=text.split(/\n+/).map(l=>l.trim()).filter(l=>/\d/.test(l)&&(parseSet(l).found||setPairs(l).length)); if(L.length>=2&&!isQuestion(t)){ st.cur.pending=null; st.cur.dropMode=false; st.cur.lineQ=L; return runLineQ(); } }
   // risposta a una domanda in sospeso (RIR, ripetizioni, carico)
   const pend=st.cur.pending;
   if(pend){
@@ -588,6 +590,11 @@ function moveLastSet(t){
   const nm=i=>EX[curList()[i][0]].n;
   bot(`↪ Spostata da <b>${esc(nm(src))}</b> a <b>${esc(nm(dst))}</b>${pos?` come serie ${pos}`:""}.<br>${esc(nm(dst))} ora: ${to.map((x,k)=>`${k+1}) ${esc(setTxt(x))}${x.extra?" · extra":""}`).join("<br>")}`);
   syncNow(true); }
+function runLineQ(){ if(!st.cur) return; let n=0;
+  while((st.cur.lineQ||[]).length && !st.cur.pending){ const l=st.cur.lineQ.shift(), ps=setPairs(l); n++;
+    if(ps.length>=2) logDrop(ps,l); else logSet({...parseSet(l),note:noteOf(l)}); }
+  save(); if((st.cur.lineQ||[]).length&&st.cur.pending) sys(`Dopo questa risposta registro le altre ${st.cur.lineQ.length} righe.`);
+  else if(st.cur.deferAfter){ const d=st.cur.deferAfter; st.cur.deferAfter=null; save(); afterExercise(d.i,d.rest); } }
 /* esegue fn come se l'esercizio corrente fosse quello in posizione i (serve per le serie extra sull'esercizio precedente) */
 function withEx(i,fn){ if(i==null||i===st.cur.exIdx) return fn(); const keep=st.cur.exIdx; st.cur.exIdx=i; try{ return fn(); } finally{ st.cur.exIdx=keep; } }
 const extraIdx = () => st.cur && st.cur.nextExtra && typeof st.cur.nextExtra==="object" ? st.cur.nextExtra.i : null;
@@ -621,7 +628,7 @@ function logSet(p){
   const extra = ws.length>=n || !!st.cur.nextExtra; st.cur.nextExtra=false;
   const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{})};
   { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }   // carrucola / attacco: il numero sul pacco diventa carico reale
-  sets.push(set); st.cur.undone=[]; save();
+  sets.push(set); st.cur.undone=[]; save(); if((st.cur.lineQ||[]).length) setTimeout(()=>{ if(st.cur&&!st.cur.pending) runLineQ(); },0);
   const c=coachSet(it,set), num=ws.length+1, conv=u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(set.kg*10)/10)} kg)</span>`:"";
   let txt = extra ? `Serie extra su <b>${esc(EX[id].n)}</b> registrata: ${setW(set)} × ${set.reps}, RIR ${rirTxt(set.rir)} <span class="muted">(non conta nelle serie allenanti)</span>.`
                   : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b> <span class="muted">${modeOf(id)}</span>${conv}, RIR ${rirTxt(set.rir)}.${set.note?` <span class="muted">📝 ${esc(set.note)}</span>`:""}<br>${c.why}`;
@@ -637,7 +644,7 @@ function logSet(p){
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
-    afterExercise(i,rest);
+    if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
   } else startTimer(rest);   // recupero anche dopo una serie extra
   drawExbar(); drawChips();
 }
