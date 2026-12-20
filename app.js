@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "165";
+const APP_VERSION = "166";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3108,11 +3108,16 @@ function mdRefs(text){ const sc=mdCards().slice(MD_CARDS.length); const words=ne
   return [...MD_CARDS,...out.slice(0,40)].map(s=>`${s.nome} | per ${s.per}: ${s.kcal} kcal, P ${s.proteine_g}, C ${s.carboidrati_g}, F ${s.grassi_g}${s.densita_g_ml?` | densità ${s.densita_g_ml} g/ml`:""}${s.pezzo_g?` | pezzo ${s.pezzo_g} g`:""}${s.porzione?` | porzione ${s.porzione}${s.porzione_g?` = ${s.porzione_g} g`:""}`:""}`).join("\n"); }
 /* pasti: Claude Sonnet via OpenRouter (più preciso). L'id esatto lo prendo dall'elenco pubblico dei modelli. */
 /* modello predefinito per i pasti: DeepSeek V3.x (economico, modello completo); di riserva GPT-5 mini, sempre via OpenRouter */
-async function mdDefModel(){ const s=st.settings; if(s.orDef&&Date.now()-(s.orDefT||0)<7*864e5) return s.orDef;
+/* solo modelli GRATUITI di OpenRouter (id che finiscono con ":free", prezzo 0): nessun credito consumato.
+   Preferenza: DeepSeek, Qwen grande, GPT-OSS 120B, poi gli altri gratuiti. Fino a 3 nella stessa richiesta come riserva. */
+async function mdFreeModels(){ const s=st.settings; if((s.orFree||[]).length&&Date.now()-(s.orFreeT||0)<864e5) return s.orFree;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
-    const c=(j.data||[]).filter(m=>/^deepseek\/deepseek-v3\.\d+$/.test(m.id)).sort((a,b)=>(b.created||0)-(a.created||0));
-    if(c.length){ s.orDef=c[0].id; s.orDefT=Date.now(); save(); return s.orDef; } }catch(e){}
-  return s.orDef||"deepseek/deepseek-v3.2"; }
+    const free=(j.data||[]).filter(m=>/:free$/.test(m.id)&&+(m.pricing?.prompt||0)===0&&+(m.pricing?.completion||0)===0&&(m.context_length||0)>=32000);
+    const rank=id=>/deepseek\/deepseek-(v3|chat|r1)/.test(id)?0:/qwen\/qwen3[^/]*(235b|max|plus|coder)/.test(id)?1:/gpt-oss-120b/.test(id)?2:/llama-4-maverick|kimi|glm/.test(id)?3:/gemini|gemma-3-27b|mistral-small|nemotron/.test(id)?4:9;
+    const list=free.filter(m=>rank(m.id)<9).sort((a,b)=>rank(a.id)-rank(b.id)||(b.created||0)-(a.created||0)).map(m=>m.id).slice(0,3);
+    if(list.length){ s.orFree=list; s.orFreeT=Date.now(); save(); return list; } }catch(e){}
+  return (s.orFree||[]).length?s.orFree:["deepseek/deepseek-chat-v3.1:free","openai/gpt-oss-120b:free","qwen/qwen3-235b-a22b:free"]; }
+async function mdDefModel(){ return (await mdFreeModels())[0]; }
 async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMealT||0)<7*864e5) return s.orMeal;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
     const c=(j.data||[]).filter(m=>/^anthropic\/claude-(\d[\d.]*-)?sonnet/.test(m.id)&&!/:/.test(m.id)).sort((a,b)=>(b.created||0)-(a.created||0));
@@ -3179,7 +3184,7 @@ async function mdAsk(date,text,onlyModel){
   const errs=[];
   if(onlyModel){ const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[onlyModel],temperature:0}); if(!r.out) return {err:r.err};
     try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||onlyModel; return j; }catch(e){ return {err:"JSON non valido"}; } }
-  if(st.settings.orKey){ const m=st.settings.mealModel||await mdDefModel(); const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[m,"openai/gpt-5-mini"],temperature:0});
+  if(st.settings.orKey){ const fl=await mdFreeModels(); const mm=st.settings.mealModel&&/:free$/.test(st.settings.mealModel)?[st.settings.mealModel,...fl]:fl; const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[...new Set(mm)].slice(0,3),temperature:0});
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||m; return j; }catch(e){ errs.push("risposta non leggibile"); } }
     else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
   for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
@@ -3276,9 +3281,7 @@ async function openNotes(date){
     <div class="row" style="margin:8px 0">${(mdDay(date).undo||[]).length?`<button type="button" class="btn" id="mdUndo2">↶ Annulla</button>`:""}${SR?`<button type="button" class="btn" id="nbMic">🎤 Detta</button>`:""}<button type="button" class="btn acc" id="nbGo" style="flex:1">Salva nota</button></div>
     ${mdDay(date).meals.length?mdSummary(date):`<p class="muted">Nel diario non c'è ancora niente per G${dayNo(date)}.</p>`}
     <p class="xs ${(st.foodQ||[]).some(x=>x.date===date)?"mdq":"mdok"}">${(st.foodQ||[]).some(x=>x.date===date)?`⏳ Diario non ancora su GitHub${st.foodQErr?` (${esc(st.foodQErr)})`:""}`:mdDay(date).meals.length?"☁ Diario salvato su GitHub":""}</p>
-    <button type="button" class="btn wide ghost" id="nbBench" style="margin-top:8px">🧪 Prova modelli AI</button>
-    <p class="muted xs">App v${APP_VERSION} · modello pasti: ${esc(st.settings.mealModel||st.settings.orDef||"DeepSeek V3.2")}</p>`);
-  $("#nbBench").onclick=()=>openBench();
+    <p class="muted xs">App v${APP_VERSION} · modelli pasti (gratuiti): ${esc((st.settings.orFree||["da scegliere"]).join(", "))}</p>`);
   $("#nbDate").onchange=e=>openNotes(e.target.value);
   if($("#nbRetry")) $("#nbRetry").onclick=async()=>{ await flushInbox(); openNotes(date); };
   if($("#nbMic")) $("#nbMic").onclick=()=>{ const ta=$("#nbText"), b=$("#nbMic"); if(b._rec){ b._rec.stop(); return; }
