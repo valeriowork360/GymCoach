@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "182";
+const APP_VERSION = "183";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2021,7 +2021,11 @@ function applyVH(){ const sg=document.querySelector(".stage"); if(!sg) return; i
   hd.addEventListener("dblclick",()=>{ st.ui.vh=null; save(); applyVH(); });
 })();
 let micStop=null;   // ferma la dettatura in corso (senza inviare) se si preme Invia a mano
-$("#composer").onsubmit=e=>{ e.preventDefault(); if(micStop) micStop(); const v=$("#msg").value; $("#msg").value=""; onSend(v); };
+const msgFit=()=>{ const m=$("#msg"); m.style.height="auto"; m.style.height=Math.min(m.scrollHeight,140)+"px"; };
+$("#composer").onsubmit=e=>{ e.preventDefault(); if(micStop) micStop(); const v=$("#msg").value; $("#msg").value=""; msgFit(); onSend(v); };
+/* Invio = a capo (più serie, una per riga); ➤ invia; da tastiera fisica Ctrl/⌘+Invio invia */
+$("#msg").addEventListener("input",msgFit);
+$("#msg").addEventListener("keydown",e=>{ if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); $("#composer").requestSubmit(); } });
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   /* Dettatura: resta in ascolto anche nelle pause finché non tocchi di nuovo 🎤 (allora invia).

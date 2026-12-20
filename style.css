@@ -68,8 +68,8 @@ body.kbd .frame.multi{height:22dvh;min-height:130px}
 .chip.acc{border-color:var(--acc);color:var(--acc)}
 
 .composer{flex:none;display:flex;gap:8px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
-.composer input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 12px;font:500 16px Inter,sans-serif;outline:none}
-.composer input:focus{border-color:var(--acc)}
+.composer textarea,.composer input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 12px;font:500 16px Inter,sans-serif;outline:none}
+.composer textarea:focus,.composer input:focus{border-color:var(--acc)}
 .send{appearance:none;border:0;background:var(--acc);color:var(--acc-ink);border-radius:12px;width:46px;font-size:18px;cursor:pointer}
 .mic.on{background:var(--red);border-color:var(--red)}
 
@@ -248,7 +248,7 @@ body.kbd .player.small .stage{--fh:max(12dvh,80px)}
 /* barra di scrittura più bassa */
 .composer{padding:5px 8px calc(6px + env(safe-area-inset-bottom));gap:6px}
 .composer .icon-btn{height:38px;width:38px;font-size:15px}
-.composer input{padding:7px 10px}
+.composer textarea,.composer input{padding:7px 10px}
 .send{width:40px;height:38px;font-size:16px}
 .chips{padding:4px 10px 2px}
 .chip{padding:6px 11px}
@@ -674,3 +674,7 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .mdok{color:#22C55E;font-weight:600}.mdko{color:#EF4444;font-weight:600}.mdq{color:#F97316;font-weight:600}
 .mdnow .mdrow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
 .mdnow .mdrow.tot{border-bottom:0}
+
+/* v183: casella messaggi su più righe (Invio = a capo, ➤ = invia) */
+.composer textarea{resize:none;line-height:1.3;max-height:7.5em;overflow-y:auto;display:block}
+.composer{align-items:flex-end}
