@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "159";
+const APP_VERSION = "160";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3011,6 +3011,8 @@ async function flushFoodQ(){
   try{ return await fdFlushing; } finally{ fdFlushing=null; }
 }
 window.addEventListener("online",()=>{ if((st.foodQ||[]).length) flushFoodQ(); });
+/* v160: recupero — i messaggi scritti nella vecchia schermata Pasti (rimasti sul telefono) diventano note e vanno su GitHub */
+if(!st.mig160){ (st.inbox ||= []); Object.entries(st.mealDays||{}).forEach(([date,d])=>(d.chat||[]).forEach((x,i)=>{ if(x.r==="u"&&x.t){ const id="old"+date.replace(/-/g,"")+i; if(!st.inbox.some(y=>y.id===id)) st.inbox.push({id,ts:Date.parse(date+"T12:00:00")+i*60000,date,text:"[vecchia schermata Pasti] "+x.t,saved:false}); } })); st.mig160=true; save(); }
 window.addEventListener("online",()=>{ if((st.inbox||[]).some(x=>!x.saved)) flushInbox(); }); setTimeout(()=>{ if((st.inbox||[]).some(x=>!x.saved)) flushInbox(); },4000);
 if((st.foodQ||[]).length) setTimeout(flushFoodQ,4000);
 $("#btnFood").onclick=()=>openFoodDash();
