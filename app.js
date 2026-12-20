@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "169";
+const APP_VERSION = "170";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -934,6 +934,8 @@ async function callGroq(sys,prompt,onDelta,img){
 const AI_KEY={gemini:"apiKey",openrouter:"orKey",groq:"groqKey"};
 function aiOrder(img){ const F={gemini:callGemini,openrouter:callOpenRouter,groq:callGroq}, pref=st.settings.provider||"gemini";
   return [pref,...["gemini","openrouter","groq"].filter(k=>k!==pref)].filter(k=>F[k]&&st.settings[AI_KEY[k]]&&!(img&&k==="groq")).map(k=>F[k]); }
+/* dalla v170: niente Kimi/Moonshot né modelli a pagamento salvati nelle impostazioni */
+try{ if(st&&st.settings&&(!/:free$/.test(st.settings.orModel||"")||/kimi|moonshot/i.test(st.settings.orModel))){ st.settings.orModel="z-ai/glm-5.3:free"; save(); } }catch(e){}
 function aiReady(){ return !!(st.settings.apiKey||st.settings.orKey||st.settings.groqKey); }
 let wentHidden=false, retryImg=null;
 document.addEventListener("visibilitychange",()=>{
@@ -1832,7 +1834,7 @@ function openSettings(){
   const s=st.settings;
   openSheet("Impostazioni",`
     <label class="f" for="sProv">Coach AI per le domande libere</label>
-    <select class="inp" id="sProv"><option value="gemini" ${s.provider!=="openrouter"?"selected":""}>Gemini (Google) — consigliato</option><option value="openrouter" ${s.provider==="openrouter"?"selected":""}>Kimi o altri modelli (OpenRouter)</option><option value="groq" ${s.provider==="groq"?"selected":""}>Groq — gratuito e velocissimo</option></select>
+    <select class="inp" id="sProv"><option value="gemini" ${s.provider!=="openrouter"?"selected":""}>Gemini (Google) — consigliato</option><option value="openrouter" ${s.provider==="openrouter"?"selected":""}>OpenRouter — solo modelli gratuiti</option><option value="groq" ${s.provider==="groq"?"selected":""}>Groq — gratuito e velocissimo</option></select>
     <p class="muted">Se il primo non risponde, l'app prova da sola gli altri (quelli di cui hai inserito la chiave).</p>
     <label class="f" for="sThink">Risposte del coach Gemini</label>
     <select class="inp" id="sThink"><option value="minimal" ${s.think==="minimal"?"selected":""}>Lampo (ragionamento minimo, le più rapide)</option><option value="low" ${!["minimal","medium"].includes(s.think)?"selected":""}>Veloci (consigliato in palestra)</option><option value="medium" ${s.think==="medium"?"selected":""}>Più ragionate (più lente)</option></select>
@@ -1845,13 +1847,13 @@ function openSettings(){
     <label class="f" for="sModel">Modello Gemini</label>
     <input class="inp" id="sModel" value="${esc(s.model)}">
     <div class="row" style="margin-top:8px"><button class="btn" id="sTest">Prova la chiave</button><span class="muted" id="sTestMsg"></span></div>
-    <label class="f" for="sOrKey">Chiave OpenRouter (facoltativa, per Kimi)</label>
+    <label class="f" for="sOrKey">Chiave OpenRouter (usata solo con i modelli gratuiti)</label>
     <input class="inp" id="sOrKey" type="password" value="${esc(s.orKey)}" placeholder="sk-or-…" autocomplete="off">
     <p class="muted">Creala su <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a>. I modelli che finiscono con <b>:free</b> sono gratuiti: 50 domande al giorno, oppure 1.000 al giorno dopo una ricarica una tantum di 10 $.</p>
     <label class="f" for="sUsda">Chiave USDA (facoltativa)</label>
     <input class="inp" id="sUsda" type="password" value="${esc(s.usdaKey||"")}" placeholder="vuota = DEMO_KEY (30 ricerche/ora)" autocomplete="off">
     <p class="muted">Per cercare online gli alimenti senza scheda. Gratis su <a href="https://fdc.nal.usda.gov/api-key-signup" target="_blank" rel="noopener">fdc.nal.usda.gov/api-key-signup</a> (1.000 ricerche/ora).</p>
-    <label class="f" for="sOrModel">Modello OpenRouter</label>
+    <label class="f" for="sOrModel">Modello OpenRouter (solo gratuiti, finiscono con :free)</label>
     <input class="inp" id="sOrModel" value="${esc(s.orModel)}">
     <div class="row" style="margin-top:8px"><button class="btn" id="sOrTest">Prova OpenRouter</button><span class="muted" id="sOrMsg"></span></div>
     <label class="f" for="sGroqKey">Chiave Groq (facoltativa, gratuita)</label>
@@ -1883,7 +1885,7 @@ function openSettings(){
       <div class="card"><h3>Azzera l'app su questo telefono</h3><p class="muted" style="margin:0 0 10px">Cancella archivio, impostazioni, chiavi e token da questo telefono. Il backup su GitHub non viene toccato. Per confermare scrivi <b>CANCELLA</b>.</p>
       <div class="m-form"><input class="inp" id="sWipeTxt" placeholder="CANCELLA" autocomplete="off" autocapitalize="characters"><button class="btn danger" id="sWipe" disabled>Azzera</button></div></div>
     </details>`);
-  const collect=()=>{ if($("#sUsda")) s.usdaKey=$("#sUsda").value.replace(/[\s"'`]/g,""); s.ghToken=$("#sGhTok").value.trim(); s.ghRepo=$("#sGhRepo").value.trim().replace(/^https?:\/\/github.com\//,"").replace(/\/$/,""); s.apiKey=$("#sKey").value.replace(/[\s"'`]/g,""); s.model=$("#sModel").value.trim()||"gemini-3.8-flash"; s.provider=$("#sProv").value; s.think=$("#sThink").value; s.allAI=$("#sAll").value==="1"; s.orKey=$("#sOrKey").value.replace(/[\s"'`]/g,""); s.orModel=$("#sOrModel").value.trim()||"z-ai/glm-5.3:free"; s.groqKey=$("#sGroqKey").value.replace(/[\s"'`]/g,""); s.groqModel=$("#sGroqModel").value.trim()||"openai/gpt-oss-120b";
+  const collect=()=>{ if($("#sUsda")) s.usdaKey=$("#sUsda").value.replace(/[\s"'`]/g,""); s.ghToken=$("#sGhTok").value.trim(); s.ghRepo=$("#sGhRepo").value.trim().replace(/^https?:\/\/github.com\//,"").replace(/\/$/,""); s.apiKey=$("#sKey").value.replace(/[\s"'`]/g,""); s.model=$("#sModel").value.trim()||"gemini-3.8-flash"; s.provider=$("#sProv").value; s.think=$("#sThink").value; s.allAI=$("#sAll").value==="1"; s.orKey=$("#sOrKey").value.replace(/[\s"'`]/g,""); s.orModel=$("#sOrModel").value.trim(); if(!/:free$/.test(s.orModel)||/kimi|moonshot/i.test(s.orModel)) s.orModel="z-ai/glm-5.3:free"; s.groqKey=$("#sGroqKey").value.replace(/[\s"'`]/g,""); s.groqModel=$("#sGroqModel").value.trim()||"openai/gpt-oss-120b";
     document.querySelectorAll("[data-inc]").forEach(i=>{ const v=parseFloat(i.value.replace(",",".")); if(v>0) s.inc[i.dataset.inc]=v; });
     document.querySelectorAll("[data-inclb]").forEach(i=>{ const v=parseFloat(i.value.replace(",",".")); if(v>0) s.incLb[i.dataset.inclb]=v; });
     s.defUnit=$("#sUnit").value;
@@ -3197,7 +3199,7 @@ async function mdAsk(date,text,onlyModel){
   if(st.settings.orKey){ const fl=await mdFreeModels(); const mm=st.settings.mealModel&&/:free$/.test(st.settings.mealModel)?[st.settings.mealModel,...fl]:fl; const r=await callOpenRouter(MD_RULES,prompt,null,null,{models:[...new Set(mm)].slice(0,3),temperature:0});
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by=r.by||mm[0]; return j; }catch(e){ errs.push("risposta non leggibile"); } }
     else { errs.push(r.err); if(r.offline) return {err:r.err}; } }
-  for(const f of aiOrder()){ const r=await f(MD_RULES,prompt);
+  for(const f of aiOrder().filter(f=>!(st.settings.orKey&&f===callOpenRouter))){ const r=await f(MD_RULES,prompt);
     if(r.out){ try{ const j=JSON.parse(r.out.replace(/^[\s\S]*?(\{)/,"$1").replace(/\}[^}]*$/,"}")); j._by="riserva: "+(r.by||f.name.replace("call","")); return j; }catch(e){ errs.push("risposta non leggibile"); continue; } }
     errs.push(r.err); if(r.offline) break; }
   return {err:errs.filter(Boolean).join("; ")||"nessuna chiave AI configurata"}; }
