@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "162";
+const APP_VERSION = "163";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3043,8 +3043,9 @@ Preparazioni mangiate in più volte (ragù, purè, shake, pollo cotto per più p
 - Quando l'utente descrive una preparazione intera mettila in "preparazioni_nuove" con gli ingredienti INTERI (quantità totali) e "peso_totale_g" (resa finale) se noto, altrimenti null. Se la mangia subito in parte, nel pasto aggiungi la porzione come alimento con "prep" (nome della preparazione) e "frazione" (quota dell'intera: "un quinto" = 0.2, 550 g su 1.100 g = 0.5). Per queste righe NON calcolare kcal e macro: li calcola l'app.
 - Se più avanti dice di averne mangiata un'altra parte, usa la preparazione aperta indicata nel contesto con "prep" e "frazione". Se indica i grammi ma la resa non è nota, chiedi il peso totale. Se comunica la resa, mettila in "preparazioni_aggiorna".
 Controlli (scrivili in "anomalie", brevi): quantità poco plausibili, possibili doppioni con pasti già registrati, pasti principali che sembrano mancare rispetto all'ora attuale, preparazione usata oltre il 100%, valori incoerenti.
+Schede: se un alimento corrisponde a una scheda dell'elenco, scrivi il suo nome ESATTO in "scheda" e la quantità in numeri in "g", "ml" o "pezzi" (converti tu cucchiai, fette, misurini, tazze). In quel caso kcal e macro li calcola l'app dalla scheda: puoi lasciarli 0. Solo se nessuna scheda corrisponde lascia "scheda" vuota e stima kcal e macro.
 Rispondi SOLO con JSON valido:
-{"capito":"una frase su cosa hai registrato o capito","domande":["…"],"pasti":[{"pasto":"Colazione","alimenti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}]}],"elimina":["nome pasto da togliere"],"rinomina":[["vecchio","nuovo"]],"preparazioni_nuove":[{"nome":"","ingredienti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}],"peso_totale_g":null}],"preparazioni_aggiorna":[{"nome":"","peso_totale_g":0}],"anomalie":["…"],"nota":"breve nota sulle stime o vuota"}
+{"capito":"una frase su cosa hai registrato o capito","domande":["…"],"pasti":[{"pasto":"Colazione","alimenti":[{"nome":"","quantita":"","scheda":"","g":null,"ml":null,"pezzi":null,"kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}]}],"elimina":["nome pasto da togliere"],"rinomina":[["vecchio","nuovo"]],"preparazioni_nuove":[{"nome":"","ingredienti":[{"nome":"","quantita":"","kcal":0,"p":0,"c":0,"f":0,"aff":"Media"}],"peso_totale_g":null}],"preparazioni_aggiorna":[{"nome":"","peso_totale_g":0}],"anomalie":["…"],"nota":"breve nota sulle stime o vuota"}
 Una riga da preparazione nel pasto: {"nome":"Ragù","quantita":"240 g","prep":"Ragù","frazione":0.12}
 "pasti" contiene solo i pasti nuovi o modificati, ciascuno completo. Lascia [] ciò che non serve.`;
 function mdDay(date){ (st.mealDays ||= {}); const d=st.mealDays[date] ||= {meals:[],chat:[],closed:false};
@@ -3078,9 +3079,33 @@ function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=[...d.meals].
     <tr><td>Target</td><td>${mdF(tk.kcal,0)}</td><td>${mdF(tk.p,0)}</td><td>${mdF(tk.c,0)}</td><td>${mdF(tk.g,0)}</td></tr>
     <tr>${cell("Mancanti","#E89AAE",1)}${K.map(miss).join("")}</tr>
     <tr><td>g/kg</td><td>—</td>${["p","c","g"].map(k=>cell((Math.round(A[k]/MD_KG*100)/100).toLocaleString("it-IT",{minimumFractionDigits:2}),MD_COL(r(k)))).join("")}</tr></table></div>`; }
-function mdRefs(text){ const sc=(food&&food.schede)||[]; const words=new Set(exKey(text).split(" ").filter(w=>w.length>=4)); const out=[];
+/* schede fisse (etichette verificate) + schede del diario: i conti li fa l'app, non l'AI */
+const MD_CARDS=[
+ {nome:"Nitro-Tech Whey Gold",alias:"whey; nutritech; nitrotech; proteine in polvere",per:"100 g",kcal:"382.35",proteine_g:"70.59",carboidrati_g:"8.82",grassi_g:"7.35",densita_g_ml:"0.3778",porzione:"1 misurino = 90 ml = 34 g",fonte:"etichetta"},
+ {nome:"Yogurt naturale locale",alias:"yogurt; yougurt; yogurt bianco",per:"100 g",kcal:"70",proteine_g:"4.75",carboidrati_g:"5.15",grassi_g:"3.65",densita_g_ml:"1.05",fonte:"etichetta"},
+ {nome:"Kellogg's Corn Flakes",alias:"corn flakes; cornflakes; cereali kellogg",per:"100 g",kcal:"371",proteine_g:"8",carboidrati_g:"81",grassi_g:"1",fonte:"etichetta"},
+ {nome:"Netto Pétales & Form' 3 cereali",alias:"netto; petales; 3 cereali; cereali netto; thiers",per:"100 g",kcal:"386",proteine_g:"8",carboidrati_g:"82",grassi_g:"2",fonte:"etichetta"},
+ {nome:"Burro d'arachidi",alias:"peanut butter; burro di arachidi; peanuts butter",per:"100 g",kcal:"600",proteine_g:"25",carboidrati_g:"20",grassi_g:"50",porzione:"1 cucchiaio = 16 g",fonte:"diario"},
+ {nome:"Pane in cassetta",alias:"pane quadrato; pancarré; pan carrè",per:"100 g",kcal:"265",proteine_g:"8.5",carboidrati_g:"49",grassi_g:"3.2",pezzo_g:"27",porzione:"1 fetta = 27 g",fonte:"diario"},
+ {nome:"Cacao amaro in polvere",alias:"cacao; cocoa; cacao powder",per:"100 g",kcal:"229",proteine_g:"19.6",carboidrati_g:"57.9",grassi_g:"13.7",densita_g_ml:"0.375",fonte:"banca dati"},
+ {nome:"Latte intero",alias:"latte; milk; whole milk",per:"100 ml",kcal:"61",proteine_g:"3.2",carboidrati_g:"4.8",grassi_g:"3.3",densita_g_ml:"1.03",fonte:"banca dati"},
+ {nome:"Banana",alias:"banana; banane",per:"100 g",kcal:"89",proteine_g:"1.1",carboidrati_g:"22.8",grassi_g:"0.3",densita_g_ml:"0.64",fonte:"banca dati"},
+ {nome:"Riso bianco crudo",alias:"riso; rice; riso crudo",per:"100 g",kcal:"360",proteine_g:"7.1",carboidrati_g:"80",grassi_g:"0.7",densita_g_ml:"0.8",fonte:"banca dati"},
+ {nome:"Uovo intero",alias:"uovo; uova; eggs",per:"1 pz",kcal:"72",proteine_g:"6.3",carboidrati_g:"0.35",grassi_g:"4.8",pezzo_g:"50",fonte:"banca dati"},
+ {nome:"Olio extravergine",alias:"olio; olio evo; olio d'oliva; oil",per:"100 g",kcal:"884",proteine_g:"0",carboidrati_g:"0",grassi_g:"100",densita_g_ml:"0.92",porzione:"1 cucchiaio = 13,5 g; 1 cucchiaino = 4,5 g",fonte:"banca dati"},
+ {nome:"Miele",alias:"miele; honey",per:"100 g",kcal:"304",proteine_g:"0.3",carboidrati_g:"82.4",grassi_g:"0",porzione:"1 cucchiaio = 21 g",fonte:"banca dati"}];
+const mdCards=()=>{ const seen=new Set(MD_CARDS.map(c=>exKey(c.nome))); return [...MD_CARDS,...(((typeof food!=="undefined"&&food&&food.schede)||[]).filter(s=>s.nome&&!seen.has(exKey(s.nome))))]; };
+const mdCardFind=n=>{ const k=exKey(n||""); if(!k) return null; return mdCards().find(c=>exKey(c.nome)===k)||null; };
+/* valori dalla scheda: per 100 g, 100 ml o 1 pezzo; converte con densità e peso del pezzo */
+function mdFromCard(c,f){ const g=fdNum(f.g), ml=fdNum(f.ml), pz=fdNum(f.pezzi), d=fdNum(c.densita_g_ml), pg=fdNum(c.pezzo_g); let k=null;
+  if(/1\s*pz/.test(c.per)){ const n=pz!=null?pz:(g!=null&&pg?g/pg:null); if(n!=null) k=n; }
+  else if(/ml/.test(c.per)){ const v=ml!=null?ml:(g!=null&&d?g/d:null); if(v!=null) k=v/100; }
+  else { const w=g!=null?g:(ml!=null&&d?ml*d:(pz!=null&&pg?pz*pg:null)); if(w!=null) k=w/100; }
+  if(k==null||!(k>=0)) return null;
+  return {kcal:fdNum(c.kcal)*k,p:fdNum(c.proteine_g)*k,c:fdNum(c.carboidrati_g)*k,g:fdNum(c.grassi_g)*k,aff:/etichetta/i.test(c.fonte||"")?"Alta":"Media",src:"scheda: "+c.nome}; }
+function mdRefs(text){ const sc=mdCards().slice(MD_CARDS.length); const words=new Set(exKey(text).split(" ").filter(w=>w.length>=4)); const out=[];
   sc.forEach(s=>{ const keys=exKey((s.nome||"")+" "+(s.alias||"").replace(/;/g," ")).split(" "); if(keys.some(w=>words.has(w))) out.push(s); });
-  return out.slice(0,40).map(s=>`${s.nome} | per ${s.per}: ${s.kcal} kcal, P ${s.proteine_g}, C ${s.carboidrati_g}, F ${s.grassi_g}${s.densita_g_ml?` | densità ${s.densita_g_ml} g/ml`:""}${s.pezzo_g?` | pezzo ${s.pezzo_g} g`:""}${s.porzione?` | porzione ${s.porzione}${s.porzione_g?` = ${s.porzione_g} g`:""}`:""}`).join("\n"); }
+  return [...MD_CARDS,...out.slice(0,40)].map(s=>`${s.nome} | per ${s.per}: ${s.kcal} kcal, P ${s.proteine_g}, C ${s.carboidrati_g}, F ${s.grassi_g}${s.densita_g_ml?` | densità ${s.densita_g_ml} g/ml`:""}${s.pezzo_g?` | pezzo ${s.pezzo_g} g`:""}${s.porzione?` | porzione ${s.porzione}${s.porzione_g?` = ${s.porzione_g} g`:""}`:""}`).join("\n"); }
 /* pasti: Claude Sonnet via OpenRouter (più preciso). L'id esatto lo prendo dall'elenco pubblico dei modelli. */
 async function mdSonnet(){ const s=st.settings; if(s.orMeal&&Date.now()-(s.orMealT||0)<7*864e5) return s.orMeal;
   try{ const r=await fetch("https://openrouter.ai/api/v1/models"); const j=await r.json();
@@ -3127,7 +3152,9 @@ function mdChecks(date){ const d=mdDay(date), w=[], seen={};
 function mdApply(date,j){ const d=mdDay(date), changed=[]; (d.undo ||= []).push(JSON.stringify(d.meals)); if(d.undo.length>15) d.undo.shift();
   (j.rinomina||[]).forEach(([a,b])=>{ const m=d.meals.find(x=>mdName(x.pasto).toLowerCase()===mdName(a).toLowerCase()); if(m&&b) m.pasto=mdName(b); });
   (j.elimina||[]).forEach(n=>{ d.meals=d.meals.filter(x=>mdName(x.pasto).toLowerCase()!==mdName(n).toLowerCase()); });
-  const nf=f=>({nome:String(f.nome||"").trim(),q:String(f.quantita||f.q||"").trim(),kcal:fdNum(f.kcal),p:fdNum(f.p),c:fdNum(f.c),g:fdNum(f.f??f.g),aff:f.aff||""});
+  const nf=f=>{ const o={nome:String(f.nome||"").trim(),q:String(f.quantita||f.q||"").trim(),kcal:fdNum(f.kcal),p:fdNum(f.p),c:fdNum(f.c),g:fdNum(f.f),aff:f.aff||"",src:"stima AI"};
+    const c=f.scheda&&mdCardFind(f.scheda); if(c){ const v=mdFromCard(c,f); if(v) Object.assign(o,v); else o.src="stima AI (scheda senza quantità)"; }
+    return o; };
   (j.preparazioni_nuove||[]).forEach(x=>{ const foods=(x.ingredienti||[]).map(nf).filter(f=>f.nome); if(!x.nome||!foods.length) return; (st.preps ||= []);
     const tot={kcal:mdSum(foods,"kcal"),p:mdSum(foods,"p"),c:mdSum(foods,"c"),g:mdSum(foods,"g")}, old=mdPrepFind(x.nome), peso=fdNum(x.peso_totale_g)||null;
     if(old&&old.creata===date){ Object.assign(old,{foods,tot,peso:peso||old.peso}); } else st.preps.push({id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nome:String(x.nome).trim(),foods,tot,peso,creata:date}); });
@@ -3140,7 +3167,7 @@ function mdApply(date,j){ const d=mdDay(date), changed=[]; (d.undo ||= []).push(
 let mdSaveT=null;
 function mdQueueSave(date){ const d=mdDay(date), T=mdTarget();
   st.foodQ=(st.foodQ||[]).filter(x=>!(x.date===date&&x.md));
-  const meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app"}))}; });
+  const meals=[...d.meals].sort((a,b)=>mdOrder(a)-mdOrder(b)).map(m=>{ const t=mdTot(m); return {pasto:mdName(m.pasto),desc:m.foods.map(f=>f.nome).join(", "),kcal:t.kcal,p:t.p,c:t.c,g:t.g,foods:m.foods.map(f=>({...f,src:"app · "+(f.src||"stima AI")}))}; });
   st.foodQ.push({md:true,dir:"alimentazione/",raw:"",date,meals,tot:null,complete:!!d.closed,replace:true,target:fdTargetCols(T),tgt:T,nota:"",at:Date.now()}); save();
   clearTimeout(mdSaveT); mdSaveT=setTimeout(async()=>{ const ok=await flushFoodQ(); if(ok) mdSaveChat(date).catch(()=>{}); const s=$("#mdSync"); if(s){ s.textContent=ok?"☁ Salvato su GitHub":`⏳ Non ancora su GitHub (${st.foodQErr||"motivo sconosciuto"}). Riprovo da solo.`; s.className=(ok?"mdok":"mdq")+" xs"; } if(ok) loadFood(true); },1500); }
 /* copia di sicurezza: i messaggi originali e le risposte del giorno in alimentazione/chat/AAAA-MM-GG.md (per ricostruire tutto anche dopo settimane) */
@@ -3170,7 +3197,7 @@ async function nbProcess(x){ const date=x.date, d=mdDay(date); d.chat.push({r:"u
   const j=await mdAsk(date,x.text);
   if(j.err){ x.html=`<p class="mdko">❌ Calcolo non riuscito (${esc(j.err)}). La nota è salvata: tocca "Ricalcola" o la compilo dopo.</p>`; x.done=false; save(); return; }
   const changed=mdApply(date,j), qs=(j.domande||[]).filter(Boolean), bad=changed.flatMap(m=>m.foods.filter(mdBad).map(f=>f.nome));
-  const what=m=>`<b>${esc(mdName(m.pasto))}</b>: ${m.foods.map(f=>`${esc(f.nome)} ${esc(f.q||"")} (${mdF(f.kcal,0)} kcal)`).join(" · ")} — <b>${mdF(mdTot(m).kcal,0)} kcal</b>`;
+  const what=m=>`<b>${esc(mdName(m.pasto))}</b>: ${m.foods.map(f=>`${esc(f.nome)} ${esc(f.q||"")} (${mdF(f.kcal,0)} kcal, ${f.prep?"dalla preparazione":/^scheda/.test(f.src||"")?"📇 scheda":"⚠ stima"})`).join(" · ")} — <b>${mdF(mdTot(m).kcal,0)} kcal</b>`;
   const esito=changed.length?`<p class="mdok">✅ Registrato</p><p>${changed.map(what).join("<br>")}</p>`
     :(j.elimina||[]).length?`<p class="mdok">✅ Tolto dal diario: ${esc((j.elimina||[]).join(", "))}</p>`
     :qs.length?`<p class="mdq">❓ NON ancora registrato: rispondi con una nuova nota.</p>`:`<p class="mdko">❌ Niente registrato da questa nota.</p>`;
