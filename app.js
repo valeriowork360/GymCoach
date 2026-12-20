@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "175";
+const APP_VERSION = "176";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3044,6 +3044,7 @@ Riferimenti fissi:
 - Yogurt dell'utente (naturale locale): per 100 g 70 kcal, P 4,75, C 5,15, F 3,65.
 - Cereali dell'utente: Netto Corn flakes (per 100 g 385 kcal, P 8, C 84, F 1,1) e Netto Pétales 3 cereali (per 100 g 386 kcal, P 8, C 82, F 2). "Cereali mix" = metà Netto Corn flakes e metà Netto 3 cereali (due righe). I Kellogg's Corn Flakes solo se li nomina esplicitamente.
 - Burro d'arachidi: 6 kcal/g, P 0,25, C 0,2, F 0,5 per g; 1 cucchiaio ≈ 16 g. Pane quadrato ≈ 27 g a fetta.
+- Shake e polveri: se l'utente non scrive il liquido è acqua (0 kcal); non chiederlo. Il latte c'è solo se lo scrive.
 - Cacao amaro in polvere ≈ 0,375 g/ml. Banana edibile in volume ≈ 0,64 g/ml.
 Preparazioni mangiate in più volte (ragù, purè, shake, pollo cotto per più pasti…):
 - Quando l'utente descrive una preparazione intera mettila in "preparazioni_nuove" con gli ingredienti INTERI (quantità totali) e "peso_totale_g" (resa finale) se noto, altrimenti null. Se la mangia subito in parte, nel pasto aggiungi la porzione come alimento con "prep" (nome della preparazione) e "frazione" (quota dell'intera: "un quinto" = 0.2, 550 g su 1.100 g = 0.5). Per queste righe NON calcolare kcal e macro: li calcola l'app.
