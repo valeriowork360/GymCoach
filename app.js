@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "187";
+const APP_VERSION = "188";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -397,7 +397,10 @@ function introExercise(){
   const p=lastPerf(id), g=suggested(id), mode=modeOf(id), xn=(st.exNotes||{})[id];
   const conv=(v,u)=>u==="lb"?`${kgTxt(v)} lb <span class="muted">(${r1(v*LB)} kg)</span>`:`${kgTxt(v)} kg <span class="muted">(${r1(v/LB)} lb)</span>`;
   let t=`<div class="ih">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)} <span class="muted">· ${n}×${lo}–${hi}</span></div>`;
-  t+=`<div class="ok"><b class="okb">Carico: ${g?conv(g.v,g.u):"—"}</b></div>`;
+  const aj=adjOf(st.cur.exIdx);
+  if(g && (aj.r>1||aj.cw)){ const pk=Math.round((g.v*aj.r+fromKg(aj.cw,g.u))*10)/10;
+    t+=`<div class="ok"><b class="okb">Carico: ${wTxt(pk,g.u)} sul pacco</b> <span class="muted">· ${aj.r>1?`carrucola ${aj.r}:1`:""}${aj.cw?` attacco ${kgTxt(aj.cw)} kg`:""} = ${wTxt(g.v,g.u)} reali</span></div>`; }
+  else t+=`<div class="ok"><b class="okb">Carico: ${g?conv(g.v,g.u):"—"}</b></div>`;
   const done=workSets(st.cur.exIdx);
   if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
     t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
@@ -745,11 +748,15 @@ function restoreSugg(id){
   const ps=st.cur.prevSugg;
   if(ps && id in ps){ if(ps[id]==null) delete st.sugg[id]; else st.sugg[id]=ps[id]; delete ps[id]; }
 }
+/* carrucola/attacco dell'ultima volta: riattivati quando si entra nell'esercizio, così il carico proposto è il numero sul pacco */
+function autoAdj(k){ if(!st.cur||setsOf(k).length||((st.cur.rat||{})[k])||((st.cur.cw||{})[k])||((st.cur.adjSeen||{})[k])) return;
+  (st.cur.adjSeen ||= {})[k]=1; const it=curList()[k]; if(!it) return; const lp=lastPerf(it[0]); if(!lp) return;
+  const s=(lp.sets||[]).find(x=>x.rp>1||x.cw>0); if(s) setAdj(k,s.rp||1,s.cw||0); }
 function goEx(k,auto){
   const list=curList();
   if(k<0) return bot("Sei già al primo esercizio.");
   if(k>=list.length) return bot("Era l'ultimo esercizio. Tocca <b>Fine sessione</b> per archiviare.");
-  st.cur.exIdx=k; st.cur.vid=0; st.cur.pending=null; save(); if(pickW) setPickW(false);
+  st.cur.exIdx=k; st.cur.vid=0; st.cur.pending=null; autoAdj(k); save(); if(pickW) setPickW(false);
   drawVideo(); drawExbar(); drawTop(); introExercise(); drawChips();
   showVideosTop();
 }
