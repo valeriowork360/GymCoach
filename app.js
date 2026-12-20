@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "178";
+const APP_VERSION = "179";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -481,6 +481,7 @@ function logDrop(pairs,text){
   const guess=sg&&sg.kg ? (Math.abs(v0*0.4536-sg.kg)<Math.abs(v0-sg.kg)?"lb":"kg") : null;   // unità più vicina al carico consigliato
   const u=pairs.find(x=>x.unit)?.unit || (lbTxt?"lb":kgTxt0?"kg":(guess||lu||prefUnit()));
   const rm=text.match(/\brir\s*(\d(?:[.,]5)?)|(\d(?:[.,]5)?)\s*rir\b|@\s*(\d)/i); const rir=rm?+(rm[1]||rm[2]||rm[3]).replace(",","."):(FAIL_RE.test(text)?0:0);
+  { const ei=extraIdx(); if(ei!=null && ei!==st.cur.exIdx && !logDrop.__in){ logDrop.__in=true; try{ withEx(ei,()=>logDrop(pairs,text)); }finally{ logDrop.__in=false; } st.cur.nextExtra=false; save(); drawExbar(); drawTop(); drawChips(); return; } }
   const drop=pairs.map(x=>({kg:toKg(x.kg,u),...(u==="lb"?{v:x.kg}:{}),reps:x.reps}));
   const tot=drop.reduce((a,d)=>a+d.reps,0);
   const i=st.cur.exIdx, sets=setsOf(i), n=item()[1], ws=workSets(i), extra=ws.length>=n;
@@ -503,6 +504,7 @@ async function onSend(text){
 
   // comandi
   if(/^(annulla|cancella)( ultima)?( serie)?$/.test(t)) return undoSet();
+  if(/^(sposta|metti|muovi)\b/.test(t)&&/(precedente|prima|successiv|dopo)/.test(t)) return moveLastSet(t);
   if(/^(salta|prossimo|successivo|avanti|next)( esercizio)?$/.test(t)) return goEx(st.cur.exIdx+1);
   if(/^(indietro|precedente)( esercizio)?$/.test(t)) return goEx(st.cur.exIdx-1);
   if(/^(fine|termina|finito|chiudi)( la)?( sessione| allenamento)?$/.test(t)) return finishSession();
@@ -571,6 +573,21 @@ function localFallback(text){
   return false;
 }
 
+/* sposta l'ultima serie registrata (la più recente di tutta la seduta) sull'esercizio precedente o successivo;
+   "come seconda serie" / "serie 2" sceglie la posizione; le serie oltre quelle previste diventano extra */
+function renumExtra(i){ const it=curList()[i]; if(!it) return; const n=it[1]; let k=0; setsOf(i).forEach(x=>{ if(x.tipo&&x.tipo!=="extra"&&x.extra) return; if(k<n){ delete x.extra; } else x.extra=true; k++; }); }
+function moveLastSet(t){
+  let src=-1, si=-1, tt=-1; curList().forEach((_,i)=>setsOf(i).forEach((x,j)=>{ const ts=x.t||0; if(ts>=tt){ tt=ts; src=i; si=j; } }));
+  if(src<0) return bot("Non trovo nessuna serie da spostare.");
+  const dst=/(successiv|dopo)/.test(t)?src+1:src-1; if(!curList()[dst]) return bot("Non c'è un esercizio "+(dst<src?"precedente":"successivo")+" a cui spostarla.");
+  const ord={prima:1,primo:1,seconda:2,secondo:2,terza:3,terzo:3,quarta:4,quarto:4,quinta:5,quinto:5};
+  const m=t.match(/(?:come|in|posizione|serie)\s*(?:la\s*)?(\d+|prima|primo|seconda|secondo|terza|terzo|quarta|quarto|quinta|quinto)\b/)||t.match(/\b(\d+)\s*[aª°]?\s*serie/);
+  const pos=m?(+m[1]||ord[m[1]]):null;
+  const set=setsOf(src).splice(si,1)[0], to=setsOf(dst); to.splice(pos?Math.min(Math.max(pos-1,0),to.length):to.length,0,set);
+  renumExtra(src); renumExtra(dst); st.cur.nextExtra=false; st.cur.pending=null; save(); drawExbar(); drawTop(); drawChips();
+  const nm=i=>EX[curList()[i][0]].n;
+  bot(`↪ Spostata da <b>${esc(nm(src))}</b> a <b>${esc(nm(dst))}</b>${pos?` come serie ${pos}`:""}.<br>${esc(nm(dst))} ora: ${to.map((x,k)=>`${k+1}) ${esc(setTxt(x))}${x.extra?" · extra":""}`).join("<br>")}`);
+  syncNow(true); }
 /* esegue fn come se l'esercizio corrente fosse quello in posizione i (serve per le serie extra sull'esercizio precedente) */
 function withEx(i,fn){ if(i==null||i===st.cur.exIdx) return fn(); const keep=st.cur.exIdx; st.cur.exIdx=i; try{ return fn(); } finally{ st.cur.exIdx=keep; } }
 const extraIdx = () => st.cur && st.cur.nextExtra && typeof st.cur.nextExtra==="object" ? st.cur.nextExtra.i : null;
