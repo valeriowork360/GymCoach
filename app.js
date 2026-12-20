@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "183";
+const APP_VERSION = "184";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -396,39 +396,15 @@ function introExercise(){
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
   const p=lastPerf(id), g=suggested(id), mode=modeOf(id), xn=(st.exNotes||{})[id];
   const conv=(v,u)=>u==="lb"?`${kgTxt(v)} lb <span class="muted">(${r1(v*LB)} kg)</span>`:`${kgTxt(v)} kg <span class="muted">(${r1(v/LB)} lb)</span>`;
-  let t=`<div class="ih">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)}</div>`;
-  if(e.s) t+=`<div class="muted">${esc(e.s)}</div>`;
-  if(lo>8||hi>12) t+=`<div class="iw">⚠ TARGET: ${lo}–${hi} RIPETIZIONI</div><div class="iw2">Range più alto dello standard 8–12</div>`;
-  if(e.note) t+=`<div class="down" style="margin-top:4px">⚠ ${esc(e.note)}</div>`;
-  // oggi
-  t+=`<div class="is ok">Oggi — proposta</div>`;
-  t+= g ? `<div class="ok"><b class="okb">Carico consigliato: ${conv(g.v,g.u)} ${mode}.</b></div>${g.rule?`<div class="muted">${md(g.rule.txt)}</div>`:""}`
-        : `<div>${p||xn?"Scegli il carico in base all'ultima volta"+(xn&&xn.ref?" e alla nota qui sotto":"")+".":`Prima volta: un carico con cui arrivi a ~${Math.round((lo+hi)/2)} rip lasciandone 2–3 in canna.`} <span class="muted">Carico ${mode}.</span></div>`;
+  let t=`<div class="ih">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)} <span class="muted">· ${n}×${lo}–${hi}</span></div>`;
+  t+=`<div class="ok"><b class="okb">Carico: ${g?conv(g.v,g.u):"—"}</b></div>`;
   const done=workSets(st.cur.exIdx);
-  t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th><th>Rec.</th></tr>${Array.from({length:n},(_,k)=>{ const d=done[k];
-    return d ? `<tr class="done"><td>${k+1} ✓</td><td>${esc(setW(d))}</td><td>${d.reps??"?"}</td><td>${d.rir??"?"}</td><td>${restTxt(rest)}</td></tr>`
-             : `<tr><td>${k+1}</td><td>${g?(k===0?wTxt(g.v,g.u):"da confermare"):"—"}</td><td>${lo}–${hi}</td><td>${RIR_MIN}–${RIR_MAX}</td><td>${restTxt(rest)}</td></tr>`; }).join("")}</table>`;
-  // storico: ultima seduta + seduta migliore
-  if(p){ t+=perfTableHtml(p,`Storico — ${dateTxt(p.date)}${p.session?` · ${esc(p.session)}`:""}`);
-    const b=bestPerf(id);
-    if(b && b.date!==p.date) t+=perfTableHtml(b,`🏆 Seduta migliore — ${dateTxt(b.date)}${b.session?` · ${esc(b.session)}`:""}`,`Miglior serie: ${esc(setWB(b.top))} × ${b.top.reps}${b.top.rir!=null?` @${rirTxt(b.top.rir)}`:""} · massimale stimato ${kgTxt(Math.round(b.e*10)/10)} kg`);
-    else if(b) t+=`<div class="muted">🏆 L'ultima seduta è anche la migliore di sempre su questo esercizio.</div>`;
+  if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
+    t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
+    if(b && !same) t+=perfTableHtml(b,`🏆 Sessione migliore — ${dateTxt(b.date)}`);
   }
-  if(xn && xn.ref) t+=`<div class="note">📌 ${esc(xn.ref)} <span class="muted">(${esc(xn.agg||"")})</span></div>`;
-  // riscaldamento (solo proposto, non registrato)
-  if(g && !done.length && st.cur.exIdx===firstOfMuscle(st.cur.exIdx)){
-    const inc=(g.u==="lb"?st.settings.incLb:st.settings.inc)[e.eq||"machine"]||(g.u==="lb"?5:2.5);
-    const w=Math.max(inc,Math.round(g.v*0.55/inc)*inc);
-    t+=`<div class="is">Riscaldamento</div><div>Una serie leggera: <b>${wTxt(w,g.u)} × 10</b> <span class="muted">(non va registrata)</span></div>`;
-  }
-  // tecnica
-  const cue=(xn&&xn.cue?xn.cue:e.cue)||"";
-  const parts=cue.split(/\s+·\s+|(?<=[.!])\s+(?=[A-ZÀ-Ú"«])/).map(x=>x.trim().replace(/\.$/,"")).filter(Boolean);
-  if(parts.length) t+=`<div class="is">Tecnica</div><ul>${parts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
-  // azione
   const qw=quickWeights(id);
-  if(setsOf(st.cur.exIdx).length) t+=exSummary(st.cur.exIdx,id).replace("Riepilogo —","Già registrate —")+`<div style="margin-top:6px"><b>${done.length>=n?`Tutte le ${n} serie sono registrate.`:`Ora: serie ${done.length+1} di ${n}.`}</b>${done.length<n&&qw?" Tocca il carico usato:":""}</div>`;
-  else t+=`<div style="margin-top:6px"><b>Prima serie: ${g?wTxt(g.v,g.u)+", ":""}${lo}–${hi} rip, RIR ${RIR_MIN}–${RIR_MAX}.</b> ${qw?"Tocca il carico usato oppure dimmi il risultato:":"Dimmi il risultato (es. <i>20 kg 11 rip RIR 2</i>)."}</div>`;
+  if(setsOf(st.cur.exIdx).length) t+=`<div style="margin-top:6px"><b>${done.length>=n?"✓ Fatto":`Serie ${done.length+1}/${n}`}</b></div>`;
   if(qw) t+=qw;
   bot(t,"intro");
 }
@@ -489,10 +465,10 @@ function logDrop(pairs,text){
   const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(extra?{extra:true}:{})};
   sets.push(set); save();
   const pd=prevDrop(item()[0]), cmp=pd?(()=>{ const a=setVol(set), b=setVol(pd.s), dv=Math.round((a-b)*10)/10; return `<br><span class="muted">Ultimo drop set (${dateTxt(pd.date)}): ${esc(dropTxt(pd.s))} → lavoro ${dv>=0?"+":""}${kgTxt(dv)} kg.</span>`; })():"";
-  bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${cmp}<br><span class="muted">Conta come una serie. Il carico consigliato per la prossima volta resta basato sulle serie normali.</span>`);
+  bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${cmp}`);
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${wTxt(nt.u==="lb"?nt.v:nt.kg,nt.u||"kg")}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest); }
   else startTimer(rest);
   drawExbar(); drawTop(); drawChips();
@@ -630,20 +606,19 @@ function logSet(p){
   { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }   // carrucola / attacco: il numero sul pacco diventa carico reale
   sets.push(set); st.cur.undone=[]; save(); if((st.cur.lineQ||[]).length) setTimeout(()=>{ if(st.cur&&!st.cur.pending) runLineQ(); },0);
   const c=coachSet(it,set), num=ws.length+1, conv=u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(set.kg*10)/10)} kg)</span>`:"";
-  let txt = extra ? `Serie extra su <b>${esc(EX[id].n)}</b> registrata: ${setW(set)} × ${set.reps}, RIR ${rirTxt(set.rir)} <span class="muted">(non conta nelle serie allenanti)</span>.`
-                  : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b> <span class="muted">${modeOf(id)}</span>${conv}, RIR ${rirTxt(set.rir)}.${set.note?` <span class="muted">📝 ${esc(set.note)}</span>`:""}<br>${c.why}`;
+  let txt = extra ? `Extra: <b>${setW(set)} × ${set.reps}</b>, RIR ${rirTxt(set.rir)}.`
+                  : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b>, RIR ${rirTxt(set.rir)}.${set.note?` 📝 ${esc(set.note)}`:""}`;
   const lastOfEx = !extra && num>=n;
   if(!extra && !lastOfEx){
     if(c.v==="ok"||c.v==="near") txt+=` Serie ${num+1}: <b>resta a ${wTxt(val,u)}</b>${c.v==="near"?" e fermati prima":""}.`;
     else if(c.w!=null) txt+=` Serie ${num+1}: <b>${c.v==="heavy"?"scendi":"sali"} a ${wTxt(c.w,u)}</b>.`;
-    txt+=`<br>Recupero ${restTxt(rest)}.`;
     txt+=quickWeights(id, c.v==="ok"||c.w==null?val:c.w, u);
   }
   const pr=prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`<b>${esc(EX[id].n)} completato.</b> ${md(nt.txt)}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${wTxt(nt.u==="lb"?nt.v:nt.kg,nt.u||"kg")}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
   } else startTimer(rest);   // recupero anche dopo una serie extra
   drawExbar(); drawChips();
@@ -1770,22 +1745,24 @@ function setAdj(k,r,cw){ (st.cur.rat ||= {}); (st.cur.cw ||= {}); if(r>1) st.cur
   if(st.cur.prevSugg && id in st.cur.prevSugg){ const nt=nextTime(it,setsOf(k),(perfsOf(id)[0]||{}).sets); if(nt) st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; }
   save(); }
 function setRatio(k,r){ setAdj(k,r,adjOf(k).cw); }
-function openList(edit){
+function openList(edit,flash){
   if(!st.cur){ openSheet("Esercizi","<p class='muted'>Inizia una sessione per vedere l'elenco.</p>"); return; }
   const list=curList();
   const setRow=(k,x,j,lab)=>{ const ed=edit&&edit.k===k&&edit.j===j;
     if(ed&&x.sec==null){ const u=unitOf(x), val=x.pv!=null?x.pv:valOf(x);
       return `<div class="lset ed"><span class="sl">${lab}</span><label>${x.pv!=null?"Pacco":"Carico"}<input class="inp" inputmode="decimal" id="eV" value="${kgTxt(val)}"></label><select class="inp" id="eU"><option ${u==="kg"?"selected":""}>kg</option><option ${u==="lb"?"selected":""}>lb</option></select><label>Rip.<input class="inp" inputmode="numeric" id="eR" value="${x.reps??""}"></label><label>RIR<input class="inp" inputmode="decimal" id="eI" value="${x.rir??""}"></label><button type="button" class="btn acc sm" data-esave="${k}|${j}">Salva</button><button type="button" class="btn sm" data-ecancel>✕</button></div>`; }
-    return `<div class="lset ${x.extra?"xr":""}"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div>`; };
-  openSheet(st.cur.session+" · esercizi", list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
+    return `<div class="lset ${x.extra?"xr":""}"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div><div class="delq" id="dq${k}_${j}" hidden><span style="flex:1">Cancellare <b>${esc(setTxt(x))}</b> da ${esc(EX[curList()[k][0]].n)}?</span><button type="button" class="btn danger sm" data-dely="${k}|${j}">🗑 Sì</button><button type="button" class="btn sm" data-deln="${k}|${j}">No</button></div>`; };
+  const fl=flash?`<div class="flash" id="flash"><span style="flex:1">${flash.txt}</span>${flash.undo?` <button type="button" class="btn sm" id="flUndo">↶ Annulla</button>`:""}</div>`:"";
+  openSheet(st.cur.session+" · esercizi", fl+list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
     let n=0;
     return `<div class="liw"><button class="li ${k===st.cur.exIdx?"cur":""} ${full?"done":""}" data-k="${k}"><span class="i">${full?"✓":k+1}</span><span class="nm">${esc(EX[x[0]].n)}</span><span class="rx">${d}/${x[1]} · ${tm?holdTxt(x):`${x[2]}–${x[3]}`}${x[0]!==origId(k)?" · 🔁":""}</span></button>
       <div class="lsets">${ss.map((y,j)=>setRow(k,y,j,y.extra?"extra":String(++n))).join("")}<div class="lacts"><button type="button" class="vchip" data-swk="${k}">🔁 Cambia esercizio${ss.length?" (tiene le serie)":""}</button>${isAddedIdx(k)&&!ss.length?`<button type="button" class="vchip" data-rmk="${k}">✕ Togli</button>`:""}${!tm&&(rr>1||!["db","bb","bw","smith","plate"].includes(EX[x[0]].eq||"machine"))?`<button type="button" class="vchip rat ${rr>1?"on":""}" data-rat="${k}">⚙ Carrucola ${rr>1?rr+":1 · carico ÷"+rr:"1:1"}</button><button type="button" class="vchip rat ${adjOf(k).cw?"on":""}" data-cw="${k}">⬇ Attacco ${adjOf(k).cw?"−"+kgTxt(adjOf(k).cw)+" kg":"0"}</button>`:""}${!tm&&!["db","bb","bw"].includes(EX[x[0]].eq||"machine")?`<button type="button" class="vchip rat ${gymF(x[0])!==1?"on":""}" data-gym="${k}">🏋 Palestra ${gymF(x[0])!==1?"×"+kgTxt(gymF(x[0])):"solita"}</button>`:""}</div><div class="cwbox" id="cwBox${k}"></div></div></div>`; }).join("")
-    +`<button class="btn wide" id="addFromList" style="margin:10px 0">➕ Aggiungi esercizio</button><p class="muted xs">⚙ Carrucola 2:1: se il cavo passa da una carrucola mobile, il carico reale è metà del numero sul pacco. ⬇ Attacco: quanti kg di pacco servono per tenere ferma la barra appesa; nei cavi tirati verso il basso la barra aiuta e va sottratta. Valgono per le serie di questo esercizio in questa sessione, anche quelle già registrate.</p><button class="btn danger wide" id="endFromList">🏁 Fine sessione</button>`);
+    +`<button class="btn wide" id="addFromList" style="margin:10px 0">➕ Aggiungi esercizio</button><button class="btn danger wide" id="endFromList">🏁 Fine sessione</button>`);
   const B=$("#sheetBody"), refresh=()=>{ save(); drawExbar(); drawTop(); drawChips(); };
   B.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ closeSheet(); goEx(+b.dataset.k); });
   $("#addFromList").onclick=()=>openAddEx();
-  B.querySelectorAll("[data-rmk]").forEach(b=>b.onclick=()=>{ removeAddedEx(+b.dataset.rmk); refresh(); openList(); });
+  B.querySelectorAll("[data-rmk]").forEach(b=>b.onclick=()=>{ if(!b.dataset.armed){ b.dataset.armed=1; b.textContent="Tocca ancora per togliere "+EX[curList()[+b.dataset.rmk][0]].n; b.classList.add("arm"); return; }
+    const nm=EX[curList()[+b.dataset.rmk][0]].n; removeAddedEx(+b.dataset.rmk); refresh(); sys(`✕ Tolto dalla sessione: ${nm}.`); openList(null,{txt:`✕ Tolto dalla sessione: <b>${esc(nm)}</b>`}); });
   B.querySelectorAll("[data-swk]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.swk; closeSheet(); if(st.cur.exIdx!==k) goEx(k); openSwap(); });
   B.querySelectorAll("[data-cw]").forEach(b=>b.onclick=()=>{ const k=+b.dataset.cw, box=$("#cwBox"+k);
     box.innerHTML=`<div class="lset ed"><label>kg di pacco per tenere ferma la barra<input class="inp" inputmode="decimal" id="cwV" value="${adjOf(k).cw||""}" placeholder="es. 10"></label><button type="button" class="btn acc sm" id="cwOk">Salva</button><button type="button" class="btn sm" id="cwNo">✕</button></div>`;
@@ -1817,9 +1794,14 @@ function openList(edit){
     if(rp||cw0||(x.gf&&x.gf!==1)) adjustSet(x,rp||1,cw0);
     x.reps=r; x.rir=ri; if(ri!=null&&ri%1) x.rt=`${Math.floor(ri)}–${Math.ceil(ri)}`; else delete x.rt;
     refresh(); sys(`✏️ Serie modificata — ${EX[curList()[k][0]].n}: ${setTxt(x)}.`); openList(); });
-  B.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ if(!b.dataset.armed){ b.dataset.armed=1; b.textContent="Elimina?"; b.classList.add("arm"); return; }
-    const [k,j]=b.dataset.del.split("|").map(Number), x=setsOf(k)[j]; if(!x) return; setsOf(k).splice(j,1);
-    refresh(); sys(`🗑 Serie cancellata — ${EX[curList()[k][0]].n}: ${setTxt(x)}.`); openList(); });
+  const q=(k,j)=>$("#dq"+k+"_"+j);
+  B.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ B.querySelectorAll(".delq").forEach(z=>z.hidden=true); const [k,j]=b.dataset.del.split("|"); const z=q(k,j); z.hidden=false; z.scrollIntoView({block:"nearest"}); });
+  B.querySelectorAll("[data-deln]").forEach(b=>b.onclick=()=>{ const [k,j]=b.dataset.deln.split("|"); q(k,j).hidden=true; });
+  B.querySelectorAll("[data-dely]").forEach(b=>b.onclick=()=>{
+    const [k,j]=b.dataset.dely.split("|").map(Number), x=setsOf(k)[j]; if(!x) return; setsOf(k).splice(j,1); renumExtra(k);
+    const nm=EX[curList()[k][0]].n; refresh(); sys(`🗑 Serie cancellata — ${nm}: ${setTxt(x)}.`);
+    openList(null,{txt:`🗑 Cancellata da <b>${esc(nm)}</b>: ${esc(setTxt(x))}`,undo:()=>{ setsOf(k).splice(j,0,x); renumExtra(k); refresh(); sys(`↶ Ripristinata — ${nm}: ${setTxt(x)}.`); openList(null,{txt:`↶ Ripristinata su <b>${esc(nm)}</b>: ${esc(setTxt(x))}`}); }}); });
+  if(flash&&flash.undo) $("#flUndo").onclick=flash.undo;
   $("#endFromList").onclick=()=>{ closeSheet(); finishSession(); };
 }
 $("#btnList").onclick=openList;
