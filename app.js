@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "188";
+const APP_VERSION = "189";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -471,7 +471,7 @@ function logDrop(pairs,text){
   bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${cmp}`);
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${wTxt(nt.u==="lb"?nt.v:nt.kg,nt.u||"kg")}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; { const nv=nt.u==="lb"?nt.v:nt.kg, nu=nt.u||"kg", aj=adjOf(st.cur.exIdx); bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${aj.r>1||aj.cw?`${wTxt(Math.round((nv*aj.r+fromKg(aj.cw,nu))*10)/10,nu)} sul pacco (${aj.r>1?`carrucola ${aj.r}:1`:`attacco ${kgTxt(aj.cw)} kg`})`:wTxt(nv,nu)}`); } }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest); }
   else startTimer(rest);
   drawExbar(); drawTop(); drawChips();
@@ -635,7 +635,7 @@ function logSet(p){
   bot(txt+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${wTxt(nt.u==="lb"?nt.v:nt.kg,nt.u||"kg")}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; { const nv=nt.u==="lb"?nt.v:nt.kg, nu=nt.u||"kg", aj=adjOf(st.cur.exIdx); bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${aj.r>1||aj.cw?`${wTxt(Math.round((nv*aj.r+fromKg(aj.cw,nu))*10)/10,nu)} sul pacco (${aj.r>1?`carrucola ${aj.r}:1`:`attacco ${kgTxt(aj.cw)} kg`})`:wTxt(nv,nu)}`); } }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
   } else startTimer(rest);   // recupero anche dopo una serie extra
   drawExbar(); drawChips();
