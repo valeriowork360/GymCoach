@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "189";
+const APP_VERSION = "190";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -872,7 +872,7 @@ ${allExLastTxt()}`;
 async function callGemini(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.apiKey; if(!key) return {err:"manca la chiave Gemini"};
   const models=[...new Set([...(opt.models||[]),"gemini-4-hydrogen",st.settings.model||"gemini-3.8-flash",...(st.settings.gemFound||[]),"gemini-3.8-flash","gemini-flash-latest","gemini-3.6-flash","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite"])];
-  let err="", retried=false, listed=false;
+  let err="", retried=false, listed=false; const why=[]; const note=(m,t)=>{ why.push(m+": "+t); };
   /* se nessun nome è valido chiedo a Google l'elenco dei modelli disponibili per questa chiave e uso i "flash" */
   const discover=async()=>{ if(listed) return; listed=true; try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`); if(!r.ok) return;
       const j=await r.json(); const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes("generateContent")).map(m=>m.name.replace(/^models\//,"")).filter(n=>/flash|hydrogen/.test(n)&&!/image|tts|audio|live|embed/.test(n));
@@ -890,13 +890,13 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,{
         method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
         body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[...(img?[{inlineData:{mimeType:img.mime,data:img.data}}]:[]),{text:prompt}]}],generationConfig:gc})});
-      if(r.status===404){ clearTimeout(to); err=err||"modello Gemini non trovato"; if(model===models[models.length-1]) await discover(); continue; }
-      if(r.status===429){ clearTimeout(to); err=`quota gratuita di Gemini esaurita (${model}${models.indexOf(model)<models.length-1?", provo il modello successivo":""})`; continue; }
+      if(r.status===404){ clearTimeout(to); note(model,"non esiste"); err=err||"modello Gemini non trovato"; if(model===models[models.length-1]) await discover(); continue; }
+      if(r.status===429){ clearTimeout(to); note(model,"quota esaurita (429)"); err=`quota gratuita di Gemini esaurita (${model}${models.indexOf(model)<models.length-1?", provo il modello successivo":""})`; continue; }
       if(r.status===400||r.status===401||r.status===403){ clearTimeout(to); const j=await r.json().catch(()=>({})); const m=(j.error&&j.error.message)||"";
         if(think && r.status===400 && /think/i.test(m)){ levels=levels.slice(1); models.splice(models.indexOf(model)+1,0,model); continue; }
-        return {err:/API key/i.test(m)?"chiave Gemini non valida":"Gemini: "+(m||r.status)}; }
-      if(r.status>=500){ clearTimeout(to); err="i server di Gemini sono sovraccarichi"; if(!retried){ retried=true; await new Promise(z=>setTimeout(z,1500)); models.splice(models.indexOf(model)+1,0,model); } continue; }
-      if(!r.ok){ clearTimeout(to); err="Gemini: errore "+r.status; continue; }
+        if(/API key/i.test(m)) return {err:"chiave Gemini non valida"}; note(model,`errore ${r.status} ${m.slice(0,80)}`); err="Gemini: "+(m||r.status); continue; }
+      if(r.status>=500){ clearTimeout(to); note(model,"server sovraccarico ("+r.status+")"); err="i server di Gemini sono sovraccarichi"; if(!retried){ retried=true; await new Promise(z=>setTimeout(z,1500)); models.splice(models.indexOf(model)+1,0,model); } continue; }
+      if(!r.ok){ clearTimeout(to); note(model,"errore "+r.status); err="Gemini: errore "+r.status; continue; }
       // lettura dello stream (Server-Sent Events): il testo compare man mano
       const rd=r.body.getReader(), dec=new TextDecoder(); let buf="", block="", raw="";
       for(;;){
@@ -916,15 +916,15 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
       if(!got && /^\s*[\[{]/.test(raw)){ try{ [].concat(JSON.parse(raw)).forEach(j=>{ for(const p of ((j.candidates||[])[0]?.content?.parts||[])) if(p.text&&!p.thought) got+=p.text; }); }catch(e){} }
       clearTimeout(to);
       if(got) return {out:got,by:model};
-      err=err||"Gemini: risposta vuota";
+      note(model,"risposta vuota"); err=err||"Gemini: risposta vuota";
     }catch(e){
       if(got) return {out:got,by:model,partial:true};
       if(navigator.onLine===false) return {err:"nessuna connessione",offline:true};
-      err = e.name==="AbortError" ? "Gemini non ha risposto in tempo" : `errore di rete con Gemini (${e.message||e.name})`;
+      err = e.name==="AbortError" ? "Gemini non ha risposto in tempo" : `errore di rete con Gemini (${e.message||e.name})`; note(model,err);
       if(!retried){ retried=true; await new Promise(z=>setTimeout(z,1200)); models.splice(models.indexOf(model)+1,0,model); }
     }
   }
-  return {err};
+  return {err:why.length?"Gemini → "+[...new Set(why)].join(" · "):err};
 }
 async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.orKey; if(!key) return {err:"manca la chiave OpenRouter"};
@@ -936,8 +936,9 @@ async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
       body:JSON.stringify({model:models[0],models,...(opt.temperature!=null?{temperature:opt.temperature}:{}),messages:[{role:"system",content:sys},{role:"user",content:img?[{type:"text",text:prompt},{type:"image_url",image_url:{url:`data:${img.mime};base64,${img.data}`}}]:prompt}]})});
     if(r.status===401) return {err:"chiave OpenRouter non valida"};
     if(r.status===402) return {err:"credito OpenRouter esaurito"};
-    if(r.status===429) return {err:"limite gratuito di OpenRouter raggiunto (50 domande al giorno senza credito)"};
-    if(!r.ok){ const j=await r.json().catch(()=>({})); return {err:"OpenRouter: "+((j.error&&j.error.message)||r.status)}; }
+    if(r.status===429){ const j=await r.json().catch(()=>({})), e=j.error||{}, md=e.metadata||{}, up=md.limit_source==="upstream"||md.provider_name||/upstream|provider/i.test(e.message||"");
+      return {err:up?`OpenRouter: il modello gratuito è sovraccarico presso ${md.provider_name||"il fornitore"} (429), non è il tuo limite`:`OpenRouter: limite raggiunto (429${e.message?": "+String(e.message).slice(0,80):""})`}; }
+    if(!r.ok){ const j=await r.json().catch(()=>({})); return {err:`OpenRouter ${r.status}: `+((j.error&&j.error.message)||"")+((j.error&&j.error.metadata&&j.error.metadata.raw)?" · "+String(j.error.metadata.raw).slice(0,80):"")}; }
     const j=await r.json(); const out=(j.choices||[])[0]?.message?.content||"";
     return out?{out,by:j.model||models[0]}:{err:"OpenRouter: risposta vuota"};
   }catch(e){ return navigator.onLine===false?{err:"nessuna connessione",offline:true}:{err:`errore di rete con OpenRouter (${e.message||e.name})`}; }
@@ -959,7 +960,7 @@ async function callGroq(sys,prompt,onDelta,img){
         headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
         body:JSON.stringify({model:m,messages:[{role:"system",content:sys},{role:"user",content:prompt}],...(/gpt-oss/.test(m)?{reasoning_effort:"low"}:{})})});
       if(r.status===401) return {err:"chiave Groq non valida"};
-      if(r.status===429){ err="limite gratuito di Groq raggiunto, riprova tra poco"; continue; }
+      if(r.status===429){ const j=await r.json().catch(()=>({})); err=`Groq ${m}: limite (429) ${((j.error&&j.error.message)||"").slice(0,80)}`; continue; }
       if(!r.ok){ const j=await r.json().catch(()=>({})); err="Groq: "+((j.error&&j.error.message)||r.status); continue; }
       const j=await r.json(); const out=(j.choices||[])[0]?.message?.content||"";
       if(out) return {out,by:"Groq · "+(j.model||m)}; err="Groq: risposta vuota";
@@ -3249,6 +3250,21 @@ function openBench(){ const b=st.bench;
     <p class="muted xs">Modello in uso per i pasti: <b>${esc(st.settings.mealModel||"DeepSeek V3.2 (predefinito)")}</b></p>`);
   $("#bmGo").onclick=async()=>{ $("#bmGo").disabled=true; try{ await bmRun(t=>{ const p=$("#bmProg"); if(p) p.textContent="⏳ "+t; }); }catch(e){ const p=$("#bmProg"); if(p) p.textContent="Errore: "+(e.message||e); return; } openBench(); };
   $("#sheetBody").querySelectorAll("[data-use]").forEach(x=>x.onclick=()=>{ st.settings.mealModel=x.dataset.use; save(); openBench(); }); }
+/* note rimaste senza risposta dell'AI (ultimi 7 giorni): {date,i,t} — i = posizione nella chat del giorno */
+function mdPending(){ const out=[], lim=ymdLocal(Date.now()-7*864e5);
+  Object.keys(st.mealDays||{}).filter(k=>k>=lim).sort().forEach(k=>{ const ch=st.mealDays[k].chat||[];
+    ch.forEach((x,i)=>{ if(x.r==="a"&&x.retry&&!x.done&&!x.skip&&!ch.slice(i+1).some(y=>y.r==="u"&&y.t===x.retry)) out.push({date:k,i,t:x.retry}); }); });
+  return out; }
+/* una richiesta per giorno: le note dello stesso giorno vanno insieme */
+async function mdRunPending(sel){ const by={}; sel.forEach(x=>{ (by[x.date] ||= []).push(x.i); }); const ok=[], ko=[];
+  for(const dd of Object.keys(by).sort()){ const d=mdDay(dd), es=by[dd].map(i=>d.chat[i]).filter(Boolean), text=es.map(e=>e.retry).join("\n");
+    d.chat.push({r:"u",t:text});
+    const j=await mdAsk(dd,text);
+    if(j.err){ d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — ${esc(j.err)}</p>`}); ko.push(`${dd.slice(8,10)}/${dd.slice(5,7)}: ${j.err}`); save(); mdSaveChat(dd).catch(()=>{}); continue; }
+    es.forEach(e=>e.done=1); const ch=mdApply(dd,j);
+    d.chat.push({r:"a",t:"Registrato: "+ch.map(m=>mdName(m.pasto)+" "+mdF(mdTot(m).kcal,0)+" kcal").join(", "),html:`<p class="mdok">✅ ${ch.map(m=>`<b>${esc(mdName(m.pasto))}</b> (${mdF(mdTot(m).kcal,0)} kcal)`).join(", ")||"nessun pasto"} · <span class="muted">${esc(j._by||"")}</span></p>`});
+    ok.push(`${dd.slice(8,10)}/${dd.slice(5,7)}: ${ch.map(m=>mdName(m.pasto)).join(", ")}`); save(); mdQueueSave(dd); mdSaveChat(dd).catch(()=>{}); }
+  return (ok.length?`<p class="okmsg">✅ Note in sospeso registrate — ${esc(ok.join(" · "))}</p>`:"")+(ko.length?`<p class="warn">❌ Non registrate — ${esc(ko.join(" · "))}</p>`:""); }
 async function mdAsk(date,text,onlyModel){
   const d=mdDay(date), T=mdTarget();
   const cur=d.meals.length?d.meals.map(m=>`${mdName(m.pasto)}: `+m.foods.map(f=>`${f.nome} ${f.q} (${mdF(f.kcal,0)} kcal, P ${mdF(f.p)}, C ${mdF(f.c)}, F ${mdF(f.g)})`).join("; ")).join("\n"):"(nessun pasto registrato)";
@@ -3480,6 +3496,7 @@ async function openMeals(date){
     ${(()=>{ const w=mdChecks(date); return w.length?`<div class="card warnbox"><h3>⚠ Da controllare</h3><ul>${w.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""; })()}
     ${(()=>{ const pr=mdPrepsOpen(); return pr.length?`<div class="card"><h3>🥘 Preparazioni aperte</h3>${pr.map(x=>`<div class="fmeal"><b>${esc(x.nome)}</b> <span class="muted">dal ${x.creata.slice(8,10)}/${x.creata.slice(5,7)}${x.peso?` · resa ${mdF(x.peso,0)} g`:" · resa non nota"}</span><br>Rimasto <b>${Math.max(0,Math.round(x.left*100))}%</b>${x.peso?` (~${mdF(Math.max(0,x.left)*x.peso,0)} g)`:""} · ${mdF(Math.max(0,x.left)*x.tot.kcal,0)} kcal · P ${mdF(Math.max(0,x.left)*x.tot.p)} <button type="button" class="btn sm" data-pclose="${x.id}">Finita</button></div>`).join("")}<p class="muted xs">Scrivi per esempio "ne ho mangiato 240 g" o "un quinto": calcolo la porzione dalla preparazione intera.</p></div>`:""; })()}
     <p class="muted xs">App v${APP_VERSION}</p>
+    ${(()=>{ const pq=mdPending(); return pq.length?`<div class="card warnbox" id="mdPend"><h3>⏳ Note non registrate</h3><p class="xs muted">Spuntate = le invio insieme al prossimo messaggio (o subito con il pulsante).</p>${pq.map(x=>`<label class="chk" style="display:block;margin:4px 0"><input type="checkbox" data-pq="${x.date}|${x.i}" checked> <b>${x.date.slice(8,10)}/${x.date.slice(5,7)}</b> ${esc(x.t).replace(/\n/g," · ")}</label>`).join("")}<div class="row"><button type="button" class="btn sm" id="mdPendGo">↻ Registra ora</button><button type="button" class="btn sm" id="mdPendNo">Ignora le non spuntate</button></div></div>`:""; })()}
     <div class="mdin"><textarea class="inp" id="mdText" rows="2" placeholder="Es. Pranzo 150g riso crudo, 4 uova, un filo d'olio"></textarea>
       <div class="row">${SR?`<button type="button" class="btn" id="mdMic">🎤</button>`:""}<button type="button" class="btn acc" id="mdGo">Invia</button>${(d.undo||[]).length?`<button type="button" class="btn" id="mdUndo">↶ Annulla ultima modifica</button>`:""}</div></div>
     ${aiReady()?"":`<p class="warn">Serve una chiave Gemini, OpenRouter o Groq in ⚙ Impostazioni.</p>`}${st.settings.ghToken?"":`<p class="warn">Per salvare nel diario collega il backup GitHub in ⚙.</p>`}`);
@@ -3494,10 +3511,16 @@ async function openMeals(date){
     const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
     r.onresult=ev=>{ for(let k=ev.resultIndex;k<ev.results.length;k++) if(ev.results[k].isFinal) said+=" "+ev.results[k][0].transcript; ta.value=(base+" "+said).trim(); };
     r.onend=()=>{ b._rec=null; b.textContent="🎤"; b.classList.remove("on"); }; r.start(); b._rec=r; b.textContent="⏹"; b.classList.add("on"); };
-  $("#mdGo").onclick=async()=>{ const ta=$("#mdText"), text=ta.value.trim(); if(!text) return; if(!aiReady()){ return; }
+  const pqSel=()=>[...document.querySelectorAll("[data-pq]")].filter(b=>b.checked).map(b=>{ const [dd,i]=b.dataset.pq.split("|"); return {date:dd,i:+i}; });
+  if($("#mdPendNo")) $("#mdPendNo").onclick=()=>{ document.querySelectorAll("[data-pq]").forEach(b=>{ if(!b.checked){ const [dd,i]=b.dataset.pq.split("|"); const e=mdDay(dd).chat[+i]; if(e) e.skip=1; } }); save(); openMeals(date); };
+  if($("#mdPendGo")) $("#mdPendGo").onclick=async()=>{ const b=$("#mdPendGo"); b.disabled=true; b.textContent="Registro…"; const r=await mdRunPending(pqSel()); openMeals(date); const sb2=$("#sheetBody"); if(sb2&&r) sb2.insertAdjacentHTML("afterbegin",r); };
+  $("#mdGo").onclick=async()=>{ const ta=$("#mdText"); let text=ta.value.trim(); if(!text) return; if(!aiReady()){ return; }
+    { const sel=pqSel(), other=sel.filter(x=>x.date!==date), same=sel.filter(x=>x.date===date);
+      if(other.length){ $("#mdGo").disabled=true; $("#mdGo").textContent="Prima le note in sospeso…"; await mdRunPending(other); }
+      if(same.length){ const tx=same.map(x=>mdDay(date).chat[x.i]).filter(Boolean); tx.forEach(e=>e.done=1); text=tx.map(e=>e.retry).join("\n")+"\n"+text; } }
     d.chat.push({r:"u",t:text}); save(); ta.value=""; log.insertAdjacentHTML("beforeend",`<div class="msg me">${esc(text).replace(/\n/g,"<br>")}</div><div class="msg ai" id="mdWait">…</div>`); sb.scrollTop=sb.scrollHeight;
     const j=await mdAsk(date,text);
-    if(j.err){ d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — l'AI non ha risposto (${esc(j.err)}).</p><button type="button" class="btn sm" data-resend="${esc(text)}">↻ Riprova con lo stesso messaggio</button>`,retry:text}); save(); return openMeals(date); }
+    if(j.err){ mdSaveChat(date).catch(()=>{}); d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — l'AI non ha risposto (${esc(j.err)}).</p><button type="button" class="btn sm" data-resend="${esc(text)}">↻ Riprova con lo stesso messaggio</button>`,retry:text}); save(); return openMeals(date); }
     const changed=mdApply(date,j);
     const qs=(j.domande||[]).filter(Boolean);
     const bad=changed.flatMap(m=>m.foods.filter(mdBad).map(f=>f.nome));
