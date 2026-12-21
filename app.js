@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "190";
+const APP_VERSION = "191";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2429,8 +2429,9 @@ async function loadFood(force){
   if(!st.settings.ghToken||!st.settings.ghRepo) return food;
   if(!force && food && !food.err && food.alimenti && food.schede && Date.now()-(food._t||0)<10*60e3) return food;
   const get=async f=>{ const r=await fetch(`https://api.github.com/repos/${st.settings.ghRepo}/contents/alimentazione/${f}`,{headers:{"Authorization":"Bearer "+st.settings.ghToken,"Accept":"application/vnd.github.raw","X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"}); if(r.status===404) return null; if(!r.ok) throw new Error("GitHub "+r.status); return r.text(); };
-  try{ const [g,pp,al,sc]=await Promise.all([get("giorni.csv"),get("pasti.csv"),get("alimenti.csv"),get("schede.csv")]);
-    food={_t:Date.now(),giorni:g?parseCSV(g):[],pasti:pp?parseCSV(pp):[],alimenti:al?parseCSV(al):[],schede:sc?parseCSV(sc):[],none:!g};
+  try{ const [g,pp,al,sc,ge]=await Promise.all([get("giorni.csv"),get("pasti.csv"),get("alimenti.csv"),get("schede.csv"),get("gestite.json").catch(()=>null)]);
+    let gest=[]; try{ gest=ge?JSON.parse(ge):[]; }catch(e){}
+    food={_t:Date.now(),giorni:g?parseCSV(g):[],pasti:pp?parseCSV(pp):[],alimenti:al?parseCSV(al):[],schede:sc?parseCSV(sc):[],gestite:gest,none:!g};
     try{ localStorage.setItem("gc_food",JSON.stringify(food)); }catch(e){} }
   catch(e){ food=food?{...food,err:String(e.message||e)}:{giorni:[],pasti:[],err:String(e.message||e)}; }
   return food;
@@ -3250,14 +3251,23 @@ function openBench(){ const b=st.bench;
     <p class="muted xs">Modello in uso per i pasti: <b>${esc(st.settings.mealModel||"DeepSeek V3.2 (predefinito)")}</b></p>`);
   $("#bmGo").onclick=async()=>{ $("#bmGo").disabled=true; try{ await bmRun(t=>{ const p=$("#bmProg"); if(p) p.textContent="⏳ "+t; }); }catch(e){ const p=$("#bmProg"); if(p) p.textContent="Errore: "+(e.message||e); return; } openBench(); };
   $("#sheetBody").querySelectorAll("[data-use]").forEach(x=>x.onclick=()=>{ st.settings.mealModel=x.dataset.use; save(); openBench(); }); }
+/* il giorno su GitHub è la copia di riferimento */
+function mdSyncGH(date){ const d=mdDay(date);
+  if(!(st.foodQ||[]).some(x=>x.date===date)){ const rows=((food&&food.alimenti)||[]).filter(r=>r.data===date);
+    if(rows.length){ const old={}; d.meals.forEach(m=>m.foods.forEach(f=>{ old[mdName(m.pasto)+"|"+f.q+"|"+f.nome]=f; }));
+      const by={}; rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; const o=old[mdName(r.pasto)+"|"+r.quantita+"|"+r.alimento]||{};
+        m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||"",...(o.prep?{prep:o.prep,frac:o.frac}:{})}); });
+      const nm=Object.values(by); if(JSON.stringify(nm.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))!==JSON.stringify(d.meals.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))){ d.meals=nm; save(); } } } }
+const mdNorm=t=>String(t||"").toLowerCase().replace(/⏎|\s+/g,"");
 /* note rimaste senza risposta dell'AI (ultimi 7 giorni): {date,i,t} — i = posizione nella chat del giorno */
-function mdPending(){ const out=[], lim=ymdLocal(Date.now()-7*864e5);
+function mdPending(){ const out=[], lim=ymdLocal(Date.now()-7*864e5), gest=new Set(((food&&food.gestite)||[]).map(mdNorm));
   Object.keys(st.mealDays||{}).filter(k=>k>=lim).sort().forEach(k=>{ const ch=st.mealDays[k].chat||[];
-    ch.forEach((x,i)=>{ if(x.r==="a"&&x.retry&&!x.done&&!x.skip&&!ch.slice(i+1).some(y=>y.r==="u"&&y.t===x.retry)) out.push({date:k,i,t:x.retry}); }); });
+    ch.forEach((x,i)=>{ if(x.r==="a"&&x.retry&&!x.done&&!x.skip&&!gest.has(mdNorm(x.retry))&&!ch.slice(i+1).some(y=>y.r==="u"&&y.t===x.retry)) out.push({date:k,i,t:x.retry}); }); });
   return out; }
 /* una richiesta per giorno: le note dello stesso giorno vanno insieme */
 async function mdRunPending(sel){ const by={}; sel.forEach(x=>{ (by[x.date] ||= []).push(x.i); }); const ok=[], ko=[];
-  for(const dd of Object.keys(by).sort()){ const d=mdDay(dd), es=by[dd].map(i=>d.chat[i]).filter(Boolean), text=es.map(e=>e.retry).join("\n");
+  if(st.settings.ghToken) await loadFood(true);
+  for(const dd of Object.keys(by).sort()){ if(!(st.foodQ||[]).some(x=>x.date===dd)) mdSyncGH(dd); const d=mdDay(dd), es=by[dd].map(i=>d.chat[i]).filter(Boolean), text=es.map(e=>e.retry).join("\n");
     d.chat.push({r:"u",t:text});
     const j=await mdAsk(dd,text);
     if(j.err){ d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — ${esc(j.err)}</p>`}); ko.push(`${dd.slice(8,10)}/${dd.slice(5,7)}: ${j.err}`); save(); mdSaveChat(dd).catch(()=>{}); continue; }
@@ -3480,11 +3490,7 @@ async function openMeals(date){
   if(st.settings.ghToken) await loadFood(!(st.foodQ||[]).some(x=>x.date===date)); else if(!food){ try{ food=JSON.parse(localStorage.getItem("gc_food")||"null"); }catch(e){} }
   const d=mdDay(date);
   /* il diario su GitHub è la copia di riferimento: se il giorno è stato corretto lì (e qui non c'è niente in coda), riprendo quella versione */
-  if(!(st.foodQ||[]).some(x=>x.date===date)){ const rows=((food&&food.alimenti)||[]).filter(r=>r.data===date);
-    if(rows.length){ const old={}; d.meals.forEach(m=>m.foods.forEach(f=>{ old[mdName(m.pasto)+"|"+f.q+"|"+f.nome]=f; }));
-      const by={}; rows.forEach(r=>{ const m=by[r.pasto] ||= {pasto:r.pasto,foods:[]}; const o=old[mdName(r.pasto)+"|"+r.quantita+"|"+r.alimento]||{};
-        m.foods.push({nome:r.alimento,q:r.quantita,kcal:fdNum(r.kcal),p:fdNum(r.proteine_g),c:fdNum(r.carboidrati_g),g:fdNum(r.grassi_g),aff:r.affidabilita||"",...(o.prep?{prep:o.prep,frac:o.frac}:{})}); });
-      const nm=Object.values(by); if(JSON.stringify(nm.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))!==JSON.stringify(d.meals.map(m=>[m.pasto,m.foods.map(f=>[f.nome,f.q,f.kcal])]))){ d.meals=nm; save(); } } }
+  mdSyncGH(date);
   const msgs=d.chat.map(x=>x.r==="u"?`<div class="msg me">${esc(x.t).replace(/\n/g,"<br>")}</div>`:`<div class="msg ai">${x.html||esc(x.t)}</div>`).join("");
   openSheet("🍽 Pasti",`<div class="fdtop"><input type="date" class="inp" id="mdDate" value="${date}" max="${today}"><span class="muted">G${dayNo(date)}</span>
       <label class="chk xs" style="margin-left:auto"><input type="checkbox" id="mdClosed" ${d.closed?"checked":""}> Giornata chiusa</label></div>
@@ -3496,7 +3502,7 @@ async function openMeals(date){
     ${(()=>{ const w=mdChecks(date); return w.length?`<div class="card warnbox"><h3>⚠ Da controllare</h3><ul>${w.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""; })()}
     ${(()=>{ const pr=mdPrepsOpen(); return pr.length?`<div class="card"><h3>🥘 Preparazioni aperte</h3>${pr.map(x=>`<div class="fmeal"><b>${esc(x.nome)}</b> <span class="muted">dal ${x.creata.slice(8,10)}/${x.creata.slice(5,7)}${x.peso?` · resa ${mdF(x.peso,0)} g`:" · resa non nota"}</span><br>Rimasto <b>${Math.max(0,Math.round(x.left*100))}%</b>${x.peso?` (~${mdF(Math.max(0,x.left)*x.peso,0)} g)`:""} · ${mdF(Math.max(0,x.left)*x.tot.kcal,0)} kcal · P ${mdF(Math.max(0,x.left)*x.tot.p)} <button type="button" class="btn sm" data-pclose="${x.id}">Finita</button></div>`).join("")}<p class="muted xs">Scrivi per esempio "ne ho mangiato 240 g" o "un quinto": calcolo la porzione dalla preparazione intera.</p></div>`:""; })()}
     <p class="muted xs">App v${APP_VERSION}</p>
-    ${(()=>{ const pq=mdPending(); return pq.length?`<div class="card warnbox" id="mdPend"><h3>⏳ Note non registrate</h3><p class="xs muted">Spuntate = le invio insieme al prossimo messaggio (o subito con il pulsante).</p>${pq.map(x=>`<label class="chk" style="display:block;margin:4px 0"><input type="checkbox" data-pq="${x.date}|${x.i}" checked> <b>${x.date.slice(8,10)}/${x.date.slice(5,7)}</b> ${esc(x.t).replace(/\n/g," · ")}</label>`).join("")}<div class="row"><button type="button" class="btn sm" id="mdPendGo">↻ Registra ora</button><button type="button" class="btn sm" id="mdPendNo">Ignora le non spuntate</button></div></div>`:""; })()}
+    ${(()=>{ const pq=mdPending(); return pq.length?`<div class="card warnbox" id="mdPend"><h3>⏳ Note non registrate</h3><p class="xs muted">Le registro da sole con il prossimo invio.</p>${pq.map(x=>`<div data-pq="${x.date}|${x.i}" style="margin:4px 0"><b>${x.date.slice(8,10)}/${x.date.slice(5,7)}</b> ${esc(x.t).replace(/\n/g," · ")}</div>`).join("")}<div class="row"><button type="button" class="btn sm" id="mdPendGo">↻ Registra ora</button></div></div>`:""; })()}
     <div class="mdin"><textarea class="inp" id="mdText" rows="2" placeholder="Es. Pranzo 150g riso crudo, 4 uova, un filo d'olio"></textarea>
       <div class="row">${SR?`<button type="button" class="btn" id="mdMic">🎤</button>`:""}<button type="button" class="btn acc" id="mdGo">Invia</button>${(d.undo||[]).length?`<button type="button" class="btn" id="mdUndo">↶ Annulla ultima modifica</button>`:""}</div></div>
     ${aiReady()?"":`<p class="warn">Serve una chiave Gemini, OpenRouter o Groq in ⚙ Impostazioni.</p>`}${st.settings.ghToken?"":`<p class="warn">Per salvare nel diario collega il backup GitHub in ⚙.</p>`}`);
@@ -3511,8 +3517,7 @@ async function openMeals(date){
     const r=new SR(); r.lang="it-IT"; r.continuous=true; r.interimResults=false; const base=ta.value; let said="";
     r.onresult=ev=>{ for(let k=ev.resultIndex;k<ev.results.length;k++) if(ev.results[k].isFinal) said+=" "+ev.results[k][0].transcript; ta.value=(base+" "+said).trim(); };
     r.onend=()=>{ b._rec=null; b.textContent="🎤"; b.classList.remove("on"); }; r.start(); b._rec=r; b.textContent="⏹"; b.classList.add("on"); };
-  const pqSel=()=>[...document.querySelectorAll("[data-pq]")].filter(b=>b.checked).map(b=>{ const [dd,i]=b.dataset.pq.split("|"); return {date:dd,i:+i}; });
-  if($("#mdPendNo")) $("#mdPendNo").onclick=()=>{ document.querySelectorAll("[data-pq]").forEach(b=>{ if(!b.checked){ const [dd,i]=b.dataset.pq.split("|"); const e=mdDay(dd).chat[+i]; if(e) e.skip=1; } }); save(); openMeals(date); };
+  const pqSel=()=>[...document.querySelectorAll("[data-pq]")].map(b=>{ const [dd,i]=b.dataset.pq.split("|"); return {date:dd,i:+i}; });
   if($("#mdPendGo")) $("#mdPendGo").onclick=async()=>{ const b=$("#mdPendGo"); b.disabled=true; b.textContent="Registro…"; const r=await mdRunPending(pqSel()); openMeals(date); const sb2=$("#sheetBody"); if(sb2&&r) sb2.insertAdjacentHTML("afterbegin",r); };
   $("#mdGo").onclick=async()=>{ const ta=$("#mdText"); let text=ta.value.trim(); if(!text) return; if(!aiReady()){ return; }
     { const sel=pqSel(), other=sel.filter(x=>x.date!==date), same=sel.filter(x=>x.date===date);
