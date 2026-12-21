@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20T22:34:26+00:00",
+ "updated": "2026-12-21T09:10:44+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -597,6 +597,12 @@
    "id": "UCjnHdA1-dtgx4xVA9QjIz7g",
    "videos": [
     {
+     "id": "duLZxkACQNg",
+     "title": "15 Min. of Slow Mobility for Stiff Bodies (No Talking)",
+     "dur": 1001,
+     "date": "2026-12-21T06:30:27+00:00"
+    },
+    {
      "id": "PGI66aG8x4E",
      "title": "The 10 Min. Reset Your Body Craves After Travel (Mobility + Stretch)",
      "dur": 772,
@@ -661,12 +667,6 @@
      "title": "10 Min. Post Leg Day Stretch (Follow Along, No Talking)",
      "dur": 745,
      "date": "2026-11-12T06:30:06+00:00"
-    },
-    {
-     "id": "ZzgURR39d3s",
-     "title": "20 Min. Gentle Mobility for Period Cramps & PMS/PMDD",
-     "dur": 1275,
-     "date": "2026-11-09T06:30:11+00:00"
     }
    ]
   },
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "_ouqlsQ63s0",
+     "title": "La nuova voce di ChatGPT funziona da paura",
+     "dur": 662,
+     "date": "2026-12-21T07:00:31+00:00"
+    },
+    {
      "id": "nmsBT_Mzttc",
      "title": "Agenti vocali AI: come funzionano e dove servono [Fausto Pagliara]",
      "dur": 3491,
@@ -1363,12 +1369,6 @@
      "title": "CEO di Cosmico parla del futuro del lavoro [Francesco Marino]",
      "dur": 2471,
      "date": "2026-12-04T07:00:34+00:00"
-    },
-    {
-     "id": "2k-9UWr3TGU",
-     "title": "Siamo di fronte a un nuovo Blockbuster VS Netflix (ma con IA)",
-     "dur": 788,
-     "date": "2026-12-02T07:00:37+00:00"
     }
    ]
   },
@@ -1533,6 +1533,12 @@
    "id": "UCIb34uXDsfTq4PJKW0eztkA",
    "videos": [
     {
+     "id": "pEzEw2OYbmU",
+     "title": "This Has Happened Before. Here's What Followed...",
+     "dur": 1743,
+     "date": "2026-12-21T05:41:54+00:00"
+    },
+    {
      "id": "gKqeIvmVeDQ",
      "title": "It's Happening... but this time is different.",
      "dur": 1537,
@@ -1597,12 +1603,6 @@
      "title": "This Is The 2nd Biggest Collapse In History: New Data Reveals The Next Move",
      "dur": 1295,
      "date": "2026-12-03T02:29:33+00:00"
-    },
-    {
-     "id": "ZeIweVtBVYk",
-     "title": "The Bond Market Is Breaking US Stocks and Crushing US House Prices",
-     "dur": 1145,
-     "date": "2026-12-02T04:11:26+00:00"
     }
    ]
   },
@@ -2938,7 +2938,7 @@
    "videos": [
     {
      "id": "auYCQcc2Dmo",
-     "title": "ChatGPT Skydive È PAZZESCO (Tu Parli, Lui Usa il Computer)",
+     "title": "10 Cose che ChatGPT Skydive Fa al Posto Tuo (la Sesta È FOLLE)",
      "dur": 1220,
      "date": "2026-12-20T16:30:01+00:00"
     },
@@ -3561,12 +3561,6 @@
    "id": "UCqeIh2DOh4w4iXAGPFtb2Jw",
    "videos": [
     {
-     "id": "LJHBjc3Etyc",
-     "title": "IL PAESE PIÙ VECCHIO DEL MONDO VIVE TUTTO COME UN'APOCALISSE",
-     "dur": 0,
-     "date": "2026-12-20T10:43:17+00:00"
-    },
-    {
      "id": "NbttSfx_5rM",
      "title": "Giulia Innocenzi: Cosa c'è dietro al tuo piatto?",
      "dur": 1553,
@@ -3631,6 +3625,12 @@
      "title": "Dario Fabbri spiega la guerra USA in IRAN",
      "dur": 4745,
      "date": "2026-04-07T17:00:06+00:00"
+    },
+    {
+     "id": "E59OXp0vPmU",
+     "title": "Prof.Silvio Garattini: Nessun farmaco è innocuo",
+     "dur": 2848,
+     "date": "2026-01-04T19:45:06+00:00"
     }
    ]
   },
