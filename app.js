@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "191";
+const APP_VERSION = "192";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3365,7 +3365,12 @@ function mdQueueSave(date){ const d=mdDay(date), T=mdTarget();
 /* copia di sicurezza: i messaggi originali e le risposte del giorno in alimentazione/chat/AAAA-MM-GG.md (per ricostruire tutto anche dopo settimane) */
 async function mdSaveChat(date){ const d=mdDay(date); if(!d.chat.length||!st.settings.ghToken) return;
   const md=[`# G${dayNo(date)} — ${date}`,"",...d.chat.map(x=>x.r==="u"?`**Tu:** ${x.t}`:`**Diario:** ${x.t}`),"","## Pasti registrati",...mdFillTimes([...d.meals]).sort((a,b)=>mdOrder(a)-mdOrder(b)).flatMap(m=>["",`### ${mdName(m.pasto)}`,"| Alimento | Quantità | kcal | P | C | F | Aff. |","|---|---|--:|--:|--:|--:|---|",...m.foods.map(f=>`| ${f.nome} | ${f.q} | ${mdF(f.kcal,0)} | ${mdF(f.p)} | ${mdF(f.c)} | ${mdF(f.g)} | ${f.aff||""} |`)])].join("\n");
-  await ghPut(`alimentazione/chat/${date}.md`,md+"\n",`Diario: chat ${date}`);
+  /* la sezione "## Note manuali" (scritta a mano su GitHub) non va mai persa: la rileggo e la rimetto in fondo */
+  let keep="";
+  try{ const r=await fetch(`https://api.github.com/repos/${st.settings.ghRepo}/contents/alimentazione/chat/${date}.md`,{headers:{"Authorization":"Bearer "+st.settings.ghToken,"Accept":"application/vnd.github.raw","X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"});
+    if(r.ok){ const t=await r.text(), k=t.indexOf("## Note manuali"); if(k>=0) keep="\n\n"+t.slice(k).trim(); }
+    else if(r.status!==404) return; }catch(e){ return; }
+  await ghPut(`alimentazione/chat/${date}.md`,md+keep+"\n",`Diario: chat ${date}`);
   if((st.preps||[]).length) await ghPut(`alimentazione/preparazioni.json`,JSON.stringify(st.preps,null,1)+"\n",`Diario: preparazioni`); }
 
 /* ---------------- 📝 Note pasti: il testo che scrivi viene salvato così com'è, subito, in alimentazione/inbox/AAAA-MM-GG.md.
