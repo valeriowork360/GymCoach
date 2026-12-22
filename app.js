@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "192";
+const APP_VERSION = "193";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -3033,12 +3033,17 @@ async function flushFoodQ(){
       const dates=[];
       for(const job of jobs){
         const n=dayNo(job.date); dates.push(job.date);
-        if(job.replace){ P.rows=P.rows.filter(r=>r.data!==job.date); A.rows=A.rows.filter(r=>r.data!==job.date); }
+        /* i pasti inseriti a mano su GitHub ("correzione Claude") che il telefono non conosce non vanno mai cancellati */
+        let keepP=[], keepA=[];
+        if(job.replace){ const skip=new Set([...job.meals.map(m=>String(m.pasto).toLowerCase()),...(((st.mealDays||{})[job.date]||{}).deleted||[])]);
+          keepA=A.rows.filter(r=>r.data===job.date&&String(r.fonte||"").includes("correzione Claude")&&!skip.has(String(r.pasto).toLowerCase()));
+          const names=new Set(keepA.map(r=>r.pasto)); keepP=P.rows.filter(r=>r.data===job.date&&names.has(r.pasto));
+          P.rows=P.rows.filter(r=>r.data!==job.date); A.rows=A.rows.filter(r=>r.data!==job.date); P.rows.push(...keepP); A.rows.push(...keepA); }
         job.meals.forEach(m=>{ P.rows.push({giorno:n,data:job.date,pasto:m.pasto,descrizione:m.desc,kcal:fdR1(m.kcal),proteine_g:fdR1(m.p),carboidrati_g:fdR1(m.c),grassi_g:fdR1(m.g)});
           (m.foods||[]).forEach(f=>A.rows.push({giorno:n,data:job.date,pasto:m.pasto,alimento:f.nome,quantita:f.q,kcal:fdR1(f.kcal),proteine_g:fdR1(f.p),carboidrati_g:fdR1(f.c),grassi_g:fdR1(f.g),fonte:f.src||m.src||"diario",affidabilita:f.aff||""})); });
         // totali del giorno: dall'app esterna se il giorno è stato incollato intero, altrimenti somma dei pasti salvati
         const dm=P.rows.filter(r=>r.data===job.date), s=k=>{ const v=dm.map(r=>fdNum(r[k])).filter(x=>x!=null); return v.length?Math.round(v.reduce((a,b)=>a+b,0)*10)/10:null; };
-        const useT=job.replace&&job.tot&&job.tot.kcal!=null;
+        const useT=job.replace&&!keepP.length&&job.tot&&job.tot.kcal!=null;
         const old=G.rows.find(r=>r.data===job.date)||{};
         // aggiunta a un giorno già salvato: totali precedenti + nuovi pasti (i vecchi pasti possono non avere tutti i macro)
         const add=k=>{ const a=fdNum(old[{kcal:"kcal",p:"proteine_g",c:"carboidrati_g",g:"grassi_g"}[k]]), v=job.meals.map(m=>m[k]).filter(x=>x!=null), n=v.reduce((x,y)=>x+y,0); return a==null&&!v.length?null:Math.round(((a||0)+n)*10)/10; };
@@ -3335,8 +3340,8 @@ function mdEq(c,f){ if(f._eq) return f._eq; const q=String(f.quantita||""), g=md
   if(g!=null&&!/\d\s*(g|gr|grammi)\b/i.test(q)) return `(${F(g)} g)`;
   return ""; }
 function mdApply(date,j){ const d=mdDay(date), changed=[]; (d.undo ||= []).push(JSON.stringify(d.meals)); if(d.undo.length>15) d.undo.shift();
-  (j.rinomina||[]).forEach(([a,b])=>{ const m=d.meals.find(x=>mdName(x.pasto).toLowerCase()===mdName(a).toLowerCase()); if(m&&b) m.pasto=mdName(b); });
-  (j.elimina||[]).forEach(n=>{ d.meals=d.meals.filter(x=>mdName(x.pasto).toLowerCase()!==mdName(n).toLowerCase()); });
+  (j.rinomina||[]).forEach(([a,b])=>{ const m=d.meals.find(x=>mdName(x.pasto).toLowerCase()===mdName(a).toLowerCase()); if(m&&b){ (d.deleted ||= []).push(mdName(a).toLowerCase()); m.pasto=mdName(b); } });
+  (j.elimina||[]).forEach(n=>{ (d.deleted ||= []).push(mdName(n).toLowerCase()); d.meals=d.meals.filter(x=>mdName(x.pasto).toLowerCase()!==mdName(n).toLowerCase()); });
   const nf=f=>{ mdSpoons(f); const o={nome:String(f.nome||"").trim(),q:String(f.quantita||f.q||"").trim(),kcal:fdNum(f.kcal),p:fdNum(f.p),c:fdNum(f.c),g:fdNum(f.f),aff:f.aff||"",src:"stima AI"};
     const c=f.scheda&&mdCardFind(f.scheda); if(c){ const v=mdFromCard(c,f); if(v) Object.assign(o,v); else o.src="stima AI (scheda senza quantità)"; }
     else if(f._web){ Object.assign(o,{kcal:f._web.k*f._web.gr/100,p:f._web.p*f._web.gr/100,c:f._web.c*f._web.gr/100,g:f._web.g*f._web.gr/100,aff:"Media",src:"🌐 "+f._web.fonte+": "+f._web.nome,web:f._web}); }
@@ -3530,7 +3535,7 @@ async function openMeals(date){
       if(same.length){ const tx=same.map(x=>mdDay(date).chat[x.i]).filter(Boolean); tx.forEach(e=>e.done=1); text=tx.map(e=>e.retry).join("\n")+"\n"+text; } }
     d.chat.push({r:"u",t:text}); save(); ta.value=""; log.insertAdjacentHTML("beforeend",`<div class="msg me">${esc(text).replace(/\n/g,"<br>")}</div><div class="msg ai" id="mdWait">…</div>`); sb.scrollTop=sb.scrollHeight;
     const j=await mdAsk(date,text);
-    if(j.err){ mdSaveChat(date).catch(()=>{}); d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — l'AI non ha risposto (${esc(j.err)}).</p><button type="button" class="btn sm" data-resend="${esc(text)}">↻ Riprova con lo stesso messaggio</button>`,retry:text}); save(); return openMeals(date); }
+    if(j.err){ setTimeout(()=>mdSaveChat(date).catch(()=>{}),0); d.chat.push({r:"a",t:"NON REGISTRATO: l'AI non ha risposto ("+j.err+").",html:`<p class="mdko">❌ NON registrato — l'AI non ha risposto (${esc(j.err)}).</p><button type="button" class="btn sm" data-resend="${esc(text)}">↻ Riprova con lo stesso messaggio</button>`,retry:text}); save(); return openMeals(date); }
     const changed=mdApply(date,j);
     const qs=(j.domande||[]).filter(Boolean);
     const bad=changed.flatMap(m=>m.foods.filter(mdBad).map(f=>f.nome));
