@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "195";
+const APP_VERSION = "196";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -477,13 +477,18 @@ function logDrop(pairs,text){
   else startTimer(rest);
   drawExbar(); drawTop(); drawChips();
 }
+/* refusi della tastiera: "5lg", "5kh", "5 jg" = kg; "25 ln", "25lv" = lb */
+const fixUnits=t=>t.replace(/(\d)\s*(lg|kh|jg|gk|hg|kgs|kq|kf|kv|og|ig|mg)(?=\s|[x×*,.;]|$)/gi,"$1kg").replace(/(\d)\s*(ln|lv|ib|lbd|lba|kb)(?=\s|[x×*,.;]|$)/gi,"$1lb");
 async function onSend(text){
   text=text.trim(); if(!text||!st.cur) return;
-  unlockAudio(); user(text);
+  unlockAudio(); user(text); text=fixUnits(text);
   const t=text.toLowerCase().trim();
 
   // comandi
+  if(/^annulla( la| l'ultima)? correzione$/.test(t)) return unFix();
   if(/^(annulla|cancella)( ultima)?( serie)?$/.test(t)) return undoSet();
+  if(!isTimeIt(item())&&addPart(text)) return;
+  if(!isTimeIt(item())&&isFix(t)&&!/carrucol|pulley/.test(t)) return fixSet(text);
   if(/^(sposta|metti|muovi)\b/.test(t)&&/(precedente|prima|successiv|dopo)/.test(t)) return moveLastSet(t);
   if(/^(salta|prossimo|successivo|avanti|next)( esercizio)?$/.test(t)) return goEx(st.cur.exIdx+1);
   { const m=!st.cur.pending && t.match(/^(same( as before)?|same again|come prima|uguale|stessa( serie)?|idem|ripeti)\b(.*)$/);
@@ -582,6 +587,67 @@ function moveLastSet(t){
   const nm=i=>EX[curList()[i][0]].n;
   bot(`↪ Spostata da <b>${esc(nm(src))}</b> a <b>${esc(nm(dst))}</b>${pos?` come serie ${pos}`:""}.<br>${esc(nm(dst))} ora: ${to.map((x,k)=>`${k+1}) ${esc(setTxt(x))}${x.extra?" · extra":""}`).join("<br>")}`);
   syncNow(true); }
+/* ---------------- correzioni a voce o scritte: cambiano la serie già registrata, non ne creano una nuova ---------------- */
+let fixSyncT=null; const fixSync=()=>{ clearTimeout(fixSyncT); fixSyncT=setTimeout(()=>{ try{ syncNow(true); }catch(e){} },2500); };
+const FIX_START=/^(?:no+[\s,.:]+|scusa[\s,.:]+|ops[\s,.:]+|aspetta[\s,.:]+)*(?:correg\w*|corrett\w*|correzion\w*|rettific\w*|modific\w*|(?:ho|mi sono|avevo)\s+sbagliat\w*|sbagliat\w*|errore|in realt[aà]|anzi|intendevo|volevo dire)(?=[\s,.:]|$)/i;
+function isFix(t){ if(isQuestion(t)&&!FIX_START.test(t)) return false; if(/\?\s*$/.test(t)) return false;
+  return FIX_START.test(t)||/^(?:no[\s,]+)?(?:la |l')?(?:prima|seconda|terza|quarta|ultima|penultima|serie\s*\d+)?\s*(?:serie\s*)?(?:er[ao]n?o?|erano)\s+\S/i.test(t)||(/\d/.test(t)&&/\bnon\s+(?:er[ao]n?o?\s+)?\d/i.test(t)&&/\b(?:era|erano|ma|bens[iì])\b/i.test(t)); }
+function fixSugg(k){ const it=curList()[k], id=it&&it[0]; if(id&&st.cur.prevSugg&&id in st.cur.prevSugg){ const nt=nextTime(it,setsOf(k),(perfsOf(id)[0]||{}).sets); if(nt) st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; } }
+function fixSet(raw){
+  const F=x=>+String(x).replace(",","."), ORD={prim:1,second:2,terz:3,quart:4,quint:5};
+  let t=norm(raw).toLowerCase().replace(FIX_START," ").replace(/[,;:]/g," "), n=null, m, last=null, li=-1;
+  const noun=()=>bot(`Cosa correggo? Per esempio: <i>«correggi, erano 12 kg non 10»</i>, <i>«la prima serie era 8 rip»</i>, <i>«era curl manubri»</i>.`);
+  if((m=t.match(/\bserie\s*(\d)\b(?!\s*(?:kg|lb|rip|rir|[x×]))/))||(m=t.match(/\b(\d)\s*[aª°]\s*serie/))){ n=+m[1]; t=t.replace(m[0]," "); }
+  else if((m=t.match(/\b(prim|second|terz|quart|quint)[ao]\b(?:\s*serie)?/))){ n=ORD[m[1]]; t=t.replace(m[0]," "); }
+  const pen=/\bpenultima\b/.test(t); t=t.replace(/\b(pen)?ultima\b/g," ");
+  /* valore sbagliato: "non 10", "invece di 10", "al posto di 10" */
+  const wrong=[]; t=t.replace(/\b(?:e\s+)?(?:non|invece di|invece che|al posto di|anzich[eé])\s+(?:er[ao]n?o?\s+|di\s+)?(\d+(?:[.,]\d+)?)\s*(kg|chili|kili|lbs?|libbre|rip\w*|reps?|rir)?(?:\s*[x×*]\s*\d+)?/g,(q,a,u)=>{ wrong.push([F(a),u||""]); return " "; });
+  /* una serie ancora a metà (manca rip o RIR): correggo quella */
+  if(st.cur.pending&&st.cur.pending.need!=="dropOr2"&&n==null){ const pd=st.cur.pending, q=parseSet(t); if(q.found){ const bare=(t.match(/\d+(?:[.,]\d+)?/g)||[]).length===1&&!/kg|chil|kil|lb|libb|rip|rep|rir/.test(t), W=wrong[0]&&wrong[0][0]; const v={...pd};
+      if(bare){ const z=F(t.match(/\d+(?:[.,]\d+)?/)[0]); if(W!=null&&W===pd.reps) v.reps=z; else v.kg=z; } else { if(q.kg!=null){ v.kg=q.kg; if(q.unit) v.unit=q.unit; } if(q.reps!=null) v.reps=q.reps; if(q.rir!=null) v.rir=q.rir; }
+      return logSet(v); } }
+  curList().forEach((_,i)=>setsOf(i).forEach(x=>{ if(x.sec==null&&(!last||(x.t||0)>=(last.t||0))){ last=x; li=i; } })); if(!last) return bot("Oggi non c'è ancora nessuna serie da correggere.");
+  /* esercizio nominato */
+  const noNum=t.replace(/\d+(?:[.,]\d+)?/g," ").replace(/\b(kg|kili|chili|lbs?|libbre|rip\w*|reps?|rir|drop|set|serie|era|erano|ero|stato|stata|sono|fatto|fatta|messo|scritto|detto|esercizio|quell\w*|quest\w*|ma|bensi|per|x|e|la|il|lo|le|l|a|di|da|del|dell\w*|su|sul|con|non|un|una|in|volta|peso|carico|ripetizion\w*|totale|cedimento|ultimo|ultima|tutto|solo)\b/g," ").replace(/[^a-zà-ù\s-]/g," ").trim();
+  let ex=null; if(/[a-z]{4,}/.test(noNum)){ const cl=curList().map(x=>x[0]), all=Object.keys(EX).filter(i=>EX[i].kind!=="time"&&!EX_ALIAS[i]); const full=findExStrict(noNum); ex=full||exSameId(noNum)||exSearch(noNum,[...new Set(cl)].filter(i=>EX[i].kind!=="time"))[0]||exSearch(noNum,all)[0]||null; if(ex&&EX[ex].kind==="time") ex=null;
+    if(!ex&&!/\d/.test(t)) return noun(); }
+  let k=li, dst=null; if(ex&&curList()[li][0]!==ex){ const c=curList().map((x,i)=>i).filter(i=>curList()[i][0]===ex), w=c.filter(i=>setsOf(i).length); if(/\d/.test(t)&&w.length) k=w[w.length-1]; else dst=ex; }
+  const L=setsOf(k); let j=n!=null?n-1:k===li?L.indexOf(last):L.length-1; if(pen) j=L.length-2; const x=L[j]; if(!x) return bot(`Su <b>${esc(EX[curList()[k][0]].n)}</b> non c'è la serie ${n||""}. Ci sono: ${L.map((y,i)=>`${i+1}) ${esc(setTxt(y))}`).join(", ")||"nessuna"}.`);
+  const before=setTxt0(x), nm0=EX[curList()[k][0]].n, snap={k,j,x:JSON.stringify(x)}, pairs=setPairs(t), W=wrong[0]&&wrong[0][0], nums=(t.match(/\d+(?:[.,]\d+)?/g)||[]).map(F); let ch=false;
+  const setKg=(v,u)=>{ const rp=x.rp>1?x.rp:0, cw=x.cw||0, had=rp||cw||(x.gf&&x.gf!==1); delete x.rp; delete x.pv; delete x.cw; delete x.raw; x.kg=toKg(v,u); if(u==="lb"){ x.u="lb"; x.v=v; } else { delete x.u; delete x.v; } if(had) adjustSet(x,rp||1,cw); };
+  const reDrop=(D,u)=>{ x.drop=D; x.kg=D[0].kg; if(u==="lb"){ x.u="lb"; x.v=D[0].v; } else { delete x.u; delete x.v; } x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; };
+  const rm=t.match(/\brir\s*(\d(?:[.,]5)?)|(\d(?:[.,]5)?)\s*rir\b/), setRir=v=>{ x.rir=v; if(v%1) x.rt=`${Math.floor(v)}–${Math.ceil(v)}`; else delete x.rt; };
+  if(pairs.length>=2){ const u=(pairs.find(z=>z.unit)||{}).unit||unitOf(x); ["rp","pv","cw","raw"].forEach(z=>delete x[z]); reDrop(pairs.map(z=>({kg:toKg(z.kg,u),...(u==="lb"?{v:z.kg}:{}),reps:z.reps})),u); if(rm) setRir(F(rm[1]||rm[2])); ch=true; }
+  else if(x.drop&&nums.length){ const D=x.drop.map(d=>({...d})), u=unitOf(x), val=d=>u==="lb"?d.v:d.kg, near=v=>D.find(d=>Math.abs(val(d)-v)<0.01), q=parseSet(t), kgS=(d,v)=>{ d.kg=toKg(v,u); if(u==="lb") d.v=v; };
+    if(pairs.length===1){ const d=W!=null&&near(W)||near(pairs[0].kg); if(d){ kgS(d,pairs[0].kg); d.reps=pairs[0].reps; ch=true; } }
+    else if(W!=null&&nums.length===1&&!rm){ const a=near(W), b=D.filter(d=>d.reps===W); if(a&&!/rip|rep/.test(t)&&!/rip|rep/.test(wrong[0][1])){ kgS(a,nums[0]); ch=true; } else if(b.length===1){ b[0].reps=nums[0]; ch=true; } }
+    else if(rm&&nums.length===1){ setRir(F(rm[1]||rm[2])); ch=true; }
+    else if(q.kg!=null&&q.reps!=null&&near(q.kg)){ near(q.kg).reps=q.reps; ch=true; }
+    if(ch&&!(rm&&nums.length===1)) reDrop(D,u);
+    if(!ch) return bot(`È un drop set: <b>${esc(before)}</b>. Dimmelo tutto intero, per esempio <i>«correggi 12x6 10x3 7x6 5x10»</i>.`); }
+  else if(nums.length){ const q=parseSet(t), cur=x.pv!=null?x.pv:valOf(x), bare=nums.length===1&&!/kg|chil|kil|\blbs?\b|libb|rip|rep|rir|volte/.test(t);
+    if(bare){ const v=nums[0], wu=W!=null?wrong[0][1]:""; const f=/^(kg|chi|kil|lb|lib)/.test(wu)?"kg":/^re?i?p/.test(wu)?"reps":wu==="rir"?"rir":W!=null?[["kg",cur],["reps",x.reps],["rir",x.rir]].filter(z=>z[1]===W).map(z=>z[0]):[]; const g=Array.isArray(f)?(f.length===1?f[0]:null):f;
+      if(!g) return bot(`Ultima serie: <b>${esc(before)}</b>. ${kgTxt(v)} cosa? Scrivi per esempio <i>«correggi ${kgTxt(v)} kg»</i>, <i>«correggi ${kgTxt(v)} rip»</i> o <i>«correggi RIR ${kgTxt(v)}»</i>.`);
+      if(g==="kg") setKg(v,unitOf(x)); else if(g==="reps") x.reps=v; else setRir(v); ch=true; }
+    else { if(q.kg!=null&&(q.unit||pairs.length||nums.length>1)){ setKg(q.kg,q.unit||unitOf(x)); ch=true; } if(q.reps!=null){ x.reps=q.reps; ch=true; } if(q.rir!=null){ setRir(q.rir); ch=true; } } }
+  if(!ch&&!dst) return noun();
+  delete x.pr; const nn=[k];
+  if(dst){ let d=curList().findIndex(y=>y[0]===dst); if(d<0){ const sl=slotOf(dst); (st.cur.added ||= []).push([dst,...sl.slice(1)]); d=curList().length-1; }
+    L.splice(j,1); const T=setsOf(d); T.push(x); T.sort((a,b)=>(a.t||0)-(b.t||0)); renumExtra(k); renumExtra(d); nn.push(d); snap.d=d; }
+  const kk=dst?snap.d:k; try{ prCheck(curList()[kk][0],x,kk); }catch(e){} nn.forEach(fixSugg);
+  st.cur.lastFix=snap; st.cur.lineQ=[]; save(); drawExbar(); drawTop(); drawChips(); fixSync();
+  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[kk][0]].n)}<br><span class="muted">prima: ${esc(dst?nm0+" · ":"")}${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b><br><span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); }
+/* "mancano 6 rep da 5 kg (nel drop set)", "aggiungi 5kg x 6 al drop" → scalino aggiunto all'ultima serie */
+function addPart(raw){ const t=norm(raw).toLowerCase(); if(isQuestion(t)&&!/^manca/.test(t)) return false; const mk=/\b(manca\w*|hai (?:saltato|dimenticato|perso)|ho dimenticato|dimenticat\w*)\b/.test(t), ad=/\b(aggiung\w*|anche|pi[uù])\b/.test(t)&&/\b(drop\w*|scalin\w*|serie continua)\b/.test(t); if(!mk&&!ad) return false;
+  let P=setPairs(t); if(!P.length){ const q=parseSet(t); if(q.kg==null||q.reps==null) return false; P=[{kg:q.kg,unit:q.unit,reps:q.reps}]; }
+  let x=null,k=-1; curList().forEach((_,i)=>setsOf(i).forEach(y=>{ if(y.sec==null&&(!x||(y.t||0)>=(x.t||0))){ x=y; k=i; } })); if(!x) return false; if(!x.drop&&!/drop|scal|continu/.test(t)) return false;
+  const u=unitOf(x), before=setTxt0(x), L=setsOf(k), D=x.drop?x.drop.map(d=>({...d})):[{kg:x.kg,...(u==="lb"?{v:x.v}:{}),reps:x.reps}]; st.cur.lastFix={k,j:L.indexOf(x),x:JSON.stringify(x)};
+  P.forEach(z=>{ const zu=z.unit||u; D.push({kg:toKg(z.kg,zu),...(u==="lb"?{v:zu==="lb"?z.kg:Math.round(z.kg/LB*10)/10}:{}),reps:z.reps}); });
+  x.drop=D; x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; delete x.pr; fixSugg(k); st.cur.pending=null; save(); drawExbar(); drawTop(); drawChips(); fixSync();
+  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[k][0]].n)}<br><span class="muted">prima: ${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b><br><span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); return true; }
+function unFix(){ const f=st.cur.lastFix; if(!f) return bot("Non c'è nessuna correzione da annullare."); const o=JSON.parse(f.x);
+  if(f.d!=null){ const T=setsOf(f.d), i=T.findIndex(y=>y.t===o.t); if(i>=0) T.splice(i,1); setsOf(f.k).splice(f.j,0,o); renumExtra(f.d); renumExtra(f.k); fixSugg(f.d); } else setsOf(f.k)[f.j]=o;
+  fixSugg(f.k); delete st.cur.lastFix; save(); drawExbar(); drawTop(); drawChips(); fixSync(); bot(`↶ Tornata com'era: <b>${esc(setTxt(o))}</b>.`); }
 function runLineQ(){ if(!st.cur) return; let n=0;
   while((st.cur.lineQ||[]).length && !st.cur.pending){ const l=st.cur.lineQ.shift(), ps=setPairs(l); n++;
     if(ps.length>=2) logDrop(ps,l); else logSet({...parseSet(l),note:noteOf(l)}); }
@@ -854,6 +920,7 @@ ${COACH_KNOWLEDGE}
 
 FORMATO DELLA RISPOSTA:
 - Se il messaggio comunica una o più serie appena fatte, rispondi SOLO con una riga per serie, nell'ordine in cui le ha fatte: #SERIE kg=<numero o ?> unita=<kg|lb|?> rip=<numero o ?> rir=<numero o ?> nota="<breve nota o vuoto>". Esempio: "36x5 30x5 ha ceduto la presa" = due righe, kg=36 rip=5 e kg=30 rip=5, rir=0 se la serie si è fermata per cedimento (anche solo della presa), nota="presa ceduta". Non confondere un carico con il RIR: il RIR è solo il numero indicato con "RIR" o "@". Se il RIR non si capisce metti ?.
+- Se l'utente segnala che una serie GIÀ registrata è sbagliata o incompleta, NON dire mai di averla corretta: rispondi SOLO con #CORREGGI seguito dalla serie completa e giusta. Serie normale: "#CORREGGI serie 2 12 kg 8 rip rir 1" (il numero della serie nell'esercizio più recente; ometti ciò che non cambia). Drop set: tutti gli scalini, "#CORREGGI serie 1 10kg x 10 7.5kg x 6 5kg x 6". Se non è chiaro cosa cambiare, fai una domanda.
 - Se l'utente vuole sostituire l'esercizio corrente (es. macchina occupata), rispondi SOLO con: #CAMBIA <nome dell'esercizio>
 - In tutti gli altri casi rispondi direttamente, senza JSON e senza preamboli. Puoi usare markdown leggero quando aiuta la lettura in palestra: **grassetto** per i numeri chiave, titoletti brevi con "### " (es. "### Oggi — proposta", "### Storico — 30/10"), elenchi puntati con "- " e piccole tabelle markdown (es. | Serie | Carico | Reps | RIR |) per piani o confronti di serie. Per risposte brevi basta il testo.
 
@@ -1021,6 +1088,7 @@ async function askAI2(text,img,viaAll,sentIdx){
     sets.forEach((x,i)=>{ if(i<sets.length-1 && (x.rir==null||x.reps==null||x.kg==null)) return; moved?withEx(sentIdx,()=>logSet(x)):logSet(x); });
     if(moved){ drawExbar(); drawChips(); }
     return; }
+  const mf=out.match(/^#CORREGGI\s+(.+)$/m); if(mf){ const moved=back(); if(moved) sys("Correzione applicata."); return fixSet("correggi "+mf[1]); }
   const mc=out.match(/^#CAMBIA\s+(.+)$/m);
   if(mc){ bot(md(`Ok, apro il cambio esercizio con **${mc[1].trim()}**: conferma o scegline un altro.`)); return openSwap(mc[1].trim()); }
   let j=null; if(/^\s*\{/.test(out)){ try{ j=JSON.parse(out); }catch(e){} }
@@ -1782,7 +1850,7 @@ function openList(edit,flash){
     return `<div class="liw"><button class="li ${k===st.cur.exIdx?"cur":""} ${full?"done":""}" data-k="${k}"><span class="i">${full?"✓":k+1}</span><span class="nm">${esc(EX[x[0]].n)}</span><span class="rx">${d}/${x[1]} · ${tm?holdTxt(x):`${x[2]}–${x[3]}`}${x[0]!==origId(k)?" · 🔁":""}</span></button>
       <div class="lsets">${ss.map((y,j)=>setRow(k,y,j,y.extra?"extra":String(++n))).join("")}<div class="lacts"><button type="button" class="vchip" data-swk="${k}">🔁 Cambia esercizio${ss.length?" (tiene le serie)":""}</button>${isAddedIdx(k)&&!ss.length?`<button type="button" class="vchip" data-rmk="${k}">✕ Togli</button>`:""}${!tm&&(rr>1||!["db","bb","bw","smith","plate"].includes(EX[x[0]].eq||"machine"))?`<button type="button" class="vchip rat ${rr>1?"on":""}" data-rat="${k}">⚙ Carrucola ${rr>1?rr+":1 · carico ÷"+rr:"1:1"}</button><button type="button" class="vchip rat ${adjOf(k).cw?"on":""}" data-cw="${k}">⬇ Attacco ${adjOf(k).cw?"−"+kgTxt(adjOf(k).cw)+" kg":"0"}</button>`:""}${!tm&&!["db","bb","bw"].includes(EX[x[0]].eq||"machine")?`<button type="button" class="vchip rat ${gymF(x[0])!==1?"on":""}" data-gym="${k}">🏋 Palestra ${gymF(x[0])!==1?"×"+kgTxt(gymF(x[0])):"solita"}</button>`:""}</div><div class="cwbox" id="cwBox${k}"></div></div></div>`; }).join("")
     +`<button class="btn wide" id="addFromList" style="margin:10px 0">➕ Aggiungi esercizio</button><button class="btn danger wide" id="endFromList">🏁 Fine sessione</button>`);
-  const B=$("#sheetBody"), refresh=()=>{ save(); drawExbar(); drawTop(); drawChips(); };
+  const B=$("#sheetBody"), refresh=()=>{ save(); drawExbar(); drawTop(); drawChips(); fixSync(); };
   B.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ closeSheet(); goEx(+b.dataset.k); });
   $("#addFromList").onclick=()=>openAddEx();
   B.querySelectorAll("[data-rmk]").forEach(b=>b.onclick=()=>{ if(!b.dataset.armed){ b.dataset.armed=1; b.textContent="Tocca ancora per togliere "+EX[curList()[+b.dataset.rmk][0]].n; b.classList.add("arm"); return; }
@@ -2770,6 +2838,10 @@ function mergeSame(){ let n=0; Object.keys(st.custom).forEach(cid=>{ const c=st.
     const to=exSameId(EX[cid].n0||c.n); if(!to||to===cid||!EX[to]||EX[to].kind==="time") return; const nm=EX[cid].n; mergeExInto(cid,to); recomputeSugg(to); n++; console.info("uniti:",nm,"→",EX[to].n); });
   if(n){ VX=null; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); } return n; }
 mergeSame();
+if(!st.mig196){ let ok=false; const ID="mxygqkz08qgb", f=x=>{ if(!ok&&x&&x.drop&&x.drop.length===2&&x.drop[0].kg===10&&x.drop[0].reps===10&&x.drop[1].kg===7.5&&x.drop[1].reps===6){ x.drop.push({kg:5,reps:6}); x.reps=22; ok=true; } };
+  if(st.cur&&(st.cur.id===ID||Date.now()-st.cur.start<864e5)) curList().forEach((y,k)=>{ if(y[0]==="db_curl") setsOf(k).forEach(f); });
+  st.history.filter(h=>h.id===ID).forEach(h=>h.ex.forEach(e=>{ if(e.ex==="db_curl") e.sets.forEach(f); }));
+  st.mig196=true; save(); if(ok){ if(st.cur) setTimeout(()=>{ try{ sys("✏️ Corretto il drop set: 10→7,5→5 kg × 10+6+6 = 22 rip."); }catch(e){} },1500); setTimeout(()=>{ try{ syncNow(); }catch(e){} },4000); } }
 if(!st.mig123 && EX.cx_seated_row){ let ch=false;
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex==="cable_row"){ e.ex="cx_seated_row"; ch=true; } }));
   if(st.cur&&st.cur.subs) Object.keys(st.cur.subs).forEach(k=>{ const id=st.cur.subs[k];
