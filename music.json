@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T01:37:27+00:00",
+ "updated": "2026-12-22T09:09:58+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "h4W-gupacek",
+     "title": "Installa qualsiasi AI open (e gratis) sul tuo VPS",
+     "dur": 567,
+     "date": "2026-12-22T07:00:25+00:00"
+    },
+    {
      "id": "_ouqlsQ63s0",
      "title": "La nuova voce di ChatGPT funziona da paura",
      "dur": 662,
@@ -1363,12 +1369,6 @@
      "title": "Nod, l'agente personale open source [tutorial semplice]",
      "dur": 855,
      "date": "2026-12-05T07:00:01+00:00"
-    },
-    {
-     "id": "41lGD_7uEok",
-     "title": "CEO di Cosmico parla del futuro del lavoro [Francesco Marino]",
-     "dur": 2471,
-     "date": "2026-12-04T07:00:34+00:00"
     }
    ]
   },
@@ -1376,6 +1376,12 @@
    "name": "Andrea Ciraolo",
    "id": "UCANtyg_73WZaOaQ5sCHOoLg",
    "videos": [
+    {
+     "id": "--B8dS_Evmw",
+     "title": "LIVE 24/7 su YouTube coi VIDEO VECCHI per AUMENTARE LE VIEWS",
+     "dur": 1191,
+     "date": "2026-12-22T05:00:28+00:00"
+    },
     {
      "id": "XH8uLKCbWbk",
      "title": "Con questo prompt AUMENTI la VELOCITÀ di INTERNET unendo DUE CONNESSIONI",
@@ -1441,12 +1447,6 @@
      "title": "POWERPOINT dalla A alla Z 📽️ CORSO COMPLETO per fare SLIDE BELLE ed EFFICACI (anche con COPILOT)",
      "dur": 10169,
      "date": "2026-10-22T13:22:39+00:00"
-    },
-    {
-     "id": "YZFObutR3iw",
-     "title": "AIRTABLE dalla A alla Z 📊 CORSO COMPLETO al DATABASE per ORGANIZZARE il LAVORO e la VITA",
-     "dur": 8296,
-     "date": "2026-10-19T13:52:02+00:00"
     }
    ]
   },
@@ -1454,6 +1454,12 @@
    "name": "The Investor Accelerator",
    "id": "UCvza9EqE6pp2_4iDE-buscg",
    "videos": [
+    {
+     "id": "u9ytw3NR508",
+     "title": "First Home Buyers Are Now Underwater (What Happens Next)",
+     "dur": 651,
+     "date": "2026-12-22T03:48:59+00:00"
+    },
     {
      "id": "xEtSVVABC3s",
      "title": "Your House Is Making You POORER",
@@ -1519,12 +1525,6 @@
      "title": "2027 Australian Housing Crash: What The 4.85% Hike Really Means",
      "dur": 769,
      "date": "2026-11-04T00:00:33+00:00"
-    },
-    {
-     "id": "Mk2O5qGz0j0",
-     "title": "WARNING: Australia’s Inflation Spike Could Hit House Prices (Prepare Now)",
-     "dur": 999,
-     "date": "2026-10-30T00:00:34+00:00"
     }
    ]
   },
@@ -1532,6 +1532,12 @@
    "name": "Jason Pizzino",
    "id": "UCIb34uXDsfTq4PJKW0eztkA",
    "videos": [
+    {
+     "id": "rNNJKX7-jsY",
+     "title": "Bitcoin: The Brutal Bottom (and Benefits Of A Macro Bear)",
+     "dur": 1550,
+     "date": "2026-12-22T01:38:58+00:00"
+    },
     {
      "id": "pEzEw2OYbmU",
      "title": "This Has Happened Before. Here's What Followed...",
@@ -1597,12 +1603,6 @@
      "title": "Bitcoin Collapses: The Unfortunate Truth About This Bear Market…",
      "dur": 1943,
      "date": "2026-12-04T00:59:32+00:00"
-    },
-    {
-     "id": "kraQeXqfWfM",
-     "title": "This Is The 2nd Biggest Collapse In History: New Data Reveals The Next Move",
-     "dur": 1295,
-     "date": "2026-12-03T02:29:33+00:00"
     }
    ]
   },
