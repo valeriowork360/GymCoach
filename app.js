@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "194";
+const APP_VERSION = "195";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -73,6 +73,7 @@ function renameEx(id,name){ name=(name||"").trim(); if(!EX[id]) return; if(!name
 function mergeExInto(from,to,name){
   if(!EX[to]) return false; let n=0;
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex===from){ e.ex=to; if(e.al_posto_di===to) delete e.al_posto_di; n++; } }));
+  if(n) st.history.forEach(h=>{ const L=h.ex.filter(e=>e.ex===to); if(L.length>1){ L.slice(1).forEach(e=>L[0].sets.push(...e.sets)); h.ex=h.ex.filter(e=>e.ex!==to||e===L[0]); } });
   if(st.cur){ const subs=st.cur.subs||{}; Object.keys(subs).forEach(k=>{ if(subs[k]===from){ if(SESSIONS[st.cur.session] && SESSIONS[st.cur.session][k] && SESSIONS[st.cur.session][k][0]===to) delete subs[k]; else subs[k]=to; } }); }
   if(st.program) Object.values(st.program.sessions||{}).forEach(v=>v.forEach(x=>{ if(x[0]===from) x[0]=to; }));
   Object.values(SESSIONS).forEach(v=>v.forEach(x=>{ if(x[0]===from) x[0]=to; }));
@@ -113,7 +114,7 @@ function openVideoAdd(id){
 /* scheda della sessione corrente, con eventuali esercizi sostituiti */
 function mergeSugg(g){ Object.entries(g||{}).forEach(([id,x])=>{ const o=st.sugg[id]; if(!o || (x.date||0)>(o.date||0)) st.sugg[id]=x; }); }
 function mergeNotes(n){ if(!n) return; st.exNotes={...(st.exNotes||{}),...n}; }
-function mergeCustom(c){ Object.entries(c||{}).forEach(([id,e])=>{ if(!st.custom[id]) st.custom[id]=e; if(!EX[id]) EX[id]=e; if(e.mg && !MUSCLE[id]) MUSCLE[id]=e.mg; }); }
+function mergeCustom(c){ Object.entries(c||{}).forEach(([id,e])=>{ if(!st.custom[id]) st.custom[id]=e; if(!EX[id]) EX[id]=e; if(e.mg && !MUSCLE[id]) MUSCLE[id]=e.mg; });  setTimeout(()=>{ try{ mergeSame(); }catch(e){} },0); }
 function curList(){
   const subs=(st.cur&&st.cur.subs)||{};
   return [...SESSIONS[st.cur.session],...((st.cur.added||[]).filter(x=>EX[x[0]]))].map((x,k)=>subs[k]&&EX[subs[k]]?[subs[k],...x.slice(1)]:x);
@@ -498,6 +499,7 @@ async function onSend(text){
   if(/^(storico|progressi)$/.test(t)) return showHistoryEx();
   if(/^(riepilogo|registrato|oggi|serie di oggi|storico (di )?oggi|cosa ho fatto)$/.test(t)) return sessionLog();
   if(isHistoryQ(t) && !/(perch|consigl|dovrei|devo|meglio)/.test(t)) return showHistoryEx(findExInText(t)||item()[0]);
+  { const m=t.match(/^(?:cerca|trova)(?: (?:un )?esercizi[oa]?)?(?: per)?\s*(.*)$/); if(m) return openSwap(m[1],!m[1]); }
   { const m=t.match(/^(?:cambia|sostituisci)(?: esercizio)?(?: con)?\s*(.*)$/); if(m) return openSwap(text.slice(text.length-m[1].length).trim()); }
   if(isTimeIt(item())){
     if(/^(avvia|via|start|inizia|parti|timer)\b/.test(t)) return startHold();
@@ -1473,7 +1475,7 @@ function drawChips0(){
       +`<button class="chip ${st.cur.nextExtra?"acc":""}" data-cmd="extra">${st.cur.nextExtra?`⭐ Extra su ${esc((EX[curList()[extraIdx()??st.cur.exIdx][0]]||{n:""}).n.split(" ").slice(0,2).join(" "))} ✕`:"＋ Serie extra"}</button>`
       +(isTimeIt(it)?"":`<button class="chip ${st.cur.dropMode?"acc":""}" data-cmd="drop">⬇ Drop set${st.cur.dropMode?" ✓":""}</button>`)
       +(isTimeIt(it)?"":`<button class="chip" data-cmd="unit">⚖ ${prefUnit()==="lb"?"Libbre (lb)":"Chili (kg)"} ⇄</button>`)
-      +`<button class="chip" data-cmd="swap">🔁 Cambia esercizio</button>`
+      +`<button class="chip" data-cmd="find">🔍 Cerca</button><button class="chip" data-cmd="swap">🔁 Cambia esercizio</button>`
       +`<button class="chip" data-cmd="next">Esercizio successivo →</button>`
       +`<button class="chip" data-cmd="hist">📈 Storico</button>`
       +`<button class="chip" data-cmd="list">☰ Elenco</button>`
@@ -1491,7 +1493,7 @@ function drawChips0(){
         const it=curList()[t], nm=EX[it[0]].n, tm=isTimeIt(it);
         if(t!==i) bot(`<b>Serie extra su ${esc(nm)}</b> (esercizio precedente). ${tm?"Scrivi «fatto» quando hai finito.":"Tocca il carico usato, poi ripetizioni e RIR:"}${tm?"":withEx(t,()=>quickWeights(it[0]))}`);
         else sys(`La prossima ${tm?"giro":"serie"} di ${nm} la registro come extra (non conta nelle serie allenanti).`);
-        drawChips(); },next:()=>goEx(st.cur.exIdx+1),hist:showHistoryEx,list:openList,end:finishSession})[b.dataset.cmd](); });
+        drawChips(); },find:()=>openSwap("",true),next:()=>goEx(st.cur.exIdx+1),hist:showHistoryEx,list:openList,end:finishSession})[b.dataset.cmd](); });
 }
 function drawChat(){ $("#chat").innerHTML=""; (st.cur.chat||[]).forEach(drawMsg); }
 
@@ -1644,8 +1646,7 @@ function drawProgram(keepScroll){
 function drawPicker(){
   const pk=pwPick, ids=Object.keys(EX).filter(id=>EX[id].kind!=="time"||MUSCLE[id]);
   const groups=[...MUSCLE_ORDER, ...new Set(ids.map(exGroup).filter(g=>!MUSCLE_ORDER.includes(g)))];
-  const q=pk.q.toLowerCase();
-  const list=ids.filter(id=>(!pk.g||exGroup(id)===pk.g)&&(!q||EX[id].n.toLowerCase().includes(q))).sort((a,b)=>groups.indexOf(exGroup(a))-groups.indexOf(exGroup(b))||EX[a].n.localeCompare(EX[b].n));
+  const list=pk.q.trim()?exSearch(pk.q,ids.filter(id=>!pk.g||exGroup(id)===pk.g)):ids.filter(id=>!pk.g||exGroup(id)===pk.g).sort((a,b)=>groups.indexOf(exGroup(a))-groups.indexOf(exGroup(b))||EX[a].n.localeCompare(EX[b].n));
   openSheet(`Aggiungi a ${pk.sess}`,`
     <input class="inp" id="pkQ" placeholder="Cerca esercizio…" value="${esc(pk.q)}" autocomplete="off">
     <div class="m-recent" style="margin:8px 0">${["Tutti",...groups].map(g=>`<button type="button" class="vchip ${(pk.g||"Tutti")===g?"on":""}" data-g="${esc(g)}">${esc(g)}</button>`).join("")}</div>
@@ -2093,6 +2094,38 @@ function openChat(id){
   openSheet(`Chat ${h.session} · ${dateTxt(h.start)}`,`<div style="display:flex;flex-direction:column">${body}</div>`);
 }
 
+/* ---------------- ricerca esercizi (nome italiano / inglese / uso comune, muscolo, attrezzo; tollera refusi) ---------------- */
+const sN=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const sSt=w=>w.length>=5?w.replace(/(es|s|[aeio])$/,""):w;
+const sPh=t=>String(t||"").split(";").map(sN).filter(Boolean);
+const EQ_SYN={db:"manubri manubrio dumbbell dumbbells db",bb:"bilanciere barbell bb",cable:"cavo cavi cable cables",machine:"macchina machine",plate:"dischi macchina plate",bw:"corpo libero bodyweight"};
+/* alternative consigliate che non sono (ancora) nell'elenco: cercabili anche loro; si creano quando le scegli */
+let VX=null; function exVirt(){ if(VX) return VX; VX={}; const have=new Set(Object.values(EX).map(e=>exKey(e.n))); Object.entries(typeof ALT!=="undefined"?ALT:{}).forEach(([o,L])=>L.forEach(([a,why])=>{ const k=exKey(a); if(EX[a]||have.has(k)||exSameId(a)||!EX[o]||EX[o].kind==="time") return; have.add(k); VX[a]={n:a,s:"",like:o,virt:1,g:exGroup(o)}; })); return VX; }
+const exE=id=>EX[id]||exVirt()[id]||{n:id,s:""}, exG=id=>EX[id]?exGroup(id):(exVirt()[id]||{}).g||"Altri";
+const exPick=id=>EX[id]?id:findOrCreateEx(id,false,exE(id).like);
+function exSearch(q,ids,mg){ const nq=sN(q), S=[]; const mw=id=>sPh(MUSCLE_SYN[exG(id)]||exG(id)), m2=id=>sPh(EX_MUS2[id]||"");
+  if(mg) ids=ids.filter(id=>exG(id)===mg); if(!nq) return ids.slice();
+  const pm=x=>x===nq||(x.length>=4&&sSt(x)===sSt(nq))||(nq.length>=4&&x.startsWith(nq));
+  const all=[...Object.values(MUSCLE_SYN),...Object.values(EX_MUS2)].flatMap(sPh);
+  if(all.some(pm)){ /* ha scritto un muscolo: prima chi lo allena come principale */
+    ids.forEach(id=>{ const r=mw(id).some(pm)?0:m2(id).some(pm)?1:sN(exE(id).n).startsWith(nq)?2:9; if(r<9) S.push([r,id]); }); }
+  if(!S.length){ const tk=nq.split(" ").filter(w=>!/^(di|del|dei|della|al|ai|alla|allo|alle|con|per|il|la|lo|le|i|a|da|in|su|sul|sulla|the|with|on|un|una|e)$/.test(w)), jq=nq.replace(/ /g,""); if(!tk.length) tk.push(nq);
+    for(const fuzzy of [false,true]){ if(S.length) break;
+      ids.forEach(id=>{ const e=exE(id), nm=sN(e.n), ph=[nm,...sPh(EX_SYN[id]||"")], W=ph.join(" ").split(" "), X=[...W,...(EQ_SYN[e.eq]||"").split(" "),...mw(id).join(" ").split(" "),...m2(id).join(" ").split(" "),...sN(e.s).split(" ")];
+        const hit=(w,L)=>L.some(x=>x&&(x.startsWith(w)||(w.length>=5&&x.startsWith(sSt(w)))||(fuzzy&&w.length>=4&&x[0]===w[0]&&mdLev(x.slice(0,Math.max(w.length,x.length<=w.length+1?x.length:w.length)),w)<=(w.length>=7?2:1))));
+        const r=ph.includes(nq)?0:nm.startsWith(nq)?1:ph.some(x=>x.startsWith(nq))?2:tk.every(w=>hit(w,W))?3:jq.length>=4&&ph.some(x=>x.replace(/ /g,"").includes(jq))?4:tk.every(w=>hit(w,X))?5:9; if(r<9) S.push([r,id]); }); } }
+  return S.sort((a,b)=>a[0]-b[0]).map(x=>x[1]); }
+/* barra di ricerca + muscoli; con campo vuoto mostra il contenuto normale della schermata */
+const srHtml=(q="")=>`<div class="srbar"><input class="inp" id="srQ" type="search" enterkeyhint="search" placeholder="🔍 Cerca: nome o muscolo" value="${esc(q)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="srm">${MUSCLE_ORDER.map(g=>`<button type="button" class="vchip" data-srm="${g}">${g}</button>`).join("")}</div></div><div id="srRes"></div>`;
+function srBind(ids,pick,create,first){ let mg=null; const Q=$("#srQ"), R=$("#srRes"), D=$("#srDef"), B=$("#sheetBody");
+  const draw=()=>{ const q=Q.value.trim(), on=!!(q||mg); D.hidden=on; if(!on){ R.innerHTML=""; return; }
+    let L=exSearch(q,ids,mg); if(first&&!q) L=[...L.filter(first),...L.filter(x=>!first(x))];
+    R.innerHTML=(L.map(id=>`<button type="button" class="li" data-sr="${esc(id)}"><span class="nm">${esc(exE(id).n)}</span><span class="rx">${esc(exG(id))}${exE(id).eq?` · ${esc(EQ_LABEL[exE(id).eq]||"")}`:""}</span></button>`).join("")||`<p class="muted">Nessun esercizio trovato.</p>`)+(q.length>=3&&!exSameId(q)?`<button type="button" class="btn wide" id="srNew" style="margin-top:8px">➕ Crea “${esc(q)}”</button>`:"");
+    R.querySelectorAll("[data-sr]").forEach(b=>b.onclick=()=>{ closeSheet(); pick(exPick(b.dataset.sr)); }); if($("#srNew")) $("#srNew").onclick=()=>{ closeSheet(); create(q); }; };
+  Q.oninput=draw; Q.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); Q.blur(); } };
+  B.querySelectorAll("[data-srm]").forEach(b=>b.onclick=()=>{ mg=mg===b.dataset.srm?null:b.dataset.srm; B.querySelectorAll("[data-srm]").forEach(x=>x.classList.toggle("on",x.dataset.srm===mg)); draw(); });
+  draw(); }
+
 /* ---------------- cambio esercizio ---------------- */
 /* esercizio in più nella sessione: si aggiunge in fondo, non sostituisce nessuno */
 function addExToSession(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id; if(!EX[id]) return;
@@ -2108,43 +2141,52 @@ function openAddEx(){
   if(!st.cur) return; const have=new Set(curList().map(x=>x[0]));
   const groups={}; Object.entries(EX).forEach(([id,e])=>{ if(EX_ALIAS[id]||have.has(id)) return;
     const where=Object.keys(SESSIONS).filter(s=>SESSIONS[s].some(x=>x[0]===id)); const g=st.custom[id]?"I tuoi esercizi":(where[0]||"Altri"); (groups[g] ||= []).push([id,e,where]); });
-  openSheet("Aggiungi esercizio",`<p class="muted" style="margin-top:0">Si aggiunge in fondo alla sessione di oggi; gli esercizi della scheda restano tutti.</p>
-    <form id="adForm" class="m-form" style="margin-bottom:12px"><input class="inp" id="adName" placeholder="Nome esercizio (es. Face pull)"><button class="btn acc">Aggiungi</button></form>
-    ${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-ad="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}`);
+  openSheet("Aggiungi esercizio",`${srHtml()}<div id="srDef">${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-ad="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}</div>`);
+  srBind([...Object.values(groups).flat().map(x=>x[0]),...Object.keys(exVirt()).filter(a=>!EX[a]&&!exSameId(a))],addExToSession,n=>addExToSession(findOrCreateEx(n,false)));
   $("#sheetBody").querySelectorAll("[data-ad]").forEach(b=>b.onclick=()=>{ closeSheet(); addExToSession(b.dataset.ad); });
-  $("#adForm").onsubmit=e=>{ e.preventDefault(); const n=$("#adName").value.trim(); if(!n) return; closeSheet(); addExToSession(findOrCreateEx(n,false)); };
 }
-function openSwap(prefill=""){
+function openSwap(prefill="",focus=false){
   if(!st.cur) return;
   const k=st.cur.exIdx, orig=origId(k), cur=item()[0], timed=isTimeIt(item());
   const groups={}; Object.entries(EX).forEach(([id,e])=>{ if(id===cur || (e.kind==="time")!==timed) return;
     if(EX_ALIAS[id]) return;
     const where=Object.keys(SESSIONS).filter(s=>SESSIONS[s].some(x=>x[0]===id)); const g=st.custom[id]?"I tuoi esercizi":(where[0]||"Altri"); (groups[g] ||= []).push([id,e,where]); });
   openSheet("Cambia esercizio",`
-    <button class="btn acc wide" id="swAdd" style="margin:0 0 12px">➕ Aggiungi un esercizio in più (non sostituisce ${esc(EX[cur].n)})</button>
-    <p class="muted" style="margin-top:0">Al posto di <b>${esc(EX[orig].n)}</b>${cur!==orig?` (ora: ${esc(EX[cur].n)})`:""}. Serie, ripetizioni e recupero restano quelli della scheda; lo storico e i carichi seguono il nuovo esercizio.</p>
+    <p class="muted" style="margin:0 0 8px">Al posto di <b>${esc(EX[cur].n)}</b></p>
+    ${srHtml(prefill)}<div id="srDef">
     ${cur!==orig?`<button class="btn wide" id="swBack" style="margin:0 0 12px">↩ Torna a ${esc(EX[orig].n)}</button>`:""}
     ${altHtml(orig,cur)}
+    ${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-sw="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}
+    <button class="btn wide" id="swAdd" style="margin:14px 0 8px">➕ Aggiungi invece un esercizio in più</button>
     <form id="rnForm" class="m-form" style="margin-bottom:6px"><input class="inp" id="rnName" placeholder="Rinomina ${esc(EX[cur].n)}" value=""><button class="btn">✏️ Rinomina</button></form>
-    <p class="muted" style="margin:0 0 12px">Rinomina = stesso esercizio con un altro nome: storico e carichi restano. Per un esercizio diverso usa le opzioni sotto.</p>
-    <form id="swForm" class="m-form" style="margin-bottom:12px"><input class="inp" id="swName" placeholder="Nuovo esercizio (es. Chest press macchina)" value="${esc(prefill)}"><button class="btn acc">Usa</button></form>
-    ${Object.entries(groups).map(([g,arr])=>`<h3 class="sec" style="margin:14px 2px 6px">${esc(g)}</h3>`+arr.map(([id,e,where])=>`<button class="li" data-sw="${id}"><span class="nm">${esc(e.n)}</span><span class="rx">${esc(where.join(" · "))}</span></button>`).join("")).join("")}`);
+</div>`);
+  srBind([...Object.values(groups).flat().map(x=>x[0]),...(timed?[]:Object.keys(exVirt()).filter(a=>!exSameId(a)))],swapTo,n=>swapTo(findOrCreateEx(n,timed)),id=>exG(id)===exGroup(cur));
+  if(focus) $("#srQ").focus();
   $("#swAdd").onclick=()=>openAddEx();
   $("#sheetBody").querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{ closeSheet(); swapTo(b.dataset.sw); });
   $("#sheetBody").querySelectorAll("[data-alt]").forEach(b=>b.onclick=()=>{ closeSheet(); const a=b.dataset.alt; swapTo(EX[a]?a:findOrCreateEx(a,false,orig)); });
   const back=$("#swBack"); if(back) back.onclick=()=>{ closeSheet(); swapTo(orig); };
-  $("#rnForm").onsubmit=e=>{ e.preventDefault(); const n=$("#rnName").value.trim(); if(!n) return; const was=EX[cur].n; renameEx(cur,n); closeSheet(); sys(`Rinominato: ${was} → ${EX[cur].n} (stesso storico)`); drawVideo(); drawExbar(); drawTop(); };
-  $("#swForm").onsubmit=e=>{ e.preventDefault(); const n=$("#swName").value.trim(); if(!n) return; closeSheet(); swapTo(findOrCreateEx(n,timed)); };
+  $("#rnForm").onsubmit=e=>{ e.preventDefault(); const n=$("#rnName").value.trim(); if(!n) return; const o=exSameId(n);
+    if(o&&o!==cur){ if(!st.custom[cur]||st.custom[o]&&EX[o].kind==="time"){ closeSheet(); return bot(`<b>${esc(EX[o].n)}</b> esiste già con il suo storico. Per passare a quello usa 🔍 Cerca.`); }
+      const w=EX[cur].n; mergeExInto(cur,o); recomputeSugg(o); save(); closeSheet(); sys(`Uniti: ${w} → ${EX[o].n} (un solo storico)`); drawVideo(); drawExbar(); drawTop(); return; }
+    const was=EX[cur].n; renameEx(cur,n); closeSheet(); sys(`Rinominato: ${was} → ${EX[cur].n} (stesso storico)`); drawVideo(); drawExbar(); drawTop(); };
 }
 function altHtml(orig,cur){
   const list=(typeof ALT!=="undefined"&&ALT[orig])||[]; if(!list.length) return "";
   return `<h3 class="sec" style="margin:4px 2px 6px">Alternative consigliate · stesso muscolo e stesso stimolo</h3>`+
-    list.filter(([a])=>a!==cur).map(([a,why])=>`<button class="li alt" data-alt="${esc(a)}"><span class="nm"><b>${esc(EX[a]?EX[a].n:a)}</b><br><span class="rx">${esc(why)}</span></span><span class="rx">${EX[a]&&EX[a].v.length?"▶ video":""}</span></button>`).join("")+
-    `<h3 class="sec" style="margin:14px 2px 6px">Oppure scrivi un altro esercizio</h3>`;
+    list.map(([a,why])=>[EX[a]?a:exSameId(a)||a,why]).filter(([a],i,L)=>a!==cur&&a!==orig&&L.findIndex(x=>x[0]===a)===i).map(([a,why])=>`<button class="li alt" data-alt="${esc(a)}"><span class="nm"><b>${esc(EX[a]?EX[a].n:a)}</b><br><span class="rx">${esc(why)}</span></span><span class="rx">${EX[a]&&EX[a].v.length?"▶ video":""}</span></button>`).join("");
 }
 /* nome normalizzato: minuscole, senza accenti, plurali inglesi semplici ("extensions" = "extension") */
 const exKey = n => String(n).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\(.*?\)/g," ").replace(/[^a-z0-9]+/g," ").trim().split(" ").map(w=>w.length>3?w.replace(/(es|s)$/,""):w).join(" ");
-function findOrCreateEx(name,timed,like){
+/* stesso esercizio scritto in un altro modo (lingua, ordine delle parole, preposizioni, plurali) → id già esistente */
+const sameKey=n=>String(n).toLowerCase().replace(/high[\s-]*to[\s-]*low/g,"hightolow").replace(/low[\s-]*to[\s-]*high/g,"lowtohigh").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim().split(" ").filter(w=>w&&!/^(di|del|dei|al|ai|alla|alle|allo|con|su|da|in|il|la|lo|le|i|a|l|the|with|on)$/.test(w)).map(w=>w.length>3?w.replace(/(es|s)$/,""):w).sort().join(" ");
+let SAME=null;
+function exSameId(name){ if(!SAME){ SAME={}; Object.entries(EX_SAME).forEach(([id,t])=>t.split(";").forEach(n=>{ SAME[sameKey(n)]=id; })); }
+  const k=sameKey(name); if(!k) return null; const al=id=>EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id;
+  const own=Object.keys(EX).find(id=>!st.custom[id]&&(sameKey(EX[id].n)===k||(EX[id].n0&&sameKey(EX[id].n0)===k))); if(own) return al(own);
+  if(SAME[k]&&EX[SAME[k]]) return SAME[k];
+  const cu=Object.keys(st.custom).find(id=>EX[id]&&(sameKey(EX[id].n)===k||(EX[id].n0&&sameKey(EX[id].n0)===k))); return cu||null; }
+function findOrCreateEx(name,timed,like){ const sm=exSameId(name); if(sm&&(EX[sm].kind==="time")===!!timed) return sm;
   const low=name.toLowerCase().trim(), key=exKey(name);
   const hit=Object.entries(EX).find(([,e])=>e.n.toLowerCase()===low) || Object.entries(EX).find(([id,e])=>!st.custom[id]&&exKey(e.n)===key) || Object.entries(EX).find(([,e])=>e.n.toLowerCase().includes(low)&&low.length>=5);
   if(hit) return hit[0];
@@ -2723,6 +2765,11 @@ if(!st.mig141){ let n=0;
     const base=Object.keys(EX).find(id=>id!==cid && !st.custom[id] && EX[id].kind!=="time" && exKey(EX[id].n0||EX[id].n)===exKey(c.n));
     if(base){ n+=mergeExInto(cid,base)||0; recomputeSugg(base); } });
   st.mig141=true; save(); if(n) setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); }
+/* a ogni avvio e a ogni sincronizzazione: esercizi creati a mano che sono lo STESSO di uno esistente → un solo storico */
+function mergeSame(){ let n=0; Object.keys(st.custom).forEach(cid=>{ const c=st.custom[cid]; if(!c||!c.n||c.kind==="time"||!EX[cid]||Object.values(EX_ALIAS).includes(cid)) return;
+    const to=exSameId(EX[cid].n0||c.n); if(!to||to===cid||!EX[to]||EX[to].kind==="time") return; const nm=EX[cid].n; mergeExInto(cid,to); recomputeSugg(to); n++; console.info("uniti:",nm,"→",EX[to].n); });
+  if(n){ VX=null; save(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },3000); } return n; }
+mergeSame();
 if(!st.mig123 && EX.cx_seated_row){ let ch=false;
   st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex==="cable_row"){ e.ex="cx_seated_row"; ch=true; } }));
   if(st.cur&&st.cur.subs) Object.keys(st.cur.subs).forEach(k=>{ const id=st.cur.subs[k];

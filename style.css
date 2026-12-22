@@ -682,3 +682,6 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .delq{background:#3a1f1f;border:1px solid var(--red);border-radius:8px;padding:8px 10px;margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .delq[hidden]{display:none}
 .vchip.arm{border-color:var(--red);color:var(--red)}
+.srbar{position:sticky;top:0;z-index:4;background:var(--bg);padding:2px 0 8px}
+.srbar .inp{width:100%;font-size:16px}
+.srm{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}.srm::-webkit-scrollbar{display:none}.srm .vchip{flex:none}
