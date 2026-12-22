@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "196";
+const APP_VERSION = "197";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -562,13 +562,16 @@ async function onSend(text){
     }
   }
   if(st.settings.allAI && aiReady() && navigator.onLine) return askAI(text,null,true);
-  if(!isQuestion(t) && p.found){ st.cur.pending=null; return logSet(p); }
+  if(!isQuestion(t) && p.found){ if(unsureSet(text,p)) return aiReady()&&navigator.onLine?askAI(text,null,true):askFixOrNew(text); st.cur.pending=null; return logSet(p); }
   return askAI(text);
 }
+/* parole in più e serie incompleta: potrebbe essere una correzione */
+function unsureSet(text,p){ if(!curList().some((_,i)=>setsOf(i).length)||findExStrict(text)||FAIL_RE.test(text)) return false; return freeWords(text).length>=1&&!(p.kg!=null&&p.reps!=null&&p.rir!=null); }
+function askFixOrNew(text){ let x=null; curList().forEach((_,i)=>setsOf(i).forEach(y=>{ if(!x||(y.t||0)>=(x.t||0)) x=y; })); st.cur.pending={need:"fixOrNew",text}; save(); bot(`«${esc(text)}»: <b>correggo l'ultima serie</b> (${esc(setTxt0(x))}) o è una <b>serie nuova</b>?`); drawChips(); }
 /* ripiego locale quando l'AI non risponde in modalità "tutto a Gemini" */
 function localFallback(text){
   const p=parseSet(text);
-  if(!isQuestion(text.toLowerCase()) && p.found){ sys("L'AI non risponde: registro la serie con il riconoscimento automatico."); st.cur.pending=null; logSet(p); return true; }
+  if(!isQuestion(text.toLowerCase()) && p.found){ if(unsureSet(text,p)){ askFixOrNew(text); return true; } sys("L'AI non risponde: registro la serie con il riconoscimento automatico."); st.cur.pending=null; logSet(p); return true; }
   return false;
 }
 
@@ -589,21 +592,35 @@ function moveLastSet(t){
   syncNow(true); }
 /* ---------------- correzioni a voce o scritte: cambiano la serie già registrata, non ne creano una nuova ---------------- */
 let fixSyncT=null; const fixSync=()=>{ clearTimeout(fixSyncT); fixSyncT=setTimeout(()=>{ try{ syncNow(true); }catch(e){} },2500); };
+/* inglese → italiano, solo per capire le correzioni */
+const enIt=t=>String(t).toLowerCase().replace(/[’`]/g,"'").replace(/\bdrop[\s-]?sets?\b/g,"dropset").replace(/\b(?:instead of|rather than)\b/g,"invece di").replace(/\b(?:it's|its|it is|it was|that was|they were|was|were|should be|should have been)\b/g,"erano").replace(/\b(?:wasn't|weren't|was not|were not|isn't|not)\b/g,"non")
+  .replace(/\b(?:i was wrong|i made a mistake|my mistake|mistake|wrong|incorrect|fix|change|edit|update|correct(?:ion)?|actually|i meant|i mean|sorry|oops)\b/g," correggi ").replace(/\b(?:missing|missed|forgot(?:ten)?|left out|you skipped|didn't (?:log|add|record|count|save))\b/g,"manca").replace(/\b(?:add|also|plus)\b/g,"aggiungi")
+  .replace(/\bprevious set\b|\blast (?:set|one)\b|\blast\b/g,"ultima serie").replace(/\bfirst (?:set|one)\b|\bset one\b/g,"prima serie").replace(/\bsecond (?:set|one)\b|\bset two\b/g,"seconda serie").replace(/\bthird (?:set|one)\b/g,"terza serie").replace(/\bset (\d)\b/g,"serie $1").replace(/\b(?:the|it|to|at|of|in|my|for|you|i|did|is|by|from)\b/g," ")
+  /* sinonimi */
+  .replace(/\b(?:aggiust\w*|sistem(?:a|are|ala|alo)|rimedia\w*|riscriv\w*|rivedi|sostituisci|cambia(?=[^a-z].*\d)|ritocca\w*|aggiorna\w*|errat[oaie]|sbaglio|svista|refuso|replace|amend|adjust|revise|typo)\b/g," correggi ")
+  .replace(/\b(?:tralasciat\w*|omess\w*|(?:hai|avevi) saltat\w*|scordat\w*|dimenticat\w*|(?:hai|ti sei) pers[oaie]|skipped|omitted|lacks?|lacking)\b/g,"manca").replace(/\b(?:inserisci\w*|includi\w*|metti(?:ci)? anche|completa(?:re)? con|append|include|insert)\b/g,"aggiungi")
+  .replace(/\b(?:piuttosto che|e mica|mica|anzich[eé]|al posto di)\b/g,"invece di").replace(/\b(?:colpi|volte|times|ripetute|ripetizion[ei]|alzate)\b/g,"rip").replace(/\b(?:chilogramm[oi]|chiletti|kilos?|kilograms?)\b/g,"kg").replace(/\b(?:pounds?|libbr[ae])\b/g,"lb")
+  .replace(/\b(?:risultavano|dovevano essere|doveva essere|sarebbero|sarebbe|valeva|pesav\w+|facevano)\b/g,"erano").replace(/\b(?:quella finale|la pi[uù] recente|most recent)\b/g,"ultima serie").replace(/\b(?:iniziale|quella iniziale)\b/g,"prima serie")
+  /* italiano detto in altri modi */
+  .replace(/\b(?:la\s+)?serie\s+(?:di prima|precedente|appena fatta|scorsa)\b|\bquella di prima\b/g,"ultima serie").replace(/\b(?:ho scritto male|ho detto male|hai capito male|hai scritto male|ho messo male|non [eè] giust[oa]|giust[oaie] (?:sono|[eè]|era|erano)|quell[oaie] giust[oaie]|corrett[oaie] (?:sono|[eè])|[eè] sbagliat[oa]|mi sa che|mi correggo|cambia(?:la|lo)? in|metti(?:la|lo)? a)\b/g," correggi ")
+  .replace(/\b(?:non hai (?:messo|scritto|registrato|contato|segnato|aggiunto|salvato)|non c'[eè](?:rano)?|ti sei (?:dimenticato|scordato|perso)|hai scordato|c'erano (?:anche|pure)|c'era (?:anche|pure)|finiva con|finisce con|l'ultimo scalino era)\b/g,"manca").replace(/\s+/g," ").trim();
 const FIX_START=/^(?:no+[\s,.:]+|scusa[\s,.:]+|ops[\s,.:]+|aspetta[\s,.:]+)*(?:correg\w*|corrett\w*|correzion\w*|rettific\w*|modific\w*|(?:ho|mi sono|avevo)\s+sbagliat\w*|sbagliat\w*|errore|in realt[aà]|anzi|intendevo|volevo dire)(?=[\s,.:]|$)/i;
-function isFix(t){ if(isQuestion(t)&&!FIX_START.test(t)) return false; if(/\?\s*$/.test(t)) return false;
+function isFix(t0){ const t=enIt(t0); if(/\bcome\b|\bperch|\bdovrei\b|\bquanto\b/.test(t)) return false; const any=curList().some((_,i)=>setsOf(i).length)||st.cur.pending;
+  if(any&&/\d/.test(t)&&!/\?\s*$/.test(t)&&(/\b(?:correg\w*|corrett\w*|sbagliat\w*|sbagliavo|rettific\w*|intendevo)\b/.test(t)||/\d[^\d]{0,14}\b(?:non|invece di|invece che)\s+(?:er[ao]n?o?\s+)?\d/.test(t)||/\b(?:non|invece di|invece che)\s+(?:er[ao]n?o?\s+)?\d+[^\d]{0,14}\d/.test(t)&&!/\d.*\d.*\d/.test(t)||/\b(?:era|erano)\b[^\d]{0,24}\d/.test(t)||/\d\s*(?:kg|lbs?|rip\w*|reps?)?\s+(?:era|erano)\b/.test(t))) return true;
+  if(isQuestion(t)&&!FIX_START.test(t)) return false; if(/\?\s*$/.test(t)) return false;
   return FIX_START.test(t)||/^(?:no[\s,]+)?(?:la |l')?(?:prima|seconda|terza|quarta|ultima|penultima|serie\s*\d+)?\s*(?:serie\s*)?(?:er[ao]n?o?|erano)\s+\S/i.test(t)||(/\d/.test(t)&&/\bnon\s+(?:er[ao]n?o?\s+)?\d/i.test(t)&&/\b(?:era|erano|ma|bens[iì])\b/i.test(t)); }
 function fixSugg(k){ const it=curList()[k], id=it&&it[0]; if(id&&st.cur.prevSugg&&id in st.cur.prevSugg){ const nt=nextTime(it,setsOf(k),(perfsOf(id)[0]||{}).sets); if(nt) st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; } }
 function fixSet(raw){
   const F=x=>+String(x).replace(",","."), ORD={prim:1,second:2,terz:3,quart:4,quint:5};
-  let t=norm(raw).toLowerCase().replace(FIX_START," ").replace(/[,;:]/g," "), n=null, m, last=null, li=-1;
+  let t=norm(enIt(raw)).toLowerCase().replace(FIX_START," ").replace(/\b(?:correg\w*|corrett\w*|sbagliat\w*|intendevo|rettific\w*)\b/g," ").replace(/[,;:]/g," "), n=null, m, last=null, li=-1;
   const noun=()=>bot(`Cosa correggo? Per esempio: <i>«correggi, erano 12 kg non 10»</i>, <i>«la prima serie era 8 rip»</i>, <i>«era curl manubri»</i>.`);
-  if((m=t.match(/\bserie\s*(\d)\b(?!\s*(?:kg|lb|rip|rir|[x×]))/))||(m=t.match(/\b(\d)\s*[aª°]\s*serie/))){ n=+m[1]; t=t.replace(m[0]," "); }
+  if((m=t.match(/\bserie\s*(\d)\b(?!\s*(?:kg|lb|rip|rep|rir|[x×]))/))||(m=t.match(/\b(\d)\s*[aª°]\s*serie/))){ n=+m[1]; t=t.replace(m[0]," "); }
   else if((m=t.match(/\b(prim|second|terz|quart|quint)[ao]\b(?:\s*serie)?/))){ n=ORD[m[1]]; t=t.replace(m[0]," "); }
   const pen=/\bpenultima\b/.test(t); t=t.replace(/\b(pen)?ultima\b/g," ");
   /* valore sbagliato: "non 10", "invece di 10", "al posto di 10" */
   const wrong=[]; t=t.replace(/\b(?:e\s+)?(?:non|invece di|invece che|al posto di|anzich[eé])\s+(?:er[ao]n?o?\s+|di\s+)?(\d+(?:[.,]\d+)?)\s*(kg|chili|kili|lbs?|libbre|rip\w*|reps?|rir)?(?:\s*[x×*]\s*\d+)?/g,(q,a,u)=>{ wrong.push([F(a),u||""]); return " "; });
   /* una serie ancora a metà (manca rip o RIR): correggo quella */
-  if(st.cur.pending&&st.cur.pending.need!=="dropOr2"&&n==null){ const pd=st.cur.pending, q=parseSet(t); if(q.found){ const bare=(t.match(/\d+(?:[.,]\d+)?/g)||[]).length===1&&!/kg|chil|kil|lb|libb|rip|rep|rir/.test(t), W=wrong[0]&&wrong[0][0]; const v={...pd};
+  if(st.cur.pending&&!["dropOr2","fixOrNew"].includes(st.cur.pending.need)&&n==null){ const pd=st.cur.pending, q=parseSet(t); if(q.found){ const bare=(t.match(/\d+(?:[.,]\d+)?/g)||[]).length===1&&!/kg|chil|kil|lb|libb|rip|rep|rir/.test(t), W=wrong[0]&&wrong[0][0]; const v={...pd};
       if(bare){ const z=F(t.match(/\d+(?:[.,]\d+)?/)[0]); if(W!=null&&W===pd.reps) v.reps=z; else v.kg=z; } else { if(q.kg!=null){ v.kg=q.kg; if(q.unit) v.unit=q.unit; } if(q.reps!=null) v.reps=q.reps; if(q.rir!=null) v.rir=q.rir; }
       return logSet(v); } }
   curList().forEach((_,i)=>setsOf(i).forEach(x=>{ if(x.sec==null&&(!last||(x.t||0)>=(last.t||0))){ last=x; li=i; } })); if(!last) return bot("Oggi non c'è ancora nessuna serie da correggere.");
@@ -613,6 +630,9 @@ function fixSet(raw){
     if(!ex&&!/\d/.test(t)) return noun(); }
   let k=li, dst=null; if(ex&&curList()[li][0]!==ex){ const c=curList().map((x,i)=>i).filter(i=>curList()[i][0]===ex), w=c.filter(i=>setsOf(i).length); if(/\d/.test(t)&&w.length) k=w[w.length-1]; else dst=ex; }
   const L=setsOf(k); let j=n!=null?n-1:k===li?L.indexOf(last):L.length-1; if(pen) j=L.length-2; const x=L[j]; if(!x) return bot(`Su <b>${esc(EX[curList()[k][0]].n)}</b> non c'è la serie ${n||""}. Ci sono: ${L.map((y,i)=>`${i+1}) ${esc(setTxt(y))}`).join(", ")||"nessuna"}.`);
+  if(!wrong.length&&!setPairs(t).length){ const ty=u=>/^(kg|chi|kil|lb|lib)/.test(u)?"kg":/^re?i?p/.test(u)?"reps":u==="rir"?"rir":"", V=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(kg|chili|kili|lbs?|libbre|rip\w*|reps?|rir)?/g)].map(z=>({n:F(z[1]),u:z[2]||"",z:z[0]}));
+    if(V.length===2){ const a=ty(V[0].u), b=ty(V[1].u), T=a||b; if(!a||!b||a===b){ const cv=T==="reps"?[x.reps]:T==="rir"?[x.rir]:T==="kg"?(x.drop?x.drop.map(d=>x.u==="lb"?d.v:d.kg):[x.pv!=null?x.pv:valOf(x)]):[x.pv!=null?x.pv:valOf(x),x.reps];
+        const o=cv.includes(V[0].n)?0:cv.includes(V[1].n)?1:-1; if(o>=0&&V[0].n!==V[1].n){ const w=V[o], k2=V[1-o]; wrong.push([w.n,w.u||k2.u]); t=t.replace(w.z," ").replace(k2.z,` ${k2.n} ${k2.u||w.u} `); } else if(a&&a===b) return bot(`Ultima serie: <b>${esc(setTxt0(x))}</b>. Quale valore è giusto? Scrivi per esempio <i>«correggi ${kgTxt(V[1].n)} ${T==="kg"?"kg":T==="reps"?"rip":"RIR"}»</i>.`); } } }
   const before=setTxt0(x), nm0=EX[curList()[k][0]].n, snap={k,j,x:JSON.stringify(x)}, pairs=setPairs(t), W=wrong[0]&&wrong[0][0], nums=(t.match(/\d+(?:[.,]\d+)?/g)||[]).map(F); let ch=false;
   const setKg=(v,u)=>{ const rp=x.rp>1?x.rp:0, cw=x.cw||0, had=rp||cw||(x.gf&&x.gf!==1); delete x.rp; delete x.pv; delete x.cw; delete x.raw; x.kg=toKg(v,u); if(u==="lb"){ x.u="lb"; x.v=v; } else { delete x.u; delete x.v; } if(had) adjustSet(x,rp||1,cw); };
   const reDrop=(D,u)=>{ x.drop=D; x.kg=D[0].kg; if(u==="lb"){ x.u="lb"; x.v=D[0].v; } else { delete x.u; delete x.v; } x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; };
@@ -638,7 +658,7 @@ function fixSet(raw){
   st.cur.lastFix=snap; st.cur.lineQ=[]; save(); drawExbar(); drawTop(); drawChips(); fixSync();
   bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[kk][0]].n)}<br><span class="muted">prima: ${esc(dst?nm0+" · ":"")}${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b><br><span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); }
 /* "mancano 6 rep da 5 kg (nel drop set)", "aggiungi 5kg x 6 al drop" → scalino aggiunto all'ultima serie */
-function addPart(raw){ const t=norm(raw).toLowerCase(); if(isQuestion(t)&&!/^manca/.test(t)) return false; const mk=/\b(manca\w*|hai (?:saltato|dimenticato|perso)|ho dimenticato|dimenticat\w*)\b/.test(t), ad=/\b(aggiung\w*|anche|pi[uù])\b/.test(t)&&/\b(drop\w*|scalin\w*|serie continua)\b/.test(t); if(!mk&&!ad) return false;
+function addPart(raw){ const t=norm(enIt(raw)).toLowerCase(); if(isQuestion(t)&&!/^manca/.test(t)) return false; const mk=/\b(manca\w*|hai (?:saltato|dimenticato|perso)|ho dimenticato|dimenticat\w*)\b/.test(t), ad=/\b(aggiung\w*|anche|pi[uù])\b/.test(t)&&/\b(drop\w*|scalin\w*|serie continua)\b/.test(t); if(!mk&&!ad) return false;
   let P=setPairs(t); if(!P.length){ const q=parseSet(t); if(q.kg==null||q.reps==null) return false; P=[{kg:q.kg,unit:q.unit,reps:q.reps}]; }
   let x=null,k=-1; curList().forEach((_,i)=>setsOf(i).forEach(y=>{ if(y.sec==null&&(!x||(y.t||0)>=(x.t||0))){ x=y; k=i; } })); if(!x) return false; if(!x.drop&&!/drop|scal|continu/.test(t)) return false;
   const u=unitOf(x), before=setTxt0(x), L=setsOf(k), D=x.drop?x.drop.map(d=>({...d})):[{kg:x.kg,...(u==="lb"?{v:x.v}:{}),reps:x.reps}]; st.cur.lastFix={k,j:L.indexOf(x),x:JSON.stringify(x)};
@@ -920,7 +940,7 @@ ${COACH_KNOWLEDGE}
 
 FORMATO DELLA RISPOSTA:
 - Se il messaggio comunica una o più serie appena fatte, rispondi SOLO con una riga per serie, nell'ordine in cui le ha fatte: #SERIE kg=<numero o ?> unita=<kg|lb|?> rip=<numero o ?> rir=<numero o ?> nota="<breve nota o vuoto>". Esempio: "36x5 30x5 ha ceduto la presa" = due righe, kg=36 rip=5 e kg=30 rip=5, rir=0 se la serie si è fermata per cedimento (anche solo della presa), nota="presa ceduta". Non confondere un carico con il RIR: il RIR è solo il numero indicato con "RIR" o "@". Se il RIR non si capisce metti ?.
-- Se l'utente segnala che una serie GIÀ registrata è sbagliata o incompleta, NON dire mai di averla corretta: rispondi SOLO con #CORREGGI seguito dalla serie completa e giusta. Serie normale: "#CORREGGI serie 2 12 kg 8 rip rir 1" (il numero della serie nell'esercizio più recente; ometti ciò che non cambia). Drop set: tutti gli scalini, "#CORREGGI serie 1 10kg x 10 7.5kg x 6 5kg x 6". Se non è chiaro cosa cambiare, fai una domanda.
+- Se il SIGNIFICATO del messaggio (in qualsiasi lingua, ordine di parole o forma) è che una serie GIÀ registrata è sbagliata o incompleta (es. "actually 8 reps", "erano meno", "you forgot 5kg x 6"), non usare #SERIE e NON dire mai di averla corretta: rispondi SOLO con #CORREGGI seguito dalla serie completa e giusta. Serie normale: "#CORREGGI serie 2 12 kg 8 rip rir 1" (il numero della serie nell'esercizio più recente; ometti ciò che non cambia). Drop set: tutti gli scalini, "#CORREGGI serie 1 10kg x 10 7.5kg x 6 5kg x 6". Se non è chiaro cosa cambiare, fai una domanda.
 - Se l'utente vuole sostituire l'esercizio corrente (es. macchina occupata), rispondi SOLO con: #CAMBIA <nome dell'esercizio>
 - In tutti gli altri casi rispondi direttamente, senza JSON e senza preamboli. Puoi usare markdown leggero quando aiuta la lettura in palestra: **grassetto** per i numeri chiave, titoletti brevi con "### " (es. "### Oggi — proposta", "### Storico — 30/10"), elenchi puntati con "- " e piccole tabelle markdown (es. | Serie | Carico | Reps | RIR |) per piani o confronti di serie. Per risposte brevi basta il testo.
 
@@ -1096,6 +1116,7 @@ async function askAI2(text,img,viaAll,sentIdx){
   if(j && j.azione==="serie" && isTimeIt(item())) return logTimed();
   if(j && j.azione==="serie" && (j.rip!=null || j.rir!=null)){ st.cur.pending=null; return logSet({kg:j.kg??null,unit:j.unita==="lb"?"lb":j.unita==="kg"?"kg":null,reps:j.rip??null,rir:j.rir??null}); }
   bot(md(j&&j.testo ? j.testo : out.replace(/^```\w*|```$/g,"")));
+  if(/\d/.test(text)&&!isQuestion(text.toLowerCase())&&parseSet(text).found&&/hai ragione|corrett|aggiornat|registrat|aggiunt|mancava|sistemat|modificat/i.test(out)&&curList().some((_,i)=>setsOf(i).length)) askFixOrNew(text);
 }
 
 /* ---------------- timer di recupero ---------------- */
@@ -1530,7 +1551,8 @@ function drawChips(){
 function drawChips0(){
   const c=$("#chips"), pend=st.cur&&st.cur.pending;
   let html="";
-  if(pend && pend.need==="dropOr2") html=`<button class="chip acc" data-cmd="asDrop">⬇ Drop set</button><button class="chip" data-cmd="as2">Due serie</button>`;
+  if(pend && pend.need==="fixOrNew") html=`<button class="chip acc" data-cmd="fixIt">✏️ Correggi l'ultima</button><button class="chip" data-cmd="newIt">＋ Serie nuova</button>`;
+  else if(pend && pend.need==="dropOr2") html=`<button class="chip acc" data-cmd="asDrop">⬇ Drop set</button><button class="chip" data-cmd="as2">Due serie</button>`;
   else if(pend && pend.need==="undoPrev") html= `<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
   else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button><button class="chip" data-say="carrucola">⚙ Carrucola 2:1 (= ${wTxt(Math.round(pend.kg/2*100)/100,pend.unit)})</button><button class="chip" data-say="pacco diverso">🏋 Pacco pesi diverso</button>`;
   else if(pend && pend.need==="rir") html=[0,1,1.5,2,2.5,3,4,5,6].map(v=>`<button class="chip ${v>=RIR_MIN&&v<=RIR_MAX?"acc":""}" data-say="RIR ${v}">RIR ${v%1?`${Math.floor(v)}/${Math.ceil(v)}`:v}</button>`).join("");
@@ -1554,6 +1576,7 @@ function drawChips0(){
   $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rip RIR 2 — o fai una domanda";
   c.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>onSend(b.dataset.say));
   c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,asDrop:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t) logDrop(setPairs(t),t); drawChips(); },
+    fixIt:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t) fixSet('correggi '+t); drawChips(); },newIt:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t){ const ps=setPairs(t); ps.length>=2?logDrop(ps,t):logSet(parseSet(t)); } drawChips(); },
     as2:()=>{ const t=st.cur.pending&&st.cur.pending.text; st.cur.pending=null; if(t){ const ps=setPairs(t), fail=FAIL_RE.test(t); ps.forEach((x,i)=>logSet({...x,rir:fail?0:null,note:""})); } drawChips(); },redo:redoSet,undoYes:()=>undoSet(true),undoNo:()=>{ st.cur.pending=null; save(); sys("Ok, nessuna serie tolta."); drawChips(); },drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
         if(st.cur.nextExtra){ st.cur.nextExtra=false; save(); return drawChips(); }
         const i=st.cur.exIdx, t=(!setsOf(i).length && i>0) ? i-1 : i;   // esercizio appena iniziato: l'extra va su quello precedente
