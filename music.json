@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T16:58:09+00:00",
+ "updated": "2026-12-22T22:10:10+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -2001,6 +2001,12 @@
    "id": "UC9X2f4pVXSNzsJ2c6ZQVqBQ",
    "videos": [
     {
+     "id": "qMaGYoTrr8c",
+     "title": "SATOSHI MUOVERÀ I SUOI BITCOIN? LA PREVISIONE DI ADAM BACK",
+     "dur": 296,
+     "date": "2026-12-22T17:30:01+00:00"
+    },
+    {
      "id": "rT5z0xRYSzA",
      "title": "ETHEREUM STA BATTENDO BITCOIN! È SOLO L’INIZIO?",
      "dur": 601,
@@ -2065,12 +2071,6 @@
      "title": "Perché i MERCATI potrebbero SALIRE dopo le ELEZIONI MIDTERM USA",
      "dur": 1462,
      "date": "2026-11-01T15:30:30+00:00"
-    },
-    {
-     "id": "btTatdpWRIM",
-     "title": "BINANCE HACKERATO: RUBATI 6,3 MILIARDI! COS'È SUCCESSO? COSA SUCCEDE ORA?",
-     "dur": 1014,
-     "date": "2026-10-30T09:58:25+00:00"
     }
    ]
   },
@@ -2313,6 +2313,12 @@
    "id": "UCtEj8sqnI-ClWqY_a-CtEoA",
    "videos": [
     {
+     "id": "Q3j4hLvxo-g",
+     "title": "Da 481 0MlClDl AL MESE A ZERO - Come ha fatto El Salvador?",
+     "dur": 1595,
+     "date": "2026-12-22T17:00:32+00:00"
+    },
+    {
      "id": "qU83N8qtiWI",
      "title": "ERA IMPOSSIBILE SCAPPARE, ma TUTTI volevano ENTRARCI - Alcatraz",
      "dur": 1974,
@@ -2377,12 +2383,6 @@
      "title": "DOPO LA TRAGEDIA, LA FORMULA 1 - È GIUSTO correre in Ruanda?",
      "dur": 1893,
      "date": "2026-10-23T15:49:39+00:00"
-    },
-    {
-     "id": "5Cv2AVPQ6IQ",
-     "title": "HA RUBATO E VENDUTO la Tour Eiffel - Victor Lustig, il più grande TRUFFATORE della storia",
-     "dur": 1417,
-     "date": "2026-10-20T16:00:31+00:00"
     }
    ]
   },
@@ -2782,7 +2782,7 @@
    "videos": [
     {
      "id": "JUw0z5xuh14",
-     "title": "Most Valuable Skill of 2027: Using GitHub + AI Agents",
+     "title": "GitHub: The Free App Store for Your AI Agents",
      "dur": 2160,
      "date": "2026-12-21T21:21:04+00:00"
     },
