@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-24T11:42:04+00:00",
+ "updated": "2026-12-24T18:56:49+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1767,6 +1767,12 @@
    "id": "UC-PQKtrPhk3JXyjUleBLgQQ",
    "videos": [
     {
+     "id": "uAto35Ck5m8",
+     "title": "I Tested Opus 5.6 vs Astra 6.3. What The F*ck??",
+     "dur": 928,
+     "date": "2026-12-24T13:41:27+00:00"
+    },
+    {
      "id": "Dh4ioXhSAXc",
      "title": "I Tested Opus 5.6 on 12 Real Use Cases. My Honest Thoughts.",
      "dur": 1188,
@@ -1831,12 +1837,6 @@
      "title": "Apple & Amazon Just Issued a Rare Warning. Are You Safe?",
      "dur": 1127,
      "date": "2026-12-01T02:52:28+00:00"
-    },
-    {
-     "id": "BX0omgggBN4",
-     "title": "Claude Just Dropped Its Most INSANE Feature Ever (Master in 17 mins)",
-     "dur": 1037,
-     "date": "2026-11-29T14:50:43+00:00"
     }
    ]
   },
@@ -2391,6 +2391,12 @@
    "id": "UCw6ekhAtFahKr7gImCIoYwg",
    "videos": [
     {
+     "id": "-bu76CYHVrg",
+     "title": "la STAMPA 3D sta CAMBIANDO PER SEMPRE...",
+     "dur": 2322,
+     "date": "2026-12-24T14:31:27+00:00"
+    },
+    {
      "id": "zHU7Y2SOkeI",
      "title": "LA STAMPA 3D CAMBIA PER SEMPRE - Bambu Lab P3C",
      "dur": 1173,
@@ -2455,12 +2461,6 @@
      "title": "UNBOXING DOMOTICA e gadget ASSURDI da Aliexpress 🤯",
      "dur": 1231,
      "date": "2026-11-11T09:31:19+00:00"
-    },
-    {
-     "id": "qs9WWtB0id0",
-     "title": "2.500€ DI LASER E NON È PRONTO - Bambu Lab R1",
-     "dur": 2112,
-     "date": "2026-11-09T16:15:02+00:00"
     }
    ]
   },
@@ -2782,7 +2782,7 @@
    "videos": [
     {
      "id": "UWYktifEeEc",
-     "title": "Get dangerously good at AI Agents in 2027 (Claude, Codex, Gemini)",
+     "title": "Master AI Agents in 2027 (Claude, Codex, Gemini)",
      "dur": 3198,
      "date": "2026-12-23T21:00:07+00:00"
     },
