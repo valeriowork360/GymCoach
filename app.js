@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "199";
+const APP_VERSION = "200";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */

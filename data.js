@@ -93,6 +93,7 @@ Object.assign(EX,{
   face_pull:{n:"Face pull al cavo",s:"Deltoidi posteriori",eq:"cable",cue:"Corda all'altezza del viso, tira verso la fronte aprendo i gomiti e ruotando le mani indietro.",v:[["ywQsaOTRjzM", "DeltaBolic"], ["IeOqdw9WI90", "DeltaBolic · errori"]]},
   rear_fly_db:{n:"Alzate posteriori con manubri",s:"Deltoidi posteriori",eq:"db",cue:"Busto inclinato o petto su panca, apri le braccia di lato senza stringere le scapole.",v:[["9WpNWAM782Y", "DeltaBolic"], ["sIQNCJ6Xwsk", "DeltaBolic · su panca"], ["FRBBoesyZ_U", "Davis Diley"]]},
   skull:{n:"French press (skull crusher)",s:"Bilanciere EZ",eq:"bb",cue:"Gomiti fermi verso il soffitto, scendi dietro la fronte, risali senza aprire i gomiti.",v:[["RetiLFQobXU", "DeltaBolic"], ["-qtz5ysUzMM", "DeltaBolic · errori"]]},
+  db_skull:{n:"French press (skull crusher) con manubri",s:"Manubri",eq:"db",cue:"Gomiti fermi verso il soffitto, scendi ai lati della testa, risali senza aprire i gomiti.",v:[]},
   cg_bench:{n:"Panca presa stretta",s:"",eq:"bb",cue:"Mani alla larghezza delle spalle, gomiti vicini al busto, bilanciere sulla parte bassa del petto.",v:[["xXd7sddHGa0", "DeltaBolic"], ["TD73yeKxXYc", "Samuel Johnston"]]},
   bar_pd:{n:"Pushdown con barra al cavo",s:"",eq:"cable",cue:"Gomiti fermi ai fianchi, spingi fino all'estensione completa, risali controllato.",v:[["jMIMHK_L6cg", "DeltaBolic"], ["1FoWlRS2Edc", "DeltaBolic"], ["SHwE-MszKN8", "DeltaBolic · errori"]]},
   db_oh_ext:{n:"Estensioni sopra la testa con manubrio",s:"",eq:"db",cue:"Gomiti stretti e puntati in alto, scendi dietro la testa in allungamento completo.",v:[["J565P8FzJXA", "DeltaBolic"], ["YpQansy246A", "DeltaBolic · guida"]]},
@@ -189,7 +190,7 @@ const MUSCLE = {db_flat:"Petto",db_incl:"Petto",cable_fly:"Petto",bb_bench:"Pett
   rope_pd:"Tricipiti",oh_ext:"Tricipiti",lat_pd:"Schiena",cs_row:"Schiena",sa_pd:"Schiena",db_curl:"Bicipiti",hammer:"Bicipiti",
   smith_sq:"Quadricipiti",leg_press:"Quadricipiti",hack_sq:"Quadricipiti",leg_ext:"Quadricipiti",lunge_db:"Quadricipiti",
   db_rdl:"Femorali",back_ext:"Femorali",leg_curl:"Femorali",calf:"Polpacci",
-  bb_incl:"Petto",chest_press:"Petto",pec_deck:"Petto",cable_fly_low:"Petto",dips:"Petto",pushup:"Petto",pullup:"Schiena",bb_row:"Schiena",db_row:"Schiena",tbar_row:"Schiena",cable_row:"Schiena",cx_seated_row:"Schiena",bb_ohp:"Spalle",mach_ohp:"Spalle",cable_lat:"Spalle",face_pull:"Spalle",rear_fly_db:"Spalle",skull:"Tricipiti",cg_bench:"Tricipiti",bar_pd:"Tricipiti",db_oh_ext:"Tricipiti",kickback:"Tricipiti",bench_dip:"Tricipiti",bb_curl:"Bicipiti",preacher:"Bicipiti",incl_curl:"Bicipiti",cable_curl:"Bicipiti",bayes_curl:"Bicipiti",conc_curl:"Bicipiti",bb_squat:"Quadricipiti",goblet:"Quadricipiti",bulgarian:"Quadricipiti",bb_rdl:"Femorali",sl_dl:"Femorali",seat_curl:"Femorali",hip_thrust:"Glutei",mach_thrust:"Glutei",glute_kick:"Glutei",hip_abd:"Glutei",sumo_sq:"Glutei",glute_bridge:"Glutei",step_up:"Glutei",seat_calf:"Polpacci",calf_lp:"Polpacci",single_calf:"Polpacci",smith_calf:"Polpacci",cable_crunch:"Addome",bw_calf:"Polpacci",leg_raise:"Addome",ab_wheel:"Addome",crunch:"Addome",russian_twist:"Addome",plank:"Addome"};
+  bb_incl:"Petto",chest_press:"Petto",pec_deck:"Petto",cable_fly_low:"Petto",dips:"Petto",pushup:"Petto",pullup:"Schiena",bb_row:"Schiena",db_row:"Schiena",tbar_row:"Schiena",cable_row:"Schiena",cx_seated_row:"Schiena",bb_ohp:"Spalle",mach_ohp:"Spalle",cable_lat:"Spalle",face_pull:"Spalle",rear_fly_db:"Spalle",skull:"Tricipiti",db_skull:"Tricipiti",cg_bench:"Tricipiti",bar_pd:"Tricipiti",db_oh_ext:"Tricipiti",kickback:"Tricipiti",bench_dip:"Tricipiti",bb_curl:"Bicipiti",preacher:"Bicipiti",incl_curl:"Bicipiti",cable_curl:"Bicipiti",bayes_curl:"Bicipiti",conc_curl:"Bicipiti",bb_squat:"Quadricipiti",goblet:"Quadricipiti",bulgarian:"Quadricipiti",bb_rdl:"Femorali",sl_dl:"Femorali",seat_curl:"Femorali",hip_thrust:"Glutei",mach_thrust:"Glutei",glute_kick:"Glutei",hip_abd:"Glutei",sumo_sq:"Glutei",glute_bridge:"Glutei",step_up:"Glutei",seat_calf:"Polpacci",calf_lp:"Polpacci",single_calf:"Polpacci",smith_calf:"Polpacci",cable_crunch:"Addome",bw_calf:"Polpacci",leg_raise:"Addome",ab_wheel:"Addome",crunch:"Addome",russian_twist:"Addome",plank:"Addome"};
 const MUSCLE_ORDER = ["Petto","Schiena","Spalle","Tricipiti","Bicipiti","Quadricipiti","Femorali","Glutei","Polpacci","Addome"];
 
 /* ---------------- ricerca esercizi: nomi in italiano, inglese e uso comune ---------------- */
@@ -215,8 +216,9 @@ face_pull:"face pull; facepull; tirate al viso; trazioni al viso; corda al viso"
 rope_pd:"pushdown corda; push down; triceps pushdown; rope pushdown; tricipiti alla corda; tricipiti al cavo; spinte in basso; french press al cavo basso corda; pressdown; corda tricipiti",
 bar_pd:"pushdown barra; push down barra; bar pushdown; tricipiti alla barra; tricipiti al cavo; spinte in basso barra; pressdown; straight bar pushdown",
 oh_ext:"estensioni sopra la testa cavo; overhead triceps extension; overhead cable extension; tricipiti sopra la testa; french press al cavo; estensioni dietro la nuca",
-db_oh_ext:"estensioni sopra la testa manubrio; overhead dumbbell extension; french press manubrio; tricipiti dietro la nuca; triceps extension",
+db_oh_ext:"estensioni sopra la testa manubrio; overhead dumbbell extension; tricipiti dietro la nuca; triceps extension",
 skull:"french press; skull crusher; skullcrusher; skull crushers; lying triceps extension; estensioni tricipiti sdraiato; barra ez tricipiti",
+db_skull:"french press manubri; french press manubrio; french press con manubri; skull crusher manubri; skull crusher con manubri; french press (skull crusher) manubri",
 cg_bench:"panca presa stretta; panca stretta; close grip bench press; close grip press; distensioni presa stretta",
 kickback:"kickback; triceps kickback; kick back manubrio; estensioni tricipiti busto flesso; calci tricipiti",
 bench_dip:"dip su panca; bench dip; bench dips; tuffi su panca; dip tra le panche",
@@ -306,8 +308,9 @@ rear_fly_db:"alzate posteriori; alzate posteriori manubri; alzate a 90; alzate a
 face_pull:"face pull; facepull; face pull corda; face pull alla corda; face pull ai cavi; cable face pull",
 rope_pd:"triceps pushdown corda; pushdown corda; pushdown alla corda; pushdown con corda; rope pushdown; triceps rope pushdown; rope tricep pushdown; tricipiti alla corda; pushdown al cavo con corda",
 bar_pd:"pushdown barra; pushdown al cavo con barra dritta; pushdown barra dritta; straight bar pushdown; bar pushdown; triceps bar pushdown",
-db_oh_ext:"overhead dumbbell extension; overhead dumbbell triceps extension; estensioni sopra la testa manubrio; french press manubrio",
+db_oh_ext:"overhead dumbbell extension; overhead dumbbell triceps extension; estensioni sopra la testa manubrio",
 skull:"french press; skull crusher; skullcrusher; lying triceps extension; french press ez; french press bilanciere ez",
+db_skull:"french press manubri; french press con manubri; skull crusher manubri; dumbbell skull crusher; lying dumbbell triceps extension",
 cg_bench:"close grip bench press; panca stretta; panca piana presa stretta",kickback:"kickback; triceps kickback; kickback manubrio; kickback tricipiti",bench_dip:"bench dip; dip panca; dips su panca",
 lat_pd:"lat machine; lat pull down; pulldown; lat machine avanti; lat pulldown machine",
 cs_row:"cybex row; cybex row macchina; chest supported machine row; chest supported row macchina; rematore macchina supporto petto; rematore cybex",
