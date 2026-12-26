@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-26T14:21:06+00:00",
+ "updated": "2026-12-26T18:58:04+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1767,6 +1767,12 @@
    "id": "UC-PQKtrPhk3JXyjUleBLgQQ",
    "videos": [
     {
+     "id": "_TGVbDuxd6M",
+     "title": "Claude’s Creator Just Changed How He Uses AI (Full 2027 Setup)",
+     "dur": 1041,
+     "date": "2026-12-26T15:20:31+00:00"
+    },
+    {
      "id": "uAto35Ck5m8",
      "title": "I Tested Opus 5.6 vs Astra 6.3. What The F*ck??",
      "dur": 928,
@@ -1831,12 +1837,6 @@
      "title": "Claude, but 100% uncensored... it’s insane",
      "dur": 793,
      "date": "2026-12-01T15:16:09+00:00"
-    },
-    {
-     "id": "jhGReufUy44",
-     "title": "Apple & Amazon Just Issued a Rare Warning. Are You Safe?",
-     "dur": 1127,
-     "date": "2026-12-01T02:52:28+00:00"
     }
    ]
   },
@@ -2391,6 +2391,12 @@
    "id": "UCw6ekhAtFahKr7gImCIoYwg",
    "videos": [
     {
+     "id": "LoLGjQuatI0",
+     "title": "LA MIA NUOVA STAMPANTE PREFERITA. NON LA SUA 😤  Bambu Lab P3C",
+     "dur": 1668,
+     "date": "2026-12-26T16:06:00+00:00"
+    },
+    {
      "id": "-bu76CYHVrg",
      "title": "la STAMPA 3D sta CAMBIANDO PER SEMPRE...",
      "dur": 2322,
@@ -2455,12 +2461,6 @@
      "title": "IL SUO PRIMO ESOSCHELETRO🦿",
      "dur": 1255,
      "date": "2026-11-17T16:00:37+00:00"
-    },
-    {
-     "id": "5itE4brGIZE",
-     "title": "UNBOXING DOMOTICA e gadget ASSURDI da Aliexpress 🤯",
-     "dur": 1231,
-     "date": "2026-11-11T09:31:19+00:00"
     }
    ]
   },
@@ -3015,6 +3015,12 @@
    "id": "UCdCpMFAeBo7nf-tmiVvQrJg",
    "videos": [
     {
+     "id": "Ov0HdWpQ2Pg",
+     "title": "Sta Succedendo Qualcosa di Strano a Chi Lavora con l'AI",
+     "dur": 514,
+     "date": "2026-12-26T15:45:36+00:00"
+    },
+    {
      "id": "fnvom6983Ck",
      "title": "Anthropic Ha Appena Lanciato Claude VOCE 2.0 (GRANDE AGGIORNAMENTO)",
      "dur": 792,
@@ -3079,12 +3085,6 @@
      "title": "Come Funziona DAVVERO l'AI? Tutti i SEGRETI degli LLM",
      "dur": 951,
      "date": "2026-10-26T15:45:17+00:00"
-    },
-    {
-     "id": "mY6Cep75dJA",
-     "title": "Claude Ha Appena Lanciato DUET (Analisi Completa)",
-     "dur": 607,
-     "date": "2026-10-23T17:30:18+00:00"
     }
    ]
   },
