@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "197";
+const APP_VERSION = "198";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -158,6 +158,8 @@ function dropTxt(s){ const u=s.u==="lb"?"lb":"kg", val=d=>u==="lb"?(d.v??d.kg/0.
   return s.drop.map(d=>kgTxt(val(d))).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip · tot ${kgTxt(Math.round(vol*10)/10)} ${u} · media ${kgTxt(n?Math.round(vol/n*10)/10:0)} ${u}/rip`; }
 /* ultimo drop set dello stesso esercizio nello storico, per il confronto */
 function prevDrop(id){ for(let i=st.history.length-1;i>=0;i--){ const e=st.history[i].ex.find(x=>x.ex===id); const d=e&&[...e.sets].reverse().find(x=>x.drop&&x.drop.length); if(d) return {s:d,date:st.history[i].start}; } return null; }
+/* 1RM stimato della serie appena registrata (drop set: prima parte), in kg e anche in lb se la serie è in libbre */
+function rmLine(s){ const v=e1(s); if(!v) return ""; const k=Math.round(v*10)/10; return `<div style="margin-top:4px">1RM stimato: <b>${kgTxt(k)} kg</b>${s.u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(v/LB))} lb)</span>`:""}</div>`; }
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
 function setTxt0(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
@@ -469,7 +471,7 @@ function logDrop(pairs,text){
   const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(extra?{extra:true}:{})};
   sets.push(set); save();
   const pd=prevDrop(item()[0]), cmp=pd?(()=>{ const a=setVol(set), b=setVol(pd.s), dv=Math.round((a-b)*10)/10; return `<br><span class="muted">Ultimo drop set (${dateTxt(pd.date)}): ${esc(dropTxt(pd.s))} → lavoro ${dv>=0?"+":""}${kgTxt(dv)} kg.</span>`; })():"";
-  bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${cmp}`);
+  bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${rmLine(set)}${cmp}`);
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; { const nv=nt.u==="lb"?nt.v:nt.kg, nu=nt.u||"kg", aj=adjOf(st.cur.exIdx); bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${aj.r>1||aj.cw?`${wTxt(Math.round((nv*aj.r+fromKg(aj.cw,nu))*10)/10,nu)} sul pacco (${aj.r>1?`carrucola ${aj.r}:1`:`attacco ${kgTxt(aj.cw)} kg`})`:wTxt(nv,nu)}`); } }
@@ -656,7 +658,7 @@ function fixSet(raw){
     L.splice(j,1); const T=setsOf(d); T.push(x); T.sort((a,b)=>(a.t||0)-(b.t||0)); renumExtra(k); renumExtra(d); nn.push(d); snap.d=d; }
   const kk=dst?snap.d:k; try{ prCheck(curList()[kk][0],x,kk); }catch(e){} nn.forEach(fixSugg);
   st.cur.lastFix=snap; st.cur.lineQ=[]; save(); drawExbar(); drawTop(); drawChips(); fixSync();
-  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[kk][0]].n)}<br><span class="muted">prima: ${esc(dst?nm0+" · ":"")}${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b><br><span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); }
+  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[kk][0]].n)}<br><span class="muted">prima: ${esc(dst?nm0+" · ":"")}${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b>${rmLine(x)}<span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); }
 /* "mancano 6 rep da 5 kg (nel drop set)", "aggiungi 5kg x 6 al drop" → scalino aggiunto all'ultima serie */
 function addPart(raw){ const t=norm(enIt(raw)).toLowerCase(); if(isQuestion(t)&&!/^manca/.test(t)) return false; const mk=/\b(manca\w*|hai (?:saltato|dimenticato|perso)|ho dimenticato|dimenticat\w*)\b/.test(t), ad=/\b(aggiung\w*|anche|pi[uù])\b/.test(t)&&/\b(drop\w*|scalin\w*|serie continua)\b/.test(t); if(!mk&&!ad) return false;
   let P=setPairs(t); if(!P.length){ const q=parseSet(t); if(q.kg==null||q.reps==null) return false; P=[{kg:q.kg,unit:q.unit,reps:q.reps}]; }
@@ -664,7 +666,7 @@ function addPart(raw){ const t=norm(enIt(raw)).toLowerCase(); if(isQuestion(t)&&
   const u=unitOf(x), before=setTxt0(x), L=setsOf(k), D=x.drop?x.drop.map(d=>({...d})):[{kg:x.kg,...(u==="lb"?{v:x.v}:{}),reps:x.reps}]; st.cur.lastFix={k,j:L.indexOf(x),x:JSON.stringify(x)};
   P.forEach(z=>{ const zu=z.unit||u; D.push({kg:toKg(z.kg,zu),...(u==="lb"?{v:zu==="lb"?z.kg:Math.round(z.kg/LB*10)/10}:{}),reps:z.reps}); });
   x.drop=D; x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; delete x.pr; fixSugg(k); st.cur.pending=null; save(); drawExbar(); drawTop(); drawChips(); fixSync();
-  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[k][0]].n)}<br><span class="muted">prima: ${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b><br><span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); return true; }
+  bot(`✏️ <b>Corretta</b> · ${esc(EX[curList()[k][0]].n)}<br><span class="muted">prima: ${esc(before)}</span><br><b>ora: ${esc(setTxt(x))}</b>${rmLine(x)}<span class="muted xs">Se non va bene scrivi «annulla correzione».</span>`); return true; }
 function unFix(){ const f=st.cur.lastFix; if(!f) return bot("Non c'è nessuna correzione da annullare."); const o=JSON.parse(f.x);
   if(f.d!=null){ const T=setsOf(f.d), i=T.findIndex(y=>y.t===o.t); if(i>=0) T.splice(i,1); setsOf(f.k).splice(f.j,0,o); renumExtra(f.d); renumExtra(f.k); fixSugg(f.d); } else setsOf(f.k)[f.j]=o;
   fixSugg(f.k); delete st.cur.lastFix; save(); drawExbar(); drawTop(); drawChips(); fixSync(); bot(`↶ Tornata com'era: <b>${esc(setTxt(o))}</b>.`); }
@@ -720,7 +722,7 @@ function logSet(p){
     txt+=quickWeights(id, c.v==="ok"||c.w==null?val:c.w, u);
   }
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
-  bot(txt+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
+  bot(txt+rmLine(set)+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; { const nv=nt.u==="lb"?nt.v:nt.kg, nu=nt.u||"kg", aj=adjOf(st.cur.exIdx); bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${aj.r>1||aj.cw?`${wTxt(Math.round((nv*aj.r+fromKg(aj.cw,nu))*10)/10,nu)} sul pacco (${aj.r>1?`carrucola ${aj.r}:1`:`attacco ${kgTxt(aj.cw)} kg`})`:wTxt(nv,nu)}`); } }
