@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "204";
+const APP_VERSION = "205";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1152,26 +1152,52 @@ async function askAI2(text,img,viaAll,sentIdx){
 /* ---------------- timer di recupero ---------------- */
 let tEnd=0,tTot=0,tInt=null,beeped=false,ac=null,tOpts={},sideBeeped=false;
 function unlockAudio(){ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); }catch(e){} }
-function beep(){
-  try{ if(ac){ [0,.3,.6].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,ac.currentTime+o);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+o+.22);os.start(ac.currentTime+o);os.stop(ac.currentTime+o+.25);}); } }catch(e){}
+function beep(mute){
+  try{ if(ac&&!mute){ [0,.3,.6].forEach(o=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=880;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,ac.currentTime+o);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+o+.22);os.start(ac.currentTime+o);os.stop(ac.currentTime+o+.25);}); } }catch(e){}
   try{ navigator.vibrate && navigator.vibrate([400,150,400]); }catch(e){}
 }
-function shortBeep(){ try{ if(ac){ const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=660;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);os.start();os.stop(ac.currentTime+.3);} }catch(e){} try{ navigator.vibrate&&navigator.vibrate(250); }catch(e){} }
+function shortBeep(mute){ try{ if(ac&&!mute){ const os=ac.createOscillator(),g=ac.createGain();os.frequency.value=660;os.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);os.start();os.stop(ac.currentTime+.3);} }catch(e){} try{ navigator.vibrate&&navigator.vibrate(250); }catch(e){} }
+/* Suono anche fuori dall'app: Android ferma il codice della pagina, non l'audio in riproduzione.
+   Il recupero è un file audio lungo quanto il tempo rimasto, con il segnale in fondo. Sotto c'è un tono
+   impercettibile: con il silenzio assoluto Chrome considera la pagina muta e la rallenta. */
+let bgA=null;
+function restWav(sec,sideIn){
+  const sr=8000, n=Math.round((sec+1.3)*sr), b=new ArrayBuffer(44+n*2), v=new DataView(b), d=new Int16Array(b,44), w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,"RIFF"); v.setUint32(4,36+n*2,true); w(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); w(36,"data"); v.setUint32(40,n*2,true);
+  const base=new Int16Array(sr); for(let i=0;i<sr;i++) base[i]=Math.round(45*Math.sin(2*Math.PI*30*i/sr)); for(let i=0;i<n;i+=sr) d.set(n-i<sr?base.subarray(0,n-i):base,i);
+  const tone=(t,f,len)=>{ const o=Math.round(t*sr), m=Math.round(len*sr); for(let i=0;i<m&&o+i<n;i++) d[o+i]=Math.round(26000*Math.sin(2*Math.PI*f*i/sr)*Math.min(1,i/80,(m-i)/400)); };
+  if(sideIn>0) tone(sideIn,660,.3); [0,.35,.7].forEach(o=>tone(sec+o,880,.25));
+  return new Blob([b],{type:"audio/wav"}); }
+function bgStop(){ const x=bgA; bgA=null; if(!x) return; const kill=()=>{ try{ x.a.pause(); x.a.removeAttribute("src"); x.a.load(); URL.revokeObjectURL(x.url); }catch(e){} }; const past=Date.now()-x.end; past>=0&&past<1300 ? setTimeout(kill,1300-past) : kill(); }
+function bgStart(){ bgStop(); const left=(tEnd-Date.now())/1000; if(st.ui.bgBeep===false||left<1||left>1800) return;
+  try{ const x={end:tEnd,ok:false,url:URL.createObjectURL(restWav(left,tOpts.sideAt?left-tOpts.sideAt:0))}; x.a=new Audio(x.url); bgA=x;
+    x.a.onplaying=()=>{ x.ok=true; const late=left-(x.end-Date.now())/1000-x.a.currentTime; if(late>0.3) x.a.currentTime+=late; }; x.a.onended=()=>{ if(bgA===x) bgStop(); };
+    x.a.play().catch(()=>{ x.ok=false; });
+    if("mediaSession" in navigator&&window.MediaMetadata) navigator.mediaSession.metadata=new MediaMetadata({title:`${tOpts.label||"Recupero"} ${fmtT(left)}`,artist:st.cur&&item()?EX[item()[0]].n:"GymCoach",artwork:[{src:"icon-192.png",sizes:"192x192",type:"image/png"}]});
+  }catch(e){ bgA=null; } }
+/* true se il segnale lo sta già dando il file audio */
+const bgLive = () => !!(bgA&&bgA.ok&&!bgA.a.paused&&Math.abs(bgA.end-tEnd)<500);
+async function restNotify(){ try{ if(!document.hidden||!("Notification" in window)||Notification.permission!=="granted") return; const r=await navigator.serviceWorker.ready; await r.showNotification(tOpts.hold?"Tempo finito":"Recupero finito",{body:st.cur&&item()?EX[item()[0]].n:"Prossima serie",tag:"rest",renotify:true,vibrate:[400,150,400,150,400],icon:"icon-192.png"}); }catch(e){} }
+function clearRestNotif(){ try{ navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.getNotifications({tag:"rest"}).then(l=>l.forEach(n=>n.close()))).catch(()=>{}); }catch(e){} }
+async function askNotif(btn){ let t; try{ const r=await Notification.requestPermission(); t=r==="granted"?"🔔 Notifiche attive ✓":"🔕 Bloccate: attivale dalle impostazioni di Chrome"; }catch(e){ t="Notifiche non disponibili qui"; } if(btn) btn.textContent=t; }
+document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-notif]"); if(b) askNotif(b); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) clearRestNotif(); });
 function startTimer(sec,opts={}){ tOpts=opts; tTot=sec; tEnd=Date.now()+sec*1000; beeped=false; sideBeeped=false;
   $(".t-lab").textContent=opts.label||"Recupero"; $("#timer").classList.toggle("hold",!!opts.hold);
   if(st.cur){st.cur.timer={end:tEnd,tot:tTot,label:opts.label||"Recupero",sideAt:opts.sideAt||null,hold:!!opts.hold};save();}
-  $("#timer").hidden=false; clearInterval(tInt); tick(); tInt=setInterval(tick,250); }
-function stopTimer(){ clearInterval(tInt); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} }
+  $("#timer").hidden=false; clearInterval(tInt); bgStart(); tick(); tInt=setInterval(tick,250);
+  if(!st.ui.notifAsked&&st.cur&&"Notification" in window&&Notification.permission==="default"){ st.ui.notifAsked=true; save(); bot('Vuoi anche una notifica con vibrazione a fine recupero, quando sei fuori dall\'app? <button type="button" class="vchip" data-notif="1">🔔 Attiva</button>'); } }
+function stopTimer(){ clearInterval(tInt); bgStop(); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} }
 function tick(){
   const left=(tEnd-Date.now())/1000;
   $("#tVal").textContent = left>=0 ? fmtT(left) : "+"+fmtT(-left);
   $("#tVal").classList.toggle("over",left<0);
   $("#tBar").style.width=clamp(100*(1-left/tTot),0,100)+"%";
-  if(tOpts.sideAt && !sideBeeped && left<=tOpts.sideAt && left>0){ sideBeeped=true; shortBeep(); $(".t-lab").textContent="Cambia lato · Lato 2"; }
-  if(left<=0 && !beeped){ beeped=true; beep(); if(tOpts.hold && st.cur && isTimeIt(item())){ logTimed(); return; } }
+  if(tOpts.sideAt && !sideBeeped && left<=tOpts.sideAt && left>0){ sideBeeped=true; shortBeep(bgLive()); $(".t-lab").textContent="Cambia lato · Lato 2"; }
+  if(left<=0 && !beeped){ beeped=true; beep(bgLive()); restNotify(); if(tOpts.hold && st.cur && isTimeIt(item())){ logTimed(); return; } }
   if(left<-3*3600) stopTimer();   // continua a contare il tempo dall'ultima serie (fino a 3 ore)
 }
-$("#tPlus").onclick=()=>{ tEnd+=15000; tTot+=15; beeped=false; if(st.cur){st.cur.timer={end:tEnd,tot:tTot};save();} tick(); };
+$("#tPlus").onclick=()=>{ tEnd+=15000; tTot+=15; beeped=false; if(st.cur){st.cur.timer={...(st.cur.timer||{}),end:tEnd,tot:tTot};save();} bgStart(); tick(); };
 $("#tStop").onclick=stopTimer;
 
 /* ---------------- schermo sempre acceso ---------------- */
@@ -1664,7 +1690,7 @@ function render(){
     $("#home").hidden=true; $("#workout").hidden=false;
     drawTop(); drawVideo(); drawExbar(); drawChat(); drawChips(); drawMusic();
     const tm=st.cur.timer;
-    if(tm && tm.end>Date.now()-3*3600e3 && !(tm.hold && tm.end<Date.now())){ tEnd=tm.end; tTot=tm.tot; tOpts={label:tm.label,sideAt:tm.sideAt,hold:tm.hold}; beeped=tEnd<Date.now(); sideBeeped=!!tm.sideAt && (tEnd-Date.now())/1000<=tm.sideAt; $(".t-lab").textContent=tm.label||"Recupero"; $("#timer").hidden=false; clearInterval(tInt); tick(); tInt=setInterval(tick,250); }
+    if(tm && tm.end>Date.now()-3*3600e3 && !(tm.hold && tm.end<Date.now())){ tEnd=tm.end; tTot=tm.tot; tOpts={label:tm.label,sideAt:tm.sideAt,hold:tm.hold}; beeped=tEnd<Date.now(); sideBeeped=!!tm.sideAt && (tEnd-Date.now())/1000<=tm.sideAt; $(".t-lab").textContent=tm.label||"Recupero"; $("#timer").hidden=false; clearInterval(tInt); if(tEnd>Date.now()) bgStart(); tick(); tInt=setInterval(tick,250); }
     keepAwake();
   } else { $("#workout").hidden=true; $("#home").hidden=false; stopTimer(); drawTop(); drawHome(); }
 }
@@ -2061,6 +2087,7 @@ function openSettings(){
     <div class="inc"><span>Bilanciere (kg)</span><input class="inp" id="sBar" inputmode="decimal" value="${kgTxt(s.barKg??18)}"><span>Barra Smith (kg)</span><input class="inp" id="sSmith" inputmode="decimal" value="${kgTxt(s.smithKg??15)}"></div>
     <button class="btn acc wide" id="sSave">Salva</button>
     <div class="card"><h3>Programma di allenamento</h3><p class="muted" style="margin:0 0 8px">${st.program?"Stai usando un programma <b>personalizzato</b>.":"Stai usando il programma di base."} Puoi cambiare esercizi, serie, ripetizioni, recuperi e la divisione della settimana.</p><button class="btn wide" id="sProg">✏️ Modifica programma</button></div>
+    <div class="card"><h3>Timer di recupero</h3><label><input type="checkbox" id="sBg" ${st.ui.bgBeep===false?"":"checked"}> Suona anche fuori dall'app</label><p class="muted" style="margin:6px 0 8px">Può mettere in pausa Spotify o altra musica durante il recupero: in quel caso disattivalo e tieni la notifica.</p><button class="btn" id="sBgTest">Prova (15 secondi)</button> <button class="btn" data-notif="1">🔔 Notifica</button></div>
     <div class="card"><h3>Ciclo</h3><p class="muted" style="margin:0 0 8px">Ultimo passaggio completato: <b>${st.cyclePos>=0?CYCLE[st.cyclePos]:"nessuno"}</b>. Correggilo se serve:</p>
       <select class="inp" id="sCycle"><option value="-1">Nessuno (si riparte da ${CYCLE[0]})</option>${CYCLE.map((c,k)=>`<option value="${k}" ${k===st.cyclePos?"selected":""}>${k+1}. ${c}</option>`).join("")}</select></div>
     <div class="card"><h3>Backup automatico su GitHub</h3>
@@ -2102,6 +2129,8 @@ function openSettings(){
     $("#sTestMsg").textContent=msg;
   };
   $("#sUpdate").onclick=()=>{ collect(); $("#sUpdate").textContent="Aggiorno…"; doUpdate(); };
+  $("#sBg").onchange=e=>{ st.ui.bgBeep=e.target.checked; save(); if(!e.target.checked) bgStop(); };
+  $("#sBgTest").onclick=()=>{ unlockAudio(); startTimer(15,{label:"Prova"}); $("#sBgTest").textContent="Esci ora: suona tra 15 secondi"; };
   $("#sGroqTest").onclick=async()=>{ collect(); $("#sGroqMsg").textContent="Provo…"; const r=await callGroq("Rispondi solo con: ok","test"); $("#sGroqMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sOrTest").onclick=async()=>{ collect(); $("#sOrMsg").textContent="Provo…"; const r=await callOpenRouter("Rispondi in JSON {\"ok\":true}","test"); $("#sOrMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sWipeTxt").oninput=e=>{ $("#sWipe").disabled = e.target.value.trim().toUpperCase()!=="CANCELLA"; };
