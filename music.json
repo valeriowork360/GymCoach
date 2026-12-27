@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-27T10:31:44+00:00",
+ "updated": "2026-12-27T17:27:36+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1143,6 +1143,12 @@
    "id": "UCNg4RDHGls-HpbV10kWPlsw",
    "videos": [
     {
+     "id": "o7CEMhKPyuA",
+     "title": "Il Prossimo Padel Esiste Già E Nessuno Lo Sa Ancora",
+     "dur": 3143,
+     "date": "2026-12-27T11:30:30+00:00"
+    },
+    {
      "id": "XlSXxoNlkho",
      "title": "Nessuno Si Rende Conto Del Casino Che Sta Per Succedere",
      "dur": 752,
@@ -1207,12 +1213,6 @@
      "title": "Cosa Ho Imparato Dalla Vita Di Warren Buffett",
      "dur": 510,
      "date": "2026-12-02T12:38:20+00:00"
-    },
-    {
-     "id": "xqEtgIJUKt0",
-     "title": "Come Farti Conoscere Online Partendo Da Zero",
-     "dur": 3195,
-     "date": "2026-11-29T12:30:34+00:00"
     }
    ]
   },
@@ -1220,6 +1220,12 @@
    "name": "David Ondrej",
    "id": "UCPGrgwfbkjTIgPoOh2q1BAg",
    "videos": [
+    {
+     "id": "Pk8Ix_4xUWI",
+     "title": "Y Combinator Veteran Reveals How To Win in 2027",
+     "dur": 3542,
+     "date": "2026-12-27T16:02:49+00:00"
+    },
     {
      "id": "Jis_xny300Y",
      "title": "The only abliterated AI model you'll ever need",
@@ -1285,12 +1291,6 @@
      "title": "The Ultimate Linux Tutorial for AI Agents (watch before 2027)",
      "dur": 1528,
      "date": "2026-11-07T23:03:41+00:00"
-    },
-    {
-     "id": "hlZ0nJwDGOE",
-     "title": "The AI bubble is popping",
-     "dur": 3200,
-     "date": "2026-11-03T20:02:25+00:00"
     }
    ]
   },
@@ -2781,6 +2781,12 @@
    "id": "UCPjNBjflYl0-HQtUvOx0Ibw",
    "videos": [
     {
+     "id": "Y3W1Es5xiMo",
+     "title": "Claude 3D Builds Will Create 1,000 Millionaires",
+     "dur": 1374,
+     "date": "2026-12-27T15:00:05+00:00"
+    },
+    {
      "id": "UWYktifEeEc",
      "title": "Master AI Agents in 2027 (Claude, Codex, Gemini)",
      "dur": 3198,
@@ -2845,12 +2851,6 @@
      "title": "Open Source + AI is Creating Millionaires",
      "dur": 2259,
      "date": "2026-11-30T18:05:33+00:00"
-    },
-    {
-     "id": "TXzJ4pGW59o",
-     "title": "Robots are the new apps (and you’re early)",
-     "dur": 2947,
-     "date": "2026-11-23T18:45:05+00:00"
     }
    ]
   },
@@ -2937,6 +2937,12 @@
    "id": "UC8oBIE88TrCD1b-gnVqXzgw",
    "videos": [
     {
+     "id": "jUCRlhm6N1o",
+     "title": "Il NUOVO Google Gemini è Assurdo (Imparalo in 17 Minuti)",
+     "dur": 1021,
+     "date": "2026-12-27T16:30:34+00:00"
+    },
+    {
      "id": "dgFXhmj5RYQ",
      "title": "24 Superpoteri di ChatGPT che il 99% NON Conosce (Quasi Tutti Gratis)",
      "dur": 1309,
@@ -3001,12 +3007,6 @@
      "title": "Google Brucia Quasi 500 MILIARDI in un Giorno. Ma Gemini Non Era Tornato?",
      "dur": 909,
      "date": "2026-11-26T16:30:41+00:00"
-    },
-    {
-     "id": "D6X6ucMf4jE",
-     "title": "L'AI Ha Appena Risolto Uno dei Più GRANDI Misteri del Mondo?",
-     "dur": 1450,
-     "date": "2026-11-24T16:30:14+00:00"
     }
    ]
   },
