@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "201";
+const APP_VERSION = "202";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -587,6 +587,7 @@ function localFallback(text){
 
 /* sposta l'ultima serie registrata (la più recente di tutta la seduta) sull'esercizio precedente o successivo;
    "come seconda serie" / "serie 2" sceglie la posizione; le serie oltre quelle previste diventano extra */
+function fixExtras(){ if(!st.cur) return; const b=JSON.stringify(st.cur.log); curList().forEach((x,i)=>{ if(!isTimeIt(x)) renumExtra(i); }); if(JSON.stringify(st.cur.log)!==b) save(); }
 function renumExtra(i){ const it=curList()[i]; if(!it) return; const n=it[1]; let k=0; setsOf(i).forEach(x=>{ if(x.tipo&&x.tipo!=="extra"&&x.extra) return; if(k<n){ delete x.extra; } else x.extra=true; k++; }); }
 function moveLastSet(t){
   let src=-1, si=-1, tt=-1; curList().forEach((_,i)=>setsOf(i).forEach((x,j)=>{ const ts=x.t||0; if(ts>=tt){ tt=ts; src=i; si=j; } }));
@@ -716,7 +717,7 @@ function logSet(p){
   if(p.reps==null){ st.cur.pending={need:"reps",kg:val,unit:u,unitOk:true,rir:p.rir}; save(); bot(`Quante ripetizioni con ${wTxt(val,u)}?`); return drawChips(); }
   if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
   st.cur.pending=null;
-  const extra = ws.length>=n || !!st.cur.nextExtra; st.cur.nextExtra=false;
+  const extra = ws.length>=n; st.cur.nextExtra=false;
   const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{})};
   { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }   // carrucola / attacco: il numero sul pacco diventa carico reale
   sets.push(set); st.cur.undone=[]; save(); if((st.cur.lineQ||[]).length) setTimeout(()=>{ if(st.cur&&!st.cur.pending) runLineQ(); },0);
@@ -1526,7 +1527,7 @@ function loadYTApi(){ const sc=document.createElement("script"); sc.src="https:/
 loadYTApi();
 setTimeout(()=>{ if(!apiOk()) loadYTApi(); },8000);
 
-function drawExbar(){
+function drawExbar(){ fixExtras();
   const it=item(), e=exOf(it), [,n,lo,hi,rest]=it, ws=workSets(st.cur.exIdx);
   const fatte=setsOf(st.cur.exIdx).filter(x=>!x.extra||!x.tipo||x.tipo==="extra"); let dots=""; for(let s=0;s<Math.max(n,fatte.length);s++){ const x=fatte[s]; dots+=`<span class="dot ${x?"done":s===fatte.length?"next":""}" title="Serie ${s+1}">${x?(x.sec!=null?"✓":x.reps):s+1}</span>`; }
   const g=isTimeIt(it)?null:suggested(it[0]), sk=g?wTxt(g.v,g.u):null;
@@ -1871,6 +1872,7 @@ function setAdj(k,r,cw){ (st.cur.rat ||= {}); (st.cur.cw ||= {}); if(r>1) st.cur
   save(); }
 function setRatio(k,r){ setAdj(k,r,adjOf(k).cw); }
 function openList(edit,flash){
+  fixExtras();
   if(!st.cur){ openSheet("Esercizi","<p class='muted'>Inizia una sessione per vedere l'elenco.</p>"); return; }
   const list=curList();
   const setRow=(k,x,j,lab)=>{ const ed=edit&&edit.k===k&&edit.j===j;
