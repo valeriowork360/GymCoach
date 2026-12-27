@@ -38,7 +38,7 @@ const SESSIONS = {
 };
 
 const CYCLE = ["PUSH","PULL","LEGS","REST","UPPER","REST","LOWER"];
-const RIR_MIN = 2, RIR_MAX = 3;
+const RIR_MIN = 0, RIR_MAX = 2;
 const EQ_LABEL = {db:"manubri",bb:"bilanciere / Smith",plate:"macchina a dischi",cable:"cavo",machine:"macchina a pacco pesi",bw:"corpo libero"};
 // come si intende il carico: per manubrio, per lato (dischi su bilanciere, Smith e macchine a dischi), totale (pacco pesi e cavi)
 const LOAD_MODE = {db:"per manubrio",bb:"per lato",plate:"per lato",cable:"totale",machine:"totale",bw:"zavorra (0 = solo corpo)"};
