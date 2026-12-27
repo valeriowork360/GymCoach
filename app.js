@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "200";
+const APP_VERSION = "201";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -387,8 +387,8 @@ $("#chat").addEventListener("click",ev=>{
 /* tabella di una seduta passata (tutte le serie, extra/riscaldamento in grigio) */
 function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;
   let t=`<div class="is warn">${title}</div>`;
-  t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c=ex?"":"wv";
-    return `<tr class="${ex?"xr":""}"><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
+  t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c="wv";
+    return `<tr><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
   const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
   if(foot) t+=`<div class="muted">${foot}</div>`;
   return t;
@@ -765,7 +765,7 @@ function startHold(){
 function exSummary(i,id){
   const ss=setsOf(i).filter(x=>x.sec==null); if(!ss.length) return "";
   let n=0;
-  return `<div class="is" style="margin-top:8px">Riepilogo — ${esc(EX[id].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ss.map(x=>`<tr class="${x.extra?"xr":"done"}"><td>${x.extra?"extra":++n}</td><td>${esc(setWB(x))}</td><td>${repsTxt(x)}</td><td>${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`).join("")}</table>`;
+  return `<div class="is" style="margin-top:8px">Riepilogo — ${esc(EX[id].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ss.map(x=>`<tr class="done"><td>${x.extra?"extra":++n}</td><td>${esc(setWB(x))}</td><td>${repsTxt(x)}</td><td>${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`).join("")}</table>`;
 }
 function logTimed(inner){
   { const ei=extraIdx(); if(ei!=null && ei!==st.cur.exIdx && inner!==true){ withEx(ei,()=>logTimed(true)); save(); drawExbar(); drawTop(); drawChips(); bot(`Cosa fai adesso?${choiceHtml(ei)}`); return; } }
@@ -804,7 +804,7 @@ function sessionLog(removed){
   L.forEach((x,k)=>{ const ss=setsOf(k), rm=removed&&removed.i===k?removed.s:null; if(!ss.length&&!rm) return; any=true;
     t+=`<div class="is ${k===st.cur.exIdx?"warn":""}">${k+1}. ${esc(EX[x[0]].n)}</div><table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>`;
     const G=removed?` style="color:#3ddc97"`:"", R=` style="color:#ff5b5b;text-decoration:line-through"`;
-    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="${z.extra?"xr":""}"${G}><td>${lab}</td><td>${esc(z.sec!=null?z.sec+" s":setWB(z))}</td><td>${repsTxt(z)}</td><td>${rirTxt(z.rir)}</td></tr>`; });
+    let n=0; ss.forEach(z=>{ const lab=z.extra?"extra":String(++n); t+=`<tr class="done"${G}><td>${lab}</td><td>${esc(z.sec!=null?z.sec+" s":setWB(z))}</td><td>${repsTxt(z)}</td><td>${rirTxt(z.rir)}</td></tr>`; });
     if(rm) t+=`<tr${R}><td>✕</td><td>${esc(rm.sec!=null?rm.sec+" s":setWB(rm))}</td><td>${repsTxt(rm)}</td><td>${rirTxt(rm.rir)}</td></tr>`;
     t+=`</table>`; });
   bot(any?t:"Oggi non hai ancora registrato nessuna serie.");
@@ -1528,7 +1528,7 @@ setTimeout(()=>{ if(!apiOk()) loadYTApi(); },8000);
 
 function drawExbar(){
   const it=item(), e=exOf(it), [,n,lo,hi,rest]=it, ws=workSets(st.cur.exIdx);
-  let dots=""; for(let s=0;s<n;s++){ const x=ws[s]; dots+=`<span class="dot ${x?"done":s===ws.length?"next":""}" title="Serie ${s+1}">${x?(x.sec!=null?"✓":x.reps):s+1}</span>`; }
+  const fatte=setsOf(st.cur.exIdx).filter(x=>!x.extra||!x.tipo||x.tipo==="extra"); let dots=""; for(let s=0;s<Math.max(n,fatte.length);s++){ const x=fatte[s]; dots+=`<span class="dot ${x?"done":s===fatte.length?"next":""}" title="Serie ${s+1}">${x?(x.sec!=null?"✓":x.reps):s+1}</span>`; }
   const g=isTimeIt(it)?null:suggested(it[0]), sk=g?wTxt(g.v,g.u):null;
   const rx=isTimeIt(it)?`${n} giri × ${holdTxt(it)} · pausa ${rest} s`:`${n}×${lo}–${hi} · RIR ${RIR_MIN}–${RIR_MAX} · rec ${restTxt(rest)}${sk!=null?` · oggi ${sk}${g.u==="lb"?` (≈${r1(g.v*LB)} kg)`:` (≈${r1(g.v/LB)} lb)`} ${modeOf(it[0])}`:` · kg ${modeOf(it[0])}`}`;
   const list=curList(), tm=isTimeIt(it), wide=!tm && (lo>8||hi>12);
@@ -1876,7 +1876,7 @@ function openList(edit,flash){
   const setRow=(k,x,j,lab)=>{ const ed=edit&&edit.k===k&&edit.j===j;
     if(ed&&x.sec==null){ const u=unitOf(x), val=x.pv!=null?x.pv:valOf(x);
       return `<div class="lset ed"><span class="sl">${lab}</span><label>${x.pv!=null?"Pacco":"Carico"}<input class="inp" inputmode="decimal" id="eV" value="${kgTxt(val)}"></label><select class="inp" id="eU"><option ${u==="kg"?"selected":""}>kg</option><option ${u==="lb"?"selected":""}>lb</option></select><label>Rip.<input class="inp" inputmode="numeric" id="eR" value="${x.reps??""}"></label><label>RIR<input class="inp" inputmode="decimal" id="eI" value="${x.rir??""}"></label><button type="button" class="btn acc sm" data-esave="${k}|${j}">Salva</button><button type="button" class="btn sm" data-ecancel>✕</button></div>`; }
-    return `<div class="lset ${x.extra?"xr":""}"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div><div class="delq" id="dq${k}_${j}" hidden><span style="flex:1">Cancellare <b>${esc(setTxt(x))}</b> da ${esc(EX[curList()[k][0]].n)}?</span><button type="button" class="btn danger sm" data-dely="${k}|${j}">🗑 Sì</button><button type="button" class="btn sm" data-deln="${k}|${j}">No</button></div>`; };
+    return `<div class="lset"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div><div class="delq" id="dq${k}_${j}" hidden><span style="flex:1">Cancellare <b>${esc(setTxt(x))}</b> da ${esc(EX[curList()[k][0]].n)}?</span><button type="button" class="btn danger sm" data-dely="${k}|${j}">🗑 Sì</button><button type="button" class="btn sm" data-deln="${k}|${j}">No</button></div>`; };
   const fl=flash?`<div class="flash" id="flash"><span style="flex:1">${flash.txt}</span>${flash.undo?` <button type="button" class="btn sm" id="flUndo">↶ Annulla</button>`:""}</div>`:"";
   openSheet(st.cur.session+" · esercizi", fl+list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
     let n=0;

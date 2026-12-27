@@ -452,7 +452,7 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .exbar .xl i{display:block;font-style:normal;font-size:11px;color:var(--mut)}
 .exbar .dots .dot{width:24px;height:24px}
 .exbar .xr{flex-direction:row-reverse;align-items:center;gap:10px}
-.exbar .dots{flex-direction:column;gap:4px}
+.exbar .dots{flex-direction:column;flex-wrap:wrap;max-height:56px;gap:4px}
 
 /* v70: scelta dopo la serie extra */
 .qact{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
