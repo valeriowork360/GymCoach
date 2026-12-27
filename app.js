@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "205";
+const APP_VERSION = "206";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1169,7 +1169,7 @@ function restWav(sec,sideIn){
   if(sideIn>0) tone(sideIn,660,.3); [0,.35,.7].forEach(o=>tone(sec+o,880,.25));
   return new Blob([b],{type:"audio/wav"}); }
 function bgStop(){ const x=bgA; bgA=null; if(!x) return; const kill=()=>{ try{ x.a.pause(); x.a.removeAttribute("src"); x.a.load(); URL.revokeObjectURL(x.url); }catch(e){} }; const past=Date.now()-x.end; past>=0&&past<1300 ? setTimeout(kill,1300-past) : kill(); }
-function bgStart(){ bgStop(); const left=(tEnd-Date.now())/1000; if(st.ui.bgBeep===false||left<1||left>1800) return;
+function bgStart(){ bgStop(); const left=(tEnd-Date.now())/1000; if(st.ui.bgSound!==true||left<1||left>1800) return;
   try{ const x={end:tEnd,ok:false,url:URL.createObjectURL(restWav(left,tOpts.sideAt?left-tOpts.sideAt:0))}; x.a=new Audio(x.url); bgA=x;
     x.a.onplaying=()=>{ x.ok=true; const late=left-(x.end-Date.now())/1000-x.a.currentTime; if(late>0.3) x.a.currentTime+=late; }; x.a.onended=()=>{ if(bgA===x) bgStop(); };
     x.a.play().catch(()=>{ x.ok=false; });
@@ -1186,7 +1186,7 @@ function startTimer(sec,opts={}){ tOpts=opts; tTot=sec; tEnd=Date.now()+sec*1000
   $(".t-lab").textContent=opts.label||"Recupero"; $("#timer").classList.toggle("hold",!!opts.hold);
   if(st.cur){st.cur.timer={end:tEnd,tot:tTot,label:opts.label||"Recupero",sideAt:opts.sideAt||null,hold:!!opts.hold};save();}
   $("#timer").hidden=false; clearInterval(tInt); bgStart(); tick(); tInt=setInterval(tick,250);
-  if(!st.ui.notifAsked&&st.cur&&"Notification" in window&&Notification.permission==="default"){ st.ui.notifAsked=true; save(); bot('Vuoi anche una notifica con vibrazione a fine recupero, quando sei fuori dall\'app? <button type="button" class="vchip" data-notif="1">🔔 Attiva</button>'); } }
+  if(!st.ui.notifAsk2&&st.cur&&"Notification" in window&&Notification.permission==="default"){ st.ui.notifAsk2=true; save(); bot('Per avvisarti a fine recupero quando sei fuori dall\'app mi serve il permesso per le notifiche. <button type="button" class="vchip" data-notif="1">🔔 Attiva</button>'); } }
 function stopTimer(){ clearInterval(tInt); bgStop(); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} }
 function tick(){
   const left=(tEnd-Date.now())/1000;
@@ -2087,7 +2087,7 @@ function openSettings(){
     <div class="inc"><span>Bilanciere (kg)</span><input class="inp" id="sBar" inputmode="decimal" value="${kgTxt(s.barKg??18)}"><span>Barra Smith (kg)</span><input class="inp" id="sSmith" inputmode="decimal" value="${kgTxt(s.smithKg??15)}"></div>
     <button class="btn acc wide" id="sSave">Salva</button>
     <div class="card"><h3>Programma di allenamento</h3><p class="muted" style="margin:0 0 8px">${st.program?"Stai usando un programma <b>personalizzato</b>.":"Stai usando il programma di base."} Puoi cambiare esercizi, serie, ripetizioni, recuperi e la divisione della settimana.</p><button class="btn wide" id="sProg">✏️ Modifica programma</button></div>
-    <div class="card"><h3>Timer di recupero</h3><label><input type="checkbox" id="sBg" ${st.ui.bgBeep===false?"":"checked"}> Suona anche fuori dall'app</label><p class="muted" style="margin:6px 0 8px">Può mettere in pausa Spotify o altra musica durante il recupero: in quel caso disattivalo e tieni la notifica.</p><button class="btn" id="sBgTest">Prova (15 secondi)</button> <button class="btn" data-notif="1">🔔 Notifica</button></div>
+    <div class="card"><h3>Timer di recupero</h3><label><input type="checkbox" id="sBg" ${st.ui.bgSound===true?"checked":""}> Anche il suono, fuori dall'app (interrompe la musica)</label><p class="muted" style="margin:6px 0 8px">A fine recupero, se sei fuori dall'app, arriva una notifica con vibrazione. La musica non si ferma.</p><button class="btn" id="sBgTest">Prova (15 secondi)</button> <button class="btn" data-notif="1">🔔 Notifica</button></div>
     <div class="card"><h3>Ciclo</h3><p class="muted" style="margin:0 0 8px">Ultimo passaggio completato: <b>${st.cyclePos>=0?CYCLE[st.cyclePos]:"nessuno"}</b>. Correggilo se serve:</p>
       <select class="inp" id="sCycle"><option value="-1">Nessuno (si riparte da ${CYCLE[0]})</option>${CYCLE.map((c,k)=>`<option value="${k}" ${k===st.cyclePos?"selected":""}>${k+1}. ${c}</option>`).join("")}</select></div>
     <div class="card"><h3>Backup automatico su GitHub</h3>
@@ -2129,8 +2129,8 @@ function openSettings(){
     $("#sTestMsg").textContent=msg;
   };
   $("#sUpdate").onclick=()=>{ collect(); $("#sUpdate").textContent="Aggiorno…"; doUpdate(); };
-  $("#sBg").onchange=e=>{ st.ui.bgBeep=e.target.checked; save(); if(!e.target.checked) bgStop(); };
-  $("#sBgTest").onclick=()=>{ unlockAudio(); startTimer(15,{label:"Prova"}); $("#sBgTest").textContent="Esci ora: suona tra 15 secondi"; };
+  $("#sBg").onchange=e=>{ st.ui.bgSound=e.target.checked; save(); if(!e.target.checked) bgStop(); };
+  $("#sBgTest").onclick=()=>{ unlockAudio(); startTimer(15,{label:"Prova"}); $("#sBgTest").textContent="Esci ora: avviso tra 15 secondi"; };
   $("#sGroqTest").onclick=async()=>{ collect(); $("#sGroqMsg").textContent="Provo…"; const r=await callGroq("Rispondi solo con: ok","test"); $("#sGroqMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sOrTest").onclick=async()=>{ collect(); $("#sOrMsg").textContent="Provo…"; const r=await callOpenRouter("Rispondi in JSON {\"ok\":true}","test"); $("#sOrMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sWipeTxt").oninput=e=>{ $("#sWipe").disabled = e.target.value.trim().toUpperCase()!=="CANCELLA"; };
