@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "203";
+const APP_VERSION = "204";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -211,6 +211,7 @@ function advise(it,set){
     if(pick==null&&F<5&&p0-step>0&&kg(p0-step)>=set.kg*0.7) pick=p0-step;   // davvero troppo pesante
     return pick!=null?out("down",pick):out("few",p0);
   }
+  if(F>=hi+3&&!perfsOf(id).length){ let p=p0; while(kg(p+step)<=set.kg*1.3&&left(p+step)>=hi) p+=step; if(p>p0) return out("up",p); }   // esercizio nuovo: trovo subito il peso
   if(reps>=hi||F-2>hi){
     let p=p0+step; if(left(p)<lo) return out("more",p0);
     while(kg(p+step)<=set.kg*1.1&&left(p+step)>=hi) p+=step;
@@ -221,7 +222,6 @@ function advise(it,set){
 const advTxt = a => wTxt(a.p,a.u)+(a.pack?" sul pacco":"");
 /* serie successiva nella stessa seduta: sale solo se restava margine */
 function coachSet(it,set){ const a=advise(it,set); if(a.v==="up"&&(set.rir||0)<1&&set.reps<it[3]+2) return {...a,v:"ok",p:set.pv!=null?set.pv:valOf(set),kg:set.kg}; return a; }
-const studyBtn = id => ` <button type="button" class="vchip" data-studio="${id}">📚 perché</button>`;
 /* consiglio per la prossima seduta (double progression), nell'unità dell'ultima serie */
 /* sedute passate di un esercizio (più recente prima), solo serie allenanti con carico */
 function perfsOf(id){
@@ -229,24 +229,68 @@ function perfsOf(id){
     const ws=e?e.sets.filter(x=>!x.extra&&!x.drop&&x.kg!=null&&x.sec==null):[]; if(ws.length) out.push({date:h.start,sets:ws}); }
   return out;
 }
-/* consiglio per la prossima seduta, dalle serie normali di una seduta (niente extra né drop set) */
-function nextTime(it,sets){
-  const [,,lo,hi]=it, ws=(sets||[]).filter(x=>!x.extra&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps); if(!ws.length) return null;
-  const F=x=>x.reps+(x.rir||0), okR=ws.filter(x=>F(x)>=lo);
+/* ---------------- PIANO: legge lo storico e sceglie la leva (peso, ripetizioni, serie, recupero) ----------------
+   Le soglie (5%, 21 giorni, 60 giorni…) sono regole pratiche dell'app, non numeri presi dagli studi. */
+const okSets = l => (l||[]).filter(x=>!x.extra&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps);
+const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+/* forza stimata di una seduta: oltre le 20 ripetizioni la stima non è affidabile */
+function sessE(l){ const g=l.filter(x=>x.reps+(x.rir||0)<=20), v=(g.length?g:l).map(x=>e1(x)||0); return Math.max(...v); }
+/* andamento: ultime sedute confrontate con le precedenti, solo se paragonabili (stessa macchina/convenzione) */
+function trendOf(L){
+  const now=L.length?L[0].date:0, R=[]; for(const x of L){ const e=sessE(x.sets); if(now-x.date>60*864e5) break; if(R.length&&(e/R[R.length-1].e>1.35||e/R[R.length-1].e<0.74)) break; R.push({date:x.date,e,sets:x.sets}); if(R.length===6) break; }
+  if(R.length<4) return {k:"pochi",R};
+  const h=R.length>=6?3:2, a=R.slice(0,h).map(x=>x.e), b=R.slice(h).map(x=>x.e), d=mean(a)/mean(b)-1;
+  const k = d<=-0.05&&a[0]<Math.max(...b)*0.98 ? "calo" : R.length>=6&&d<0.02&&Math.max(...a)<=Math.max(...b)*1.01 ? "stallo" : d>=0.02 ? "crescita" : "stabile";
+  return {k,d,R}; }
+/* serie dirette per muscolo negli ultimi 7 giorni, seduta in corso compresa */
+function weekSets(id){ const g=exGroup(id), lim=Date.now()-7*864e5; let n=0; const add=(ex,ss)=>{ if(exGroup(ex)===g) n+=ss.filter(x=>x.sec==null&&countsInStats(x)).length; };
+  st.history.forEach(h=>{ if(h.start>=lim) h.ex.forEach(e=>add(e.ex,e.sets)); }); if(st.cur) curList().forEach((x,k)=>add(x[0],setsOf(k))); return {g,n}; }
+/* possibili cause, solo se si vedono nei dati */
+function causesOf(id,it,T){ const out=[], R=T.R;
+  const hv=R.slice(0,3).filter(x=>x.sets[0].reps+(x.sets[0].rir||0)<it[2]).length; if(hv>=2) out.push(`prima serie sotto le ${it[2]} rip in ${hv===3?"tutte le":"2 delle"} ultime 3 sedute: parti troppo pesante`);
+  const gp=R.slice(0,3).map((x,i)=>R[i+1]?(x.date-R[i+1].date)/864e5:9).filter(x=>x<2.5).length; if(gp) out.push("meno di 3 giorni tra due sedute dello stesso esercizio");
+  try{ const lim=ymdLocal(Date.now()-8*864e5), fd=food||JSON.parse(localStorage.getItem("gc_food")||"null"), g=((fd&&fd.giorni)||[]).filter(r=>(r.data||"")>=lim&&fdNum(r.kcal)>0&&fdNum(r.kcal_min)>0); if(g.length>=3){ const q=mean(g.map(r=>fdNum(r.kcal)/((fdNum(r.kcal_min)+fdNum(r.kcal_max))/2))); if(q<0.93) out.push(`calorie al ${Math.round(q*100)}% del target negli ultimi ${g.length} giorni registrati`); } }catch(e){}
+  return out; }
+function plan(id,it,curSets){
+  const [,n,lo,hi]=it, cur=okSets(curSets), L=[...(cur.length?[{date:Date.now(),sets:cur}]:[]),...perfsOf(id).map(x=>({date:x.date,sets:okSets(x.sets)})).filter(x=>x.sets.length)];
+  if(!L.length) return null;
+  const ws=L[0].sets, F=x=>x.reps+(x.rir||0), okR=ws.filter(x=>F(x)>=lo);
   const ref=okR.length?okR.reduce((a,b)=>b.kg>a.kg+0.01?b:a):ws.reduce((a,b)=>(e1(b)||0)>(e1(a)||0)?b:a);
   const at=ws.filter(x=>Math.abs(x.kg-ref.kg)<0.01), low=at.reduce((a,b)=>b.reps<a.reps?b:a);
   let a=advise(it,ref); if(a.v==="up"&&advise(it,low).v!=="up") a={...advise(it,low),v:"all"};
-  const T=`**${advTxt(a)}**`, goal=Math.min(hi,Math.max(lo,low.reps+1));
-  const txt = a.v==="up" ? `${T}: sei arrivato in cima al range (${hi} rip), sali di un gradino.`
-    : a.v==="down" ? `${T}: eri sotto le ${lo} rip.`
-    : a.v==="few" ? `${T}: il peso inferiore è troppo distante, punta a ${low.reps+1} rip.`
-    : a.v==="more" ? `${T}: il gradino dopo è troppo grande, punta a ${ref.reps+1} rip.`
-    : a.v==="all" ? `${T}: porta tutte le serie a ${hi} rip, poi sali.`
-    : `${T}: punta a ${goal} rip.`;
-  return {v:a.u==="lb"?Math.round(fromKg(a.kg,"lb")*100)/100:a.kg,u:a.u,kg:a.kg,up:a.v==="up",studio:a.v==="up"||a.v==="more"||a.v==="all"||a.v==="ok"?"progressione":"carico",txt};
+  const u=a.u, pack=a.pack, kg=p=>Math.max(0,(toKg(p,u)-(ref.cw||0))/(ref.rp||1)*(ref.gf||1)), R2=x=>Math.round(x*100)/100;
+  const e=e1(ref)||0, left=p=>kg(p)?Math.floor(30*(e/kg(p)-1)+1e-6):hi, T=trendOf(L);
+  const gap=cur.length?0:Math.floor((Date.now()-L[0].date)/864e5); let p=a.p, mode=a.v;
+  if(gap>21&&p){ const st0=loadStep(id,u,p), q=Math.floor(p*0.9/st0+1e-6)*st0; if(q>0&&kg(q)>=kg(p)*0.8) p=q; mode="rientro"; }
+  const step=p?loadStep(id,u,p):0, up=R2(p+step), pct=p&&kg(p)?kg(up)/kg(p)-1:0;
+  const need=p&&kg(p)?Math.ceil(30*((1+lo/30)*kg(up)/kg(p)-1)-1e-6):hi, upAt=Math.max(hi,need);   // ripetizioni che servono per restare nel range col peso nuovo
+  /* obiettivo per ogni serie: la seconda segue il tuo calo abituale a parità di peso */
+  const rt=L.slice(0,8).map(x=>x.sets).filter(x=>x.length>1&&Math.abs(x[0].kg-x[1].kg)<0.01).map(x=>x[1].reps/x[0].reps).sort((x,y)=>x-y), ratio=clamp(rt.length?rt[Math.floor(rt.length/2)]:0.9,0.7,1);
+  const g1 = mode==="up"||mode==="down"||mode==="rientro" ? clamp(left(p),Math.min(lo,Math.max(1,left(p))),hi) : mode==="all" ? hi : Math.min(upAt,Math.max(at[0].reps+1,Math.min(left(p),at[0].reps+2)));
+  const goals=[g1]; for(let k=1;k<n;k++){ const pv=at[k]?at[k].reps:0; goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),mode==="ok"||mode==="more"||mode==="few"||mode==="all"?pv+(pv?1:0):0))); }
+  const W=weekSets(id), causes=T.k==="calo"||T.k==="stallo"?causesOf(id,it,T):[];
+  const lt=x=>wTxt(x,u)+(pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
+  let leva, perche;
+  if(mode==="rientro"){ leva="riparti"; perche=`Sono passati ${gap} giorni: riparti un po' più leggero, poi torni su in fretta.`; }
+  else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rip) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
+  else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rip: un gradino in meno e ricostruisci.`; }
+  else if(!p){ leva="ripetizioni"; perche="A corpo libero: aggiungi ripetizioni."; }
+  else if(upAt>30){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: troppo. Aggiungi ripetizioni fino a 30, oppure usa micro-pesi o una variante più dura.`; }
+  else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rip, così a ${lt(up)} resti nel range.`; }
+  else if(mode==="all"){ leva="ripetizioni"; perche=`Una serie è già in cima: porta anche le altre a ${hi}, poi sali.`; }
+  else { leva="ripetizioni"; perche=`Sei dentro il range ${lo}–${hi}: aggiungi ripetizioni, il peso sale dopo.`; }
+  let avviso="";
+  if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · ${causes[0]}`:""}.`;
+  else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${W.n<10?`aggiungi 1 serie (${W.g}: ${W.n} in 7 giorni)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
+  const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rip`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rip in tutte le serie`;
+  const k=R2(kg(p));
+  return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,
+    txt:`**${tgt}**${quando?` · ${quando}`:""}${avviso?`\n${avviso}`:""}`};
 }
-/* dallo storico: ultima seduta con serie normali */
-function ruleSugg(id){ const it=(st.cur&&item()[0]===id)?item():slotOf(id), ps=perfsOf(id); return ps.length?nextTime(it,ps[0].sets):null; }
+const nextTime = (it,sets) => okSets(sets).length?plan(it[0],it,sets):null;
+const itOf = id => st.cur&&item()[0]===id?item():slotOf(id);
+function ruleSugg(id){ return plan(id,itOf(id)); }
+const whyBtn = id => ` <button type="button" class="vchip" data-plan="${id}">🧠 perché</button>`;
 /* "prossima volta": conta anche la seduta in corso */
 function nextSugg(id){ if(st.cur){ const k=curList().findIndex((x,i)=>x[0]===id&&setsOf(i).length); if(k>=0){ const nt=nextTime(curList()[k],setsOf(k)); if(nt) return {v:nt.v,u:nt.u,kg:nt.kg,rule:nt}; } } const g=suggested(id); return g?{...g,kg:toKg(g.v,g.u)}:null; }
 /* carico consigliato per oggi: {v,u} nell'unità usata l'ultima volta */
@@ -390,7 +434,9 @@ function introExercise(){
   if(g && (aj.r>1||aj.cw)){ const pk=Math.round((g.v*aj.r+fromKg(aj.cw,g.u))*10)/10;
     t+=`<div class="ok"><b class="okb">Carico: ${wTxt(pk,g.u)} sul pacco</b> <span class="muted">· ${aj.r>1?`carrucola ${aj.r}:1`:""}${aj.cw?` attacco ${kgTxt(aj.cw)} kg`:""} = ${wTxt(g.v,g.u)} reali</span></div>`; }
   else t+=`<div class="ok"><b class="okb">Carico: ${g?conv(g.v,g.u):"—"}</b></div>`;
-  const done=workSets(st.cur.exIdx);
+  const done=workSets(st.cur.exIdx), pl=ruleSugg(id);
+  if(pl) t+=`<div style="margin-top:4px"><b>Obiettivo: ${pl.goals.join(" · ")} rip</b>${pl.quando?` <span class="muted">· ${esc(pl.quando)}</span>`:""}</div>${pl.avviso?`<div class="warn">${esc(pl.avviso)}</div>`:""}<div>${whyBtn(id)}</div>`;
+  else t+=`<div class="muted" style="margin-top:4px">Prima volta: scegli un peso che pensi di fare ${hi+3} volte e fermati a ${hi}. Dopo la prima serie ti dico di quanto spostarlo.</div>`;
   if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
     t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
     if(b && !same) t+=perfTableHtml(b,`🏆 Sessione migliore — ${dateTxt(b.date)}`);
@@ -460,7 +506,7 @@ function logDrop(pairs,text){
   bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${rmLine(set,item()[0])}${cmp}`);
   const id=item()[0], it=item(), rest=it[4];
   if(!extra && ws.length+1>=n){ const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${studyBtn(nt.studio)}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id]=st.sugg[id]??null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${whyBtn(id)}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest); }
   else startTimer(rest);
   drawExbar(); drawTop(); drawChips();
@@ -705,14 +751,15 @@ function logSet(p){
                   : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b>, RIR ${rirTxt(set.rir)}.${set.note?` 📝 ${esc(set.note)}`:""}`;
   const lastOfEx = !extra && num>=n;
   if(!extra && !lastOfEx){
-    txt+=` Serie ${num+1}: <b>${c.v==="up"?"sali a":c.v==="down"?"scendi a":"resta a"} ${advTxt(c)}</b>${c.v==="few"?` (il peso inferiore è troppo distante: ${set.reps} rip vicino al cedimento vanno bene)`:c.v==="more"?`, anche oltre ${hi} rip`:""}.${studyBtn(c.v==="up"||c.v==="more"?"progressione":"carico")}`;
+    txt+=` Serie ${num+1}: <b>${c.v==="up"?"sali a":c.v==="down"?"scendi a":"resta a"} ${advTxt(c)}</b>${c.v==="few"?` (il peso inferiore è troppo distante: ${set.reps} rip vicino al cedimento vanno bene)`:c.v==="more"?`: aggiungi ripetizioni, il gradino dopo è troppo grande`:""}.${whyBtn(id)}`;
     txt+=quickWeights(id, c.p, u);
   }
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+rmLine(set,id)+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
+    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps; if(d>=0.25&&m<3) bot(`⏱ Da ${x.reps} a ${y.reps} rip con circa ${kgTxt(Math.round(m*2)/2)} min tra una serie e l'altra: la prossima volta recupera 1 minuto in più.`); } }
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
-    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${studyBtn(nt.studio)}`); }
+    if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${whyBtn(id)}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
   } else startTimer(rest);   // recupero anche dopo una serie extra
   drawExbar(); drawChips();
@@ -894,7 +941,7 @@ function showHistoryEx(forId){
 /* conoscenze del coach: solo le voci verificate di studi.js */
 const COACH_KNOWLEDGE = `ENCICLOPEDIA VERIFICATA (unica fonte per affermazioni scientifiche):
 ${STUDI.map(x=>`- ${x.t}: ${x.fare} Dati: ${x.dati.join(" ")} Limiti: ${x.limiti}${x.regola?` Regola pratica dell'app (non è uno studio): ${x.regola}`:""} [${x.l.map(y=>y[0]).join("; ")}]`).join("\n")}
-REGOLE: cita solo gli studi elencati qui, con i loro numeri. Non inventare studi, percentuali o kg. Se l'argomento non è qui, dillo ("non ho una fonte verificata") e presenta il resto come opinione pratica. Per i carichi usa il "Carico consigliato oggi dall'app" e lo storico: non proporre cali di peso oltre il 15% salvo dolore.
+REGOLE: cita solo gli studi elencati qui, con i loro numeri. Non inventare studi, percentuali o kg. Se l'argomento non è qui, dillo ("non ho una fonte verificata") e presenta il resto come opinione pratica. Per i carichi parti dal "Piano dell'app" e dallo storico, considera andamento, gradino, calo tra le serie, recupero e volume, non solo il RIR: non proporre cali di peso oltre il 15% salvo dolore.
 - Dolore articolare o acuto: ridurre o fermarsi, cambiare variante; se persiste, un professionista. Mai diagnosi.
 - Sostituzioni: stesso movimento e stesso muscolo.`;
 
@@ -935,7 +982,7 @@ Esercizio corrente: ${e.n}${e.s?` (${e.s})`:""}${id!==origId(st.cur.exIdx)?` (so
 Carico di questo esercizio: ${modeOf(id)}. Alternative mirate (stesso muscolo e stesso stimolo) se chiede di cambiarlo: ${(typeof ALT!=="undefined"&&ALT[origId(st.cur.exIdx)]||[]).map(([a,w])=>`${EX[a]?EX[a].n:a} (${w})`).join("; ")||"scegli tu con lo stesso pattern e muscolo bersaglio"}.
 Serie fatte oggi su questo esercizio: ${perfTxt(setsOf(st.cur.exIdx))||"nessuna"}.
 Storico di questo esercizio (più recente prima): ${exHistoryTxt(id)}.
-Carico consigliato oggi dall'app: ${suggTxt(id)??"non definito"}. Unità che sta usando ora: ${prefUnit()}.
+Piano dell'app (parti da qui, non contraddirlo senza un motivo nei dati): ${(x=>x?`${x.tgt}. ${x.perche} ${x.quando?"Aumento: "+x.quando+".":""} Andamento: ${x.T.k}${x.T.d!=null?` ${Math.round(x.T.d*100)}%`:""}. ${x.avviso} Cause possibili: ${x.causes.join("; ")||"nessuna evidente"}. ${x.W.g}: ${x.W.n} serie in 7 giorni.`:"esercizio nuovo, nessuno storico")(isTimeIt(it)?null:ruleSugg(id))} Unità che sta usando ora: ${prefUnit()}.
 Ultime sessioni:
 ${recentSessionsTxt()}
 Ultima prestazione registrata per ogni esercizio (usala per rispondere a domande su carichi e ripetizioni passate; se un dato non c'è, dillo chiaramente invece di inventarlo):
@@ -1824,6 +1871,19 @@ function finishSession(){
 function openSheet(title,html){ $("#sheetTitle").textContent=title; $("#sheetBody").innerHTML=html; $("#sheet").hidden=false; }
 function closeSheet(){ $("#sheet").hidden=true; }
 $("#sheetClose").onclick=closeSheet;
+/* 🧠 analisi dell'esercizio: cosa ho guardato e perché scelgo peso, ripetizioni o serie */
+function openPlan(id){
+  let pl=null; if(st.cur){ const k=curList().findIndex((x,i)=>x[0]===id&&okSets(setsOf(i)).length>=x[1]); if(k>=0) pl=plan(id,curList()[k],setsOf(k)); } pl=pl||plan(id,itOf(id)); if(!pl) return openStudi("scelta");
+  const T=pl.T, N={calo:"📉 in calo",stallo:"➖ fermo",crescita:"📈 in crescita",stabile:"stabile",pochi:"poche sedute per giudicare"}, lk=(x,t)=>`<button type="button" class="vchip" data-studio="${x}">📚 ${t}</button>`;
+  openSheet(EX[id].n,`<h3 class="sec">Cosa fare</h3><p><b>${esc(pl.tgt)}</b></p><p>${esc(pl.perche)}</p>${pl.quando?`<p>Aumenta il peso: <b>${esc(pl.quando)}</b> (+${Math.round(pl.pct*100)}%).</p>`:""}
+  <h3 class="sec">Andamento: ${N[T.k]}${T.d!=null?` (${T.d>0?"+":""}${Math.round(T.d*100)}%)`:""}</h3>
+  <table class="stt"><thead><tr><th>Data</th><th>Serie</th><th>1RM</th></tr></thead><tbody>${T.R.map(x=>`<tr><td>${dateTxt(x.date)}</td><td>${x.sets.map(y=>`${wTxt(y.pv!=null?y.pv:valOf(y),unitOf(y))} × ${y.reps}`).join("<br>")}</td><td>${kgTxt(Math.round(x.e*10)/10)}</td></tr>`).join("")}</tbody></table>
+  ${pl.avviso?`<p>${esc(pl.avviso)}</p>`:""}${pl.causes.length?`<p><b>Possibili cause, dai tuoi dati:</b></p><ul>${pl.causes.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
+  <p><b>${esc(pl.W.g)}:</b> ${pl.W.n} serie dirette negli ultimi 7 giorni.</p>
+  <p class="muted xs">Confronto le ultime sedute con le precedenti, senza drop set ed extra. Le soglie sono regole pratiche dell'app.</p>
+  <p>${lk("scelta","Scegliere il peso")} ${lk("progressione","Peso o ripetizioni")} ${T.k==="calo"||T.k==="stallo"?lk("stallo","Stallo e calo"):""} ${pl.mode==="rientro"?lk("rientro","Rientro"):""}</p>`);
+}
+document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-plan]"); if(b){ ev.preventDefault(); openPlan(b.dataset.plan); } });
 /* 📚 enciclopedia: voci verificate con fonti */
 function openStudi(id){
   const card=x=>`<details class="stu" data-st="${x.id}" ${x.id===id?"open":""}><summary>${esc(x.t)}</summary><p><b>${esc(x.fare)}</b></p><ul>${x.dati.map(d=>`<li>${esc(d)}</li>`).join("")}</ul><p class="muted"><b>Limiti:</b> ${esc(x.limiti)}</p>${x.regola?`<p class="muted"><b>Regola pratica dell'app, non uno studio:</b> ${esc(x.regola)}</p>`:""}<p>${x.l.map(([n,h])=>`<a href="${h}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join(" · ")}</p></details>`;
