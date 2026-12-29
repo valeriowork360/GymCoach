@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "207";
+const APP_VERSION = "208";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2456,7 +2456,7 @@ function statsData(){
   return {hs,work};
 }
 /* presenze: sedute del programma (righe) per settimana da lunedì (colonne).
-   Una Full Body copre Upper e Lower se mancano. Prima del passaggio a PPL e nella settimana in corso niente conta come saltato. */
+   Con una Full Body, Upper e Lower mancanti restano saltate ma "in parte rimpiazzate" (FB): non contano come fatte. Prima del passaggio a PPL e nella settimana in corso niente conta come saltato. */
 function attendance(){
   const mon=t=>{ const d=new Date(t); d.setHours(0,0,0,0); d.setDate(d.getDate()-(d.getDay()+6)%7); return d.getTime(); }, next=t=>{ const d=new Date(t); d.setDate(d.getDate()+7); return d.getTime(); };
   const isFB=x=>/^FULL\s*BODY/i.test(x), rows=[...new Set(CYCLE.filter(c=>c!=="REST"))];
@@ -2469,13 +2469,13 @@ function attendance(){
   return {rows,W}; }
 function drawAttendance(){
   const el=$("#attBody"), A=attendance(); if(!el) return; if(!A){ el.innerHTML="<p class='muted'>Ancora nessuna seduta.</p>"; return; }
-  const T={si:c=>c.n>1?`✓${c.n}`:"✓",fb:()=>"FB",skip:()=>"✗",att:()=>"·",no:()=>"–"}, dm=t=>{ const d=new Date(t); return `${d.getDate()}/${d.getMonth()+1}`; };
-  const tot=r=>{ const v=A.W.filter(w=>w.on&&!w.cur).map(w=>w.c[r].k); return v.length?`${v.filter(k=>k!=="skip").length}/${v.length}`:"—"; };
+  const T={si:c=>c.n>1?`✓${c.n}`:"✓",fb:()=>"✗ FB",skip:()=>"✗",att:()=>"·",no:()=>"–"}, dm=t=>{ const d=new Date(t); return `${d.getDate()}/${d.getMonth()+1}`; };
+  const tot=r=>{ const v=A.W.filter(w=>w.on&&!w.cur).map(w=>w.c[r].k); const fb=v.filter(k=>k==="fb").length; return v.length?`${v.filter(k=>k==="si").length}/${v.length}${fb?`<small>+${fb} FB</small>`:""}`:"—"; };
   el.innerHTML=`<div class="attw"><table class="att"><thead><tr><th>Settimana</th>${A.W.map((w,i)=>`<th class="${w.cur?"now":""}">${i+1}<small>${dm(w.m)}</small></th>`).join("")}<th>Fatte</th></tr></thead><tbody>
     ${A.rows.map(r=>`<tr><th>${esc(r)}</th>${A.W.map(w=>`<td class="a-${w.c[r].k}">${T[w.c[r].k](w.c[r])}</td>`).join("")}<td class="tot">${tot(r)}</td></tr>`).join("")}
     <tr><th>FULL BODY</th>${A.W.map(w=>`<td class="a-${w.fb?"si":"no"}">${w.fb?(w.fb>1?`✓${w.fb}`:"✓"):""}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.fb,0)}</td></tr>
     <tr class="sum"><th>Sedute</th>${A.W.map(w=>`<td>${w.l.length}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.l.length,0)}</td></tr></tbody></table></div>
-    <p class="muted xs"><b class="a-si">✓</b> fatta (✓2 = due volte) · <b class="a-fb">FB</b> sostituita da Full Body · <b class="a-skip">✗</b> saltata · <b>·</b> ancora da fare · <b>–</b> non prevista (prima del programma attuale)</p>`;
+    <p class="muted xs"><b class="a-si">✓</b> fatta (✓2 = due volte) · <b class="a-skip">✗</b> saltata · <b class="a-fb">✗ FB</b> saltata, in parte rimpiazzata da Full Body (non conta come fatta) · <b>·</b> ancora da fare · <b>–</b> non prevista (prima del programma attuale)</p>`;
   const w=el.querySelector(".attw"); w.scrollLeft=w.scrollWidth; }
 function openStats(sel){
   const {hs,work}=statsData();
