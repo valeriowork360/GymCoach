@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "212";
+const APP_VERSION = "213";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -117,7 +117,7 @@ function mergeNotes(n){ if(!n) return; st.exNotes={...(st.exNotes||{}),...n}; }
 function mergeCustom(c){ Object.entries(c||{}).forEach(([id,e])=>{ if(!st.custom[id]) st.custom[id]=e; if(!EX[id]) EX[id]=e; if(e.mg && !MUSCLE[id]) MUSCLE[id]=e.mg; });  setTimeout(()=>{ try{ mergeSame(); }catch(e){} },0); }
 function curList(){
   const subs=(st.cur&&st.cur.subs)||{};
-  return [...SESSIONS[st.cur.session],...((st.cur.added||[]).filter(x=>EX[x[0]]))].map((x,k)=>subs[k]&&EX[subs[k]]?[subs[k],...x.slice(1)]:x);
+  return [...SESSIONS[st.cur.session],...((st.cur.added||[]).filter(x=>EX[x[0]]))].map((x,k)=>subs[k]&&EX[subs[k]]?[subs[k],...x.slice(1,5)]:x);
 }
 function origId(k){ const b=SESSIONS[st.cur.session]; return k<b.length ? b[k][0] : (((st.cur.added||[]).filter(x=>EX[x[0]])[k-b.length])||[null])[0]; }
 const isAddedIdx = k => st.cur && k>=SESSIONS[st.cur.session].length;
@@ -436,7 +436,7 @@ function introExercise(){
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
   const p=lastPerf(id), g=suggested(id), mode=modeOf(id), xn=(st.exNotes||{})[id];
   const conv=(v,u)=>u==="lb"?`${kgTxt(v)} lb <span class="muted">(${r1(v*LB)} kg)</span>`:`${kgTxt(v)} kg <span class="muted">(${r1(v/LB)} lb)</span>`;
-  let t=`<div class="ih">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)} <span class="muted">· ${n}×${lo}–${hi}</span></div>`;
+  let t=`<div class="ih">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)} <span class="muted">· ${n}×${lo}–${hi}</span></div>${it[5]?`<div class="muted">📌 ${esc(it[5])}</div>`:""}`;
   const aj=adjOf(st.cur.exIdx);
   if(g && (aj.r>1||aj.cw)){ const pk=Math.round((g.v*aj.r+fromKg(aj.cw,g.u))*10)/10;
     t+=`<div class="ok"><b class="okb">Carico: ${wTxt(pk,g.u)} ${aj.cw<0?"per lato":"sul pacco"}</b> <span class="muted">· ${aj.cw<0?`bilanciere, barra ${kgTxt(-2*aj.cw)} kg = ${wTxt(g.v,g.u)} per manubrio`:`${aj.r>1?`carrucola ${aj.r}:1`:""}${aj.cw?` attacco ${kgTxt(aj.cw)} kg`:""} = ${wTxt(g.v,g.u)} reali`}</span></div>`; }
@@ -678,7 +678,7 @@ function logSet(p){
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+rmLine(set,id)+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
-    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps; if(d>=0.25&&m<3) bot(`⏱ Da ${x.reps} a ${y.reps} rip con circa ${kgTxt(Math.round(m*2)/2)} min tra una serie e l'altra: la prossima volta recupera 1 minuto in più.`); } }
+    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps; if(d>=0.25&&m<3) bot(`⏱ Da ${x.reps} a ${y.reps} rip con circa ${kgTxt(Math.round(m*2)/2)} min tra una serie e l'altra: la prossima volta ${list0Rest(i)<=90&&m<2?"recupera 2 minuti":"recupera 1 minuto in più"}.`); } }
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${whyBtn(id)}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
@@ -1585,6 +1585,13 @@ function render(){
 
 /* ---------------- split preimpostate (con gli esercizi delle tue schede) ---------------- */
 const PRESETS = [
+ {k:"due", n:"Due sedute al giorno (4 giorni)", d:"G1 Push + Pull, G2 riposo, G3 Gambe + Spalle e braccia, G4 riposo", p:()=>({sessions:{
+   "PUSH":[["db_flat",2,6,10,180],["db_incl",2,8,12,150],["cable_fly",2,12,15,90],["lat_raise",2,12,20,90],["rope_pd",2,10,15,90]],
+   "PULL":[["lat_pd",2,8,12,150],["cs_row",2,8,12,150,"Presa larga"],["sa_pd",2,10,15,90],["hammer",2,10,15,90]],
+   "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta"],["seat_calf",2,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
+   "SPALLE E BRACCIA":[["cable_lat",2,12,20,90],["rev_pec",2,12,20,90],["oh_ext",2,10,15,90],["db_curl",2,10,15,90,"Poi addome, se vuoi: + Esercizio"]]},
+   cycle:["PUSH","PULL","REST","LEGS","SPALLE E BRACCIA","REST"],
+   quando:{"PUSH":"G1 mattina","PULL":"G1 pomeriggio","LEGS":"G3 mattina","SPALLE E BRACCIA":"G3 pomeriggio"}})},
  {k:"mine", n:"PPL + Upper/Lower (il tuo programma)", d:"5 sedute su 7 giorni", p:()=>clone(BASE_PROGRAM)},
  {k:"fbab", n:"Full Body A/B (la tua scheda precedente)", d:"2–3 sedute a settimana, alternando A e B", p:()=>({sessions:{
    "FULL BODY A":[["leg_press",2,9,12,180],["bb_bench",2,6,10,180],["lat_pd",2,8,12,150],["db_rdl",2,8,12,180],["lat_raise",2,12,20,90],["cable_crunch",2,10,15,90]],
@@ -1668,14 +1675,14 @@ function drawProgram(keepScroll){
   $("#pNewS").onclick=()=>{ let k=1; while(pw.sessions["SEDUTA "+k]) k++; const n="SEDUTA "+k; pw.sessions[n]=[]; pw.cycle.push(n); drawProgram(true); setTimeout(()=>{ const i=B.querySelector(`[data-rn="${n}"]`); if(i){ i.scrollIntoView({block:"center"}); i.select(); } },50); };
   $("#pCancel").onclick=()=>{ pw=null; closeSheet(); };
   $("#pReset").onclick=e=>{ const b=e.target; if(!b.dataset.armed){ b.dataset.armed=1; b.textContent="Tocca ancora: torni al programma di base"; return; }
-    st.program=null; applyProgram(null); recomputeCycle(); save(); syncNow(); pw=null; closeSheet(); render(); };
+    st.program=null; st.progDal=Date.now(); applyProgram(null); recomputeCycle(); save(); syncNow(); pw=null; closeSheet(); render(); };
   $("#pSave").onclick=()=>{
     const empty=Object.keys(pw.sessions).filter(n=>!pw.sessions[n].length);
     if(!Object.keys(pw.sessions).length) return $("#pMsg").textContent="Serve almeno una seduta.";
     if(empty.length) return $("#pMsg").textContent=`Aggiungi almeno un esercizio a: ${empty.join(", ")} (oppure eliminala).`;
     if(!pw.cycle.some(c=>c!=="REST")) return $("#pMsg").textContent="Metti almeno una seduta nella divisione della settimana.";
     const same=JSON.stringify(pw)===JSON.stringify(BASE_PROGRAM);
-    st.program=same?null:clone(pw); applyProgram(st.program); recomputeCycle(); save(); syncNow(); pw=null; closeSheet(); render();
+    st.progDal=Date.now(); st.program=same?null:clone(pw); applyProgram(st.program); recomputeCycle(); save(); syncNow(); pw=null; closeSheet(); render();
   };
 }
 function drawPicker(){
@@ -1707,8 +1714,13 @@ function drawPicker(){
 }
 
 /* ---------------- home e ciclo ---------------- */
+/* 29/12/2026: split in prova chiesta dall'utente; si attiva una volta sola, a seduta chiusa. Per tornare indietro: ✏️ Il tuo programma */
+function provaSplit(){ if(st.ui.split2912||st.cur) return; st.ui.split2912=true; st.program=PRESETS.find(x=>x.k==="due").p(); st.progDal=Date.now(); applyProgram(st.program); recomputeCycle(); save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); }
+const list0Rest=i=>(curList()[i]||[])[4]||120;
+const quandoTxt=s=>st.program&&st.program.quando&&st.program.quando[s]||"";
 function nextStep(){ return (st.cyclePos+1)%CYCLE.length; }
 function drawHome(){
+  provaSplit();
   const ni=nextStep(), nx=CYCLE[ni];
   const nextSess = nx==="REST" ? CYCLE[(ni+1)%CYCLE.length] : nx;
   const last=st.history[st.history.length-1];
@@ -1719,8 +1731,8 @@ function drawHome(){
     <p class="lead">${last?`Ultima sessione: <b>${last.session}</b> il ${new Date(last.start).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}.`:"Nessuna sessione registrata finora."}</p>
     <div class="cyc">${cyc}</div>
     ${nx==="REST"?`<div class="card" style="margin:0 0 12px"><h3>Prossimo passaggio: riposo</h3><p class="muted" style="margin:0 0 10px">Se hai già riposato, segnalo e passa a ${nextSess}.</p><button class="btn" id="restDone">Riposo fatto ✓</button></div>`:""}
-    <button class="big" data-s="${nextSess}">▶ Inizia ${nextSess}<small>${cnt(nextSess)}${nx==="REST"?" · dopo il riposo":""}</small></button>
-    <div class="grid">${Object.keys(SESSIONS).filter(s=>s!==nextSess&&!isExtraSess(s)&&!isOptSess(s)).map(s=>`<button class="sbtn" data-s="${s}"><b>${s}</b><span>${cnt(s)}</span></button>`).join("")}</div>
+    <button class="big" data-s="${nextSess}">▶ Inizia ${nextSess}<small>${quandoTxt(nextSess)?quandoTxt(nextSess)+" · ":""}${cnt(nextSess)}${nx==="REST"?" · dopo il riposo":""}</small></button>
+    <div class="grid">${Object.keys(SESSIONS).filter(s=>s!==nextSess&&!isExtraSess(s)&&!isOptSess(s)).map(s=>`<button class="sbtn" data-s="${s}"><b>${s}</b><span>${quandoTxt(s)?quandoTxt(s)+" · ":""}${cnt(s)}</span></button>`).join("")}</div>
     <button class="btn wide" id="homeMeals" style="margin-top:8px">🍽 Pasti di oggi · G${Math.round((Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())-Date.UTC(2026,7,22))/864e5)+1}</button>
     <button class="btn wide ghost" id="homeProg" style="margin-top:8px">✏️ ${st.program?"Il tuo programma":"Personalizza il programma"}</button>
     <h3 class="sec">Hai saltato un giorno? <span class="muted">· Full Body del piano precedente, fuori dal ciclo</span></h3>
@@ -1737,6 +1749,7 @@ function drawHome(){
 function startSession(s){
   unlockAudio();
   st.cur={id:uid(),session:s,start:Date.now(),exIdx:0,vid:0,log:{},chat:[],pending:null,timer:null};
+  SESSIONS[s].forEach((x,k)=>{ if(x[6]==="bil"&&BAR_OK.has(x[0])) (st.cur.cw ||= {})[k]=barCw(); });
   save(); render();
   sys(`Sessione ${s} iniziata alle ${new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}`);
   introExercise(); drawChips();
@@ -2348,23 +2361,26 @@ function statsData(){
    Con una Full Body, Upper e Lower mancanti restano saltate ma "in parte rimpiazzate" (FB): non contano come fatte. Prima del passaggio a PPL e nella settimana in corso niente conta come saltato. */
 function attendance(){
   const mon=t=>{ const d=new Date(t); d.setHours(0,0,0,0); d.setDate(d.getDate()-(d.getDay()+6)%7); return d.getTime(); }, next=t=>{ const d=new Date(t); d.setDate(d.getDate()+7); return d.getTime(); };
-  const isFB=x=>/^FULL\s*BODY/i.test(x), rows=[...new Set(CYCLE.filter(c=>c!=="REST"))];
+  const isFB=x=>/^FULL\s*BODY/i.test(x), cic=[...new Set(CYCLE.filter(c=>c!=="REST"))];
   const L=st.history.filter(h=>h.ex.some(e=>e.sets.length)&&!isExtraSess(h.session)).map(h=>({t:h.start,s:h.session}));
   if(st.cur&&!isExtraSess(st.cur.session)&&curList().some((x,k)=>setsOf(k).length)) L.push({t:st.cur.start,s:st.cur.session});
   if(!L.length) return null;
+  /* sedute del programma precedente: restano in tabella, ma da quando è cambiato non contano più come saltate (e le nuove non contano prima) */
+  const dal=st.progDal||0, prima=new Set(L.filter(x=>x.t<dal).map(x=>x.s)), rows=[...cic,...(dal?[...prima].filter(x=>!cic.includes(x)&&!isFB(x)&&BASE_PROGRAM.cycle.includes(x)):[])];
+  const prev=(r,w)=>!dal||(cic.includes(r)?prima.has(r)||next(w.m)>dal:next(w.m)<=dal);
   const ppl=L.filter(x=>rows.includes(x.s)).map(x=>x.t).sort((a,b)=>a-b)[0], from=ppl?(new Date(ppl).getDay()===1?mon(ppl):next(mon(ppl))):Infinity, now=mon(Date.now());
   const W=[]; for(let m=mon(Math.min(...L.map(x=>x.t)));m<=now;m=next(m)) W.push({m,cur:m===now,on:m>=from,l:L.filter(x=>mon(x.t)===m)});
-  W.forEach(w=>{ w.fb=w.l.filter(x=>isFB(x.s)).length; w.c={}; rows.forEach(r=>{ const n=w.l.filter(x=>x.s===r).length; w.c[r]=n?{k:"si",n}:!w.on?{k:"no"}:w.fb&&/^(UPPER|LOWER)$/.test(r)?{k:"fb"}:w.cur?{k:"att"}:{k:"skip"}; }); });
+  W.forEach(w=>{ w.fb=w.l.filter(x=>isFB(x.s)).length; w.c={}; rows.forEach(r=>{ const n=w.l.filter(x=>x.s===r).length; w.c[r]=n?{k:"si",n}:!w.on||!prev(r,w)?{k:"no"}:w.fb&&/^(UPPER|LOWER)$/.test(r)?{k:"fb"}:w.cur?{k:"att"}:{k:"skip"}; }); });
   return {rows,W}; }
 function drawAttendance(){
   const el=$("#attBody"), A=attendance(); if(!el) return; if(!A){ el.innerHTML="<p class='muted'>Ancora nessuna seduta.</p>"; return; }
   const T={si:c=>c.n>1?`✓${c.n}`:"✓",fb:()=>"✗ FB",skip:()=>"✗",att:()=>"·",no:()=>"–"}, dm=t=>{ const d=new Date(t); return `${d.getDate()}/${d.getMonth()+1}`; };
-  const tot=r=>{ const v=A.W.filter(w=>w.on&&!w.cur).map(w=>w.c[r].k); const fb=v.filter(k=>k==="fb").length; return v.length?`${v.filter(k=>k==="si").length}/${v.length}${fb?`<small>+${fb} FB</small>`:""}`:"—"; };
+  const tot=r=>{ const v=A.W.filter(w=>w.on&&!w.cur).map(w=>w.c[r].k).filter(k=>k!=="no"); const fb=v.filter(k=>k==="fb").length; return v.length?`${v.filter(k=>k==="si").length}/${v.length}${fb?`<small>+${fb} FB</small>`:""}`:"—"; };
   el.innerHTML=`<div class="attw"><table class="att"><thead><tr><th>Settimana</th>${A.W.map((w,i)=>`<th class="${w.cur?"now":""}">${i+1}<small>${dm(w.m)}</small></th>`).join("")}<th>Fatte</th></tr></thead><tbody>
     ${A.rows.map(r=>`<tr><th>${esc(r)}</th>${A.W.map(w=>`<td class="a-${w.c[r].k}">${T[w.c[r].k](w.c[r])}</td>`).join("")}<td class="tot">${tot(r)}</td></tr>`).join("")}
     <tr><th>FULL BODY</th>${A.W.map(w=>`<td class="a-${w.fb?"si":"no"}">${w.fb?(w.fb>1?`✓${w.fb}`:"✓"):""}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.fb,0)}</td></tr>
     <tr class="sum"><th>Sedute</th>${A.W.map(w=>`<td>${w.l.length}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.l.length,0)}</td></tr></tbody></table></div>
-    <p class="muted xs"><b class="a-si">✓</b> fatta (✓2 = due volte) · <b class="a-skip">✗</b> saltata · <b class="a-fb">✗ FB</b> saltata, in parte rimpiazzata da Full Body (non conta come fatta) · <b>·</b> ancora da fare · <b>–</b> non prevista (prima del programma attuale)</p>`;
+    <p class="muted xs"><b class="a-si">✓</b> fatta (✓2 = due volte) · <b class="a-skip">✗</b> saltata · <b class="a-fb">✗ FB</b> saltata, in parte rimpiazzata da Full Body (non conta come fatta) · <b>·</b> ancora da fare · <b>–</b> non prevista dal programma di quella settimana</p>`;
   const w=el.querySelector(".attw"); w.scrollLeft=w.scrollWidth; }
 function openStats(sel){
   const {hs,work}=statsData();
