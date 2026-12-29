@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "219";
+const APP_VERSION = "220";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -163,7 +163,7 @@ const setWB0  = s => { const w=setW(s); if(s.kg==null||isBar(s)) return w; const
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
 function dropTxt(s){ const u=s.u==="lb"?"lb":"kg", val=d=>u==="lb"?(d.v??d.kg/0.4536):d.kg, vol=s.drop.reduce((a,d)=>a+val(d)*(d.reps||0),0), n=s.drop.reduce((a,d)=>a+(d.reps||0),0);
-  return s.drop.map(d=>kgTxt(val(d))).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rip · tot ${kgTxt(Math.round(vol*10)/10)} ${u} · media ${kgTxt(n?Math.round(vol/n*10)/10:0)} ${u}/rip`; }
+  return s.drop.map(d=>kgTxt(val(d))).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rep · tot ${kgTxt(Math.round(vol*10)/10)} ${u} · media ${kgTxt(n?Math.round(vol/n*10)/10:0)} ${u}/rep`; }
 /* ultimo drop set dello stesso esercizio nello storico, per il confronto */
 function prevDrop(id){ for(let i=st.history.length-1;i>=0;i--){ const e=st.history[i].ex.find(x=>x.ex===id); const d=e&&[...e.sets].reverse().find(x=>x.drop&&x.drop.length); if(d) return {s:d,date:st.history[i].start}; } return null; }
 /* 1RM stimato dopo ogni serie: la serie appena registrata, la scorsa volta e la migliore di sempre sull'esercizio
@@ -253,7 +253,7 @@ function weekSets(id){ const g=exGroup(id), lim=Date.now()-7*864e5; let n=0; con
   st.history.forEach(h=>{ if(h.start>=lim) h.ex.forEach(e=>add(e.ex,e.sets)); }); if(st.cur) curList().forEach((x,k)=>add(x[0],setsOf(k))); return {g,n}; }
 /* possibili cause, solo se si vedono nei dati */
 function causesOf(id,it,T){ const out=[], R=T.R;
-  const hv=R.slice(0,3).filter(x=>x.sets[0].reps+(x.sets[0].rir||0)<it[2]).length; if(hv>=2) out.push(`prima serie sotto le ${it[2]} rip in ${hv===3?"tutte le":"2 delle"} ultime 3 sedute: parti troppo pesante`);
+  const hv=R.slice(0,3).filter(x=>x.sets[0].reps+(x.sets[0].rir||0)<it[2]).length; if(hv>=2) out.push(`prima serie sotto le ${it[2]} rep in ${hv===3?"tutte le":"2 delle"} ultime 3 sedute: parti troppo pesante`);
   const gp=R.slice(0,3).map((x,i)=>R[i+1]?(x.date-R[i+1].date)/864e5:9).filter(x=>x<2.5).length; if(gp) out.push("meno di 3 giorni tra due sedute dello stesso esercizio");
   try{ const lim=ymdLocal(Date.now()-8*864e5), fd=food||JSON.parse(localStorage.getItem("gc_food")||"null"), g=((fd&&fd.giorni)||[]).filter(r=>(r.data||"")>=lim&&fdNum(r.kcal)>0&&fdNum(r.kcal_min)>0); if(g.length>=3){ const q=mean(g.map(r=>fdNum(r.kcal)/((fdNum(r.kcal_min)+fdNum(r.kcal_max))/2))); if(q<0.93) out.push(`calorie al ${Math.round(q*100)}% del target negli ultimi ${g.length} giorni registrati`); } }catch(e){}
   return out; }
@@ -294,18 +294,18 @@ function plan(id,it,curSets){
   let leva, perche;
   if(mode==="rientro"){ leva="riparti"; perche=`Sono passati ${gap} giorni: riparti un po' più leggero, poi torni su in fretta.`; }
   else if(mode==="torna"){ leva="peso"; perche=`Il ${dateTxt(base.date)} hai fatto ${wTxt(from.pv!=null?from.pv:valOf(from),unitOf(from))} × ${from.reps}, la migliore delle ultime 3 sedute. ${kg(p)>top.kg*1.005?"L'ultima volta eri più leggero: risali un gradino alla volta.":"Con il peso di oggi punta a più ripetizioni, poi risali."}`; }
-  else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rip) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
+  else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rep) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
   else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rip: un gradino in meno e ricostruisci.`; }
   else if(!p){ leva="ripetizioni"; perche="A corpo libero: aggiungi ripetizioni."; }
   else if(upAt>30){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: troppo. Aggiungi ripetizioni fino a 30, oppure usa micro-pesi o una variante più dura.`; }
-  else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rip, così a ${lt(up)} resti nel range.`; }
+  else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rep, così a ${lt(up)} resti nel range.`; }
   else if(mode==="all"){ leva="ripetizioni"; perche=`Una serie è già in cima: porta anche le altre a ${hi}, poi sali.`; }
   else { leva="ripetizioni"; perche=`Sei dentro il range ${lo}–${hi}: aggiungi ripetizioni, il peso sale dopo.`; }
   let avviso="";
   if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · ${causes[0]}`:""}.`;
   else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${W.n<10?`aggiungi 1 serie (${W.g}: ${W.n} in 7 giorni)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
   if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
-  const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rip`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rip in tutte le serie`;
+  const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rep`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rep in tutte le serie`;
   const k=R2(kg(p));
   return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,base,win,E3,e,
     txt:`**${tgt}**${quando?` · ${quando}`:""}${avviso?`\n${avviso}`:""}`};
@@ -458,7 +458,7 @@ function introExercise(){
     t+=`<div class="ok"><b class="okb">Carico: ${wTxt(pk,g.u)} ${aj.cw<0?"per lato":"sul pacco"}</b> <span class="muted">· ${aj.cw<0?`bilanciere, barra ${kgTxt(-2*aj.cw)} kg = ${wTxt(g.v,g.u)} per manubrio`:`${aj.r>1?`carrucola ${aj.r}:1`:""}${aj.cw?` attacco ${kgTxt(aj.cw)} kg`:""} = ${wTxt(g.v,g.u)} reali`}</span></div>`; }
   else t+=`<div class="ok"><b class="okb">Carico: ${g?conv(g.v,g.u):"—"}</b></div>`;
   const done=workSets(st.cur.exIdx), pl=ruleSugg(id);
-  if(pl) t+=`<div style="margin-top:4px"><b>Obiettivo: ${pl.goals.join(" · ")} rip</b>${pl.quando?` <span class="muted">· ${esc(pl.quando)}</span>`:""}</div>${pl.avviso?`<div class="warn">${esc(pl.avviso)}</div>`:""}<div>${whyBtn(id)}</div>`;
+  if(pl) t+=`<div style="margin-top:4px"><b>Obiettivo: ${pl.goals.join(" · ")} rep</b>${pl.quando?` <span class="muted">· ${esc(pl.quando)}</span>`:""}</div>${pl.avviso?`<div class="warn">${esc(pl.avviso)}</div>`:""}<div>${whyBtn(id)}</div>`;
   else t+=`<div class="muted" style="margin-top:4px">Prima volta: scegli un peso che pensi di fare ${hi+3} volte e fermati a ${hi}. Dopo la prima serie ti dico di quanto spostarlo.</div>`;
   if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
     t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
@@ -586,7 +586,7 @@ function fixSugg(k){ const it=curList()[k], id=it&&it[0]; if(id&&st.cur.prevSugg
 function fixSet(raw){
   const F=x=>+String(x).replace(",","."), ORD={prim:1,second:2,terz:3,quart:4,quint:5};
   let t=norm(enIt(raw)).toLowerCase().replace(FIX_START," ").replace(/\b(?:correg\w*|corrett\w*|sbagliat\w*|intendevo|rettific\w*)\b/g," ").replace(/[,;:]/g," "), n=null, m, last=null, li=-1;
-  const noun=()=>bot(`Cosa correggo? Per esempio: <i>«correggi, erano 12 kg non 10»</i>, <i>«la prima serie era 8 rip»</i>, <i>«era curl manubri»</i>.`);
+  const noun=()=>bot(`Cosa correggo? Per esempio: <i>«correggi, erano 12 kg non 10»</i>, <i>«la prima serie era 8 rep»</i>, <i>«era curl manubri»</i>.`);
   if((m=t.match(/\bserie\s*(\d)\b(?!\s*(?:kg|lb|rip|rep|rir|[x×]))/))||(m=t.match(/\b(\d)\s*[aª°]\s*serie/))){ n=+m[1]; t=t.replace(m[0]," "); }
   else if((m=t.match(/\b(prim|second|terz|quart|quint)[ao]\b(?:\s*serie)?/))){ n=ORD[m[1]]; t=t.replace(m[0]," "); }
   const pen=/\bpenultima\b/.test(t); t=t.replace(/\b(pen)?ultima\b/g," ");
@@ -605,7 +605,7 @@ function fixSet(raw){
   const L=setsOf(k); let j=n!=null?n-1:k===li?L.indexOf(last):L.length-1; if(pen) j=L.length-2; const x=L[j]; if(!x) return bot(`Su <b>${esc(EX[curList()[k][0]].n)}</b> non c'è la serie ${n||""}. Ci sono: ${L.map((y,i)=>`${i+1}) ${esc(setTxt(y))}`).join(", ")||"nessuna"}.`);
   if(!wrong.length&&!setPairs(t).length){ const ty=u=>/^(kg|chi|kil|lb|lib)/.test(u)?"kg":/^re?i?p/.test(u)?"reps":u==="rir"?"rir":"", V=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(kg|chili|kili|lbs?|libbre|rip\w*|reps?|rir)?/g)].map(z=>({n:F(z[1]),u:z[2]||"",z:z[0]}));
     if(V.length===2){ const a=ty(V[0].u), b=ty(V[1].u), T=a||b; if(!a||!b||a===b){ const cv=T==="reps"?[x.reps]:T==="rir"?[x.rir]:T==="kg"?(x.drop?x.drop.map(d=>x.u==="lb"?d.v:d.kg):[x.pv!=null?x.pv:valOf(x)]):[x.pv!=null?x.pv:valOf(x),x.reps];
-        const o=cv.includes(V[0].n)?0:cv.includes(V[1].n)?1:-1; if(o>=0&&V[0].n!==V[1].n){ const w=V[o], k2=V[1-o]; wrong.push([w.n,w.u||k2.u]); t=t.replace(w.z," ").replace(k2.z,` ${k2.n} ${k2.u||w.u} `); } else if(a&&a===b) return bot(`Ultima serie: <b>${esc(setTxt0(x))}</b>. Quale valore è giusto? Scrivi per esempio <i>«correggi ${kgTxt(V[1].n)} ${T==="kg"?"kg":T==="reps"?"rip":"RIR"}»</i>.`); } } }
+        const o=cv.includes(V[0].n)?0:cv.includes(V[1].n)?1:-1; if(o>=0&&V[0].n!==V[1].n){ const w=V[o], k2=V[1-o]; wrong.push([w.n,w.u||k2.u]); t=t.replace(w.z," ").replace(k2.z,` ${k2.n} ${k2.u||w.u} `); } else if(a&&a===b) return bot(`Ultima serie: <b>${esc(setTxt0(x))}</b>. Quale valore è giusto? Scrivi per esempio <i>«correggi ${kgTxt(V[1].n)} ${T==="kg"?"kg":T==="reps"?"rep":"RIR"}»</i>.`); } } }
   const before=setTxt0(x), nm0=EX[curList()[k][0]].n, snap={k,j,x:JSON.stringify(x)}, pairs=setPairs(t), W=wrong[0]&&wrong[0][0], nums=(t.match(/\d+(?:[.,]\d+)?/g)||[]).map(F); let ch=false;
   const setKg=(v,u)=>{ const rp=x.rp>1?x.rp:0, cw=x.cw||0, had=rp||cw||(x.gf&&x.gf!==1); delete x.rp; delete x.pv; delete x.cw; delete x.raw; x.kg=toKg(v,u); if(u==="lb"){ x.u="lb"; x.v=v; } else { delete x.u; delete x.v; } if(had) adjustSet(x,rp||1,cw); };
   const reDrop=(D,u)=>{ x.drop=D; x.kg=D[0].kg; if(u==="lb"){ x.u="lb"; x.v=D[0].v; } else { delete x.u; delete x.v; } x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; };
@@ -620,7 +620,7 @@ function fixSet(raw){
     if(!ch) return bot(`È un drop set: <b>${esc(before)}</b>. Dimmelo tutto intero, per esempio <i>«correggi 12x6 10x3 7x6 5x10»</i>.`); }
   else if(nums.length){ const q=parseSet(t), cur=x.pv!=null?x.pv:valOf(x), bare=nums.length===1&&!/kg|chil|kil|\blbs?\b|libb|rip|rep|rir|volte/.test(t);
     if(bare){ const v=nums[0], wu=W!=null?wrong[0][1]:""; const f=/^(kg|chi|kil|lb|lib)/.test(wu)?"kg":/^re?i?p/.test(wu)?"reps":wu==="rir"?"rir":W!=null?[["kg",cur],["reps",x.reps],["rir",x.rir]].filter(z=>z[1]===W).map(z=>z[0]):[]; const g=Array.isArray(f)?(f.length===1?f[0]:null):f;
-      if(!g) return bot(`Ultima serie: <b>${esc(before)}</b>. ${kgTxt(v)} cosa? Scrivi per esempio <i>«correggi ${kgTxt(v)} kg»</i>, <i>«correggi ${kgTxt(v)} rip»</i> o <i>«correggi RIR ${kgTxt(v)}»</i>.`);
+      if(!g) return bot(`Ultima serie: <b>${esc(before)}</b>. ${kgTxt(v)} cosa? Scrivi per esempio <i>«correggi ${kgTxt(v)} kg»</i>, <i>«correggi ${kgTxt(v)} rep»</i> o <i>«correggi RIR ${kgTxt(v)}»</i>.`);
       if(g==="kg") setKg(v,unitOf(x)); else if(g==="reps") x.reps=v; else setRir(v); ch=true; }
     else { if(q.kg!=null&&(q.unit||pairs.length||nums.length>1)){ setKg(q.kg,q.unit||unitOf(x)); ch=true; } if(q.reps!=null){ x.reps=q.reps; ch=true; } if(q.rir!=null){ setRir(q.rir); ch=true; } } }
   if(!ch&&!dst) return noun();
@@ -688,7 +688,7 @@ function logSet(p){
                   : `Serie ${num}/${n}: <b>${setW(set)} × ${set.reps}</b>, RIR ${rirTxt(set.rir)}.${set.note?` 📝 ${esc(set.note)}`:""}`;
   const lastOfEx = !extra && num>=n;
   if(!extra && !lastOfEx){
-    txt+=` Serie ${num+1}: <b>${c.v==="up"?"sali a":c.v==="down"?"scendi a":"resta a"} ${advTxt(c)}</b>${c.v==="few"?` (il peso inferiore è troppo distante: ${set.reps} rip vicino al cedimento vanno bene)`:c.v==="more"?`: aggiungi ripetizioni, il gradino dopo è troppo grande`:""}.${whyBtn(id)}`;
+    txt+=` Serie ${num+1}: <b>${c.v==="up"?"sali a":c.v==="down"?"scendi a":"resta a"} ${advTxt(c)}</b>${c.v==="few"?` (il peso inferiore è troppo distante: ${set.reps} rep vicino al cedimento vanno bene)`:c.v==="more"?`: aggiungi ripetizioni, il gradino dopo è troppo grande`:""}.${whyBtn(id)}`;
     txt+=quickWeights(id, c.p, u);
   }
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
@@ -696,7 +696,7 @@ function logSet(p){
   if(lastOfEx){
     { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps, lo=it[2], sotto=y.reps<lo&&x.reps>=lo, breve=list0Rest(i)<=90, poco=m<(breve?1.9:list0Rest(i)/60+0.5);
       if(sotto||d>=0.25&&m<3){ const rec=`recupera ${breve?"2 minuti":"1 minuto in più"}`;
-        bot(`⏱ Da ${x.reps} a ${y.reps} rip${sotto?`, sotto le ${lo} del range`:""}. La prossima volta ${!poco?"scala di un gradino nell'ultima serie: il recupero era già sufficiente":sotto?`${rec} o, se non basta, scala di un gradino`:rec}.`); } } }
+        bot(`⏱ Da ${x.reps} a ${y.reps} rep${sotto?`, sotto le ${lo} del range`:""}. La prossima volta ${!poco?"scala di un gradino nell'ultima serie: il recupero era già sufficiente":sotto?`${rec} o, se non basta, scala di un gradino`:rec}.`); } } }
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${whyBtn(id)}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
@@ -863,7 +863,7 @@ function showHistoryEx(forId){
   });
   const g=nextSugg(id);
   if(g) t+=`<div class="is ok">Prossima volta</div><div><b class="okb">${wTxt(g.v,g.u)}</b> <span class="muted">${modeOf(id)}</span></div>${g.rule?`<div class="muted">${md(g.rule.txt)}</div>`:st.sugg[id]&&st.sugg[id].txt?`<div class="muted">${md(st.sugg[id].txt)}</div>`:""}`;
-  t+=`<div class="muted" style="margin-top:6px">✓ = cima del range (${hi} rip). Grafico completo in 📈.</div>`;
+  t+=`<div class="muted" style="margin-top:6px">✓ = cima del range (${hi} rep). Grafico completo in 📈.</div>`;
   bot(t,"intro");
 }
 
@@ -900,6 +900,7 @@ L'utente si allena in palestre diverse: a volte i pesi sono in kg, a volte in li
 ${coachKnowledge(q)}
 
 FORMATO DELLA RISPOSTA:
+- Per le ripetizioni scrivi «rep», non «rip».
 - Non puoi modificare il registro: serie, correzioni e cambi li esegue l'app prima che il messaggio arrivi a te. Non dire MAI di aver registrato, corretto, aggiunto o tolto qualcosa. Se l'utente si lamenta di un dato sbagliato, digli come scriverlo (es. «la serie 2 era 12 kg»).
 - Se dalla foto risulta che conviene sostituire l'esercizio corrente, rispondi SOLO con: #CAMBIA <nome dell'esercizio>
 - In tutti gli altri casi rispondi direttamente, senza JSON e senza preamboli. Puoi usare markdown leggero quando aiuta la lettura in palestra: **grassetto** per i numeri chiave, titoletti brevi con "### " (es. "### Oggi — proposta", "### Storico — 30/10"), elenchi puntati con "- " e piccole tabelle markdown (es. | Serie | Carico | Reps | RIR |) per piani o confronti di serie. Per risposte brevi basta il testo.
@@ -908,7 +909,7 @@ DATI DELL'UTENTE
 Sessione in corso: ${st.cur.session}, iniziata alle ${new Date(st.cur.start).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}${days!=null?`; giorni dall'ultima sessione: ${days}`:""}.
 Scheda di oggi (▶ = esercizio corrente):
 ${today}
-Esercizio corrente: ${e.n}${e.s?` (${e.s})`:""}${id!==origId(st.cur.exIdx)?` (sostituisce ${EX[origId(st.cur.exIdx)].n} della scheda)`:""}, ${isTimeIt(it)?`esercizio a tempo di mobilità/stretching: ${n} giri × ${holdTxt(it)}, niente carichi`:`attrezzo: ${EQ_LABEL[e.eq]}, ${n} serie × ${lo}–${hi} rip, RIR 0–2`}, recupero ${rest}s. Tecnica: ${e.cue}${(st.exNotes||{})[id]?` Note personali dallo storico: ${(st.exNotes[id].ref||"")} Cue personali: ${(st.exNotes[id].cue||"")}`:""}${e.note?` Nota: ${e.note}`:""}
+Esercizio corrente: ${e.n}${e.s?` (${e.s})`:""}${id!==origId(st.cur.exIdx)?` (sostituisce ${EX[origId(st.cur.exIdx)].n} della scheda)`:""}, ${isTimeIt(it)?`esercizio a tempo di mobilità/stretching: ${n} giri × ${holdTxt(it)}, niente carichi`:`attrezzo: ${EQ_LABEL[e.eq]}, ${n} serie × ${lo}–${hi} rep, RIR 0–2`}, recupero ${rest}s. Tecnica: ${e.cue}${(st.exNotes||{})[id]?` Note personali dallo storico: ${(st.exNotes[id].ref||"")} Cue personali: ${(st.exNotes[id].cue||"")}`:""}${e.note?` Nota: ${e.note}`:""}
 Carico di questo esercizio: ${modeOf(id)}. Alternative mirate (stesso muscolo e stesso stimolo) se chiede di cambiarlo: ${(typeof ALT!=="undefined"&&ALT[origId(st.cur.exIdx)]||[]).map(([a,w])=>`${EX[a]?EX[a].n:a} (${w})`).join("; ")||"scegli tu con lo stesso pattern e muscolo bersaglio"}.
 Serie fatte oggi su questo esercizio: ${perfTxt(setsOf(st.cur.exIdx))||"nessuna"}.
 Storico di questo esercizio (più recente prima): ${exHistoryTxt(id)}.
@@ -1095,11 +1096,13 @@ function startTimer(sec,opts={}){ tOpts=opts; tTot=sec; tEnd=Date.now()+sec*1000
   $("#timer").hidden=!opts.hold; clearInterval(tInt); bgStart(); tick(); tInt=setInterval(tick,250);
   if(!st.ui.notifAsk2&&st.cur&&"Notification" in window&&Notification.permission==="default"){ st.ui.notifAsk2=true; save(); bot('Per avvisarti a fine recupero quando sei fuori dall\'app mi serve il permesso per le notifiche. <button type="button" class="vchip" data-notif="1">🔔 Attiva</button>'); } }
 function stopTimer(){ clearInterval(tInt); bgStop(); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} paintRest(); }
+/* −15: serie scritta in ritardo, il recupero era già cominciato prima */
+function menoRest(){ tEnd-=15000; if(st.cur){ st.cur.timer={...(st.cur.timer||{}),end:tEnd,tot:tTot}; save(); } bgStart(); tick(); }
 /* recupero al centro della barra, tra ripetizioni e carico; la striscia sopra resta solo per le tenute a tempo */
 function paintRest(){ const el=$("#xrest"), bar=$("#xbar"); if(!el||!st.cur) return; const tm=st.cur.timer, on=tm&&!tm.hold, left=on?(tm.end-Date.now())/1000:0, k=on?"on":"off";
-  if(el.dataset.k!==k){ el.dataset.k=k; el.innerHTML=on?`<button type="button" data-rest="plus" aria-label="Aggiungi 15 secondi">+15</button><b></b><button type="button" data-rest="stop" aria-label="Ferma il recupero">✕</button>`:`<b data-rest="go" role="button" aria-label="Avvia il recupero"></b>`; }
+  if(el.dataset.k!==k){ el.dataset.k=k; el.innerHTML=on?`<button type="button" data-rest="minus" aria-label="Togli 15 secondi">−15</button><b></b><button type="button" data-rest="plus" aria-label="Aggiungi 15 secondi">+15</button>`:`<b data-rest="go" role="button" aria-label="Avvia il recupero"></b>`; }
   const b=el.querySelector("b"), rs=(item()||[])[4]||0; b.textContent=on?(left>=0?fmtT(left):"+"+fmtT(-left)):rs?fmtT(rs):""; b.className=on?(left<0?"over":""):"idle"; bar.style.width=on?clamp(100*(1-left/tm.tot),0,100)+"%":"0"; }
-$("#exbar").addEventListener("click",ev=>{ const b=ev.target.closest("[data-rest]"); if(!b) return; const a=b.dataset.rest; if(a==="plus") $("#tPlus").onclick(); else if(a==="stop") stopTimer(); else startTimer(item()[4]||90); });
+$("#exbar").addEventListener("click",ev=>{ const b=ev.target.closest("[data-rest]"); if(!b) return; const a=b.dataset.rest; if(a==="plus") $("#tPlus").onclick(); else if(a==="minus") menoRest(); else startTimer(item()[4]||90); });
 function tick(){
   const left=(tEnd-Date.now())/1000;
   $("#tVal").textContent = left>=0 ? fmtT(left) : "+"+fmtT(-left);
@@ -1490,6 +1493,10 @@ function loadYTApi(){ const sc=document.createElement("script"); sc.src="https:/
 loadYTApi();
 setTimeout(()=>{ if(!apiOk()) loadYTApi(); },8000);
 
+/* nome dell'esercizio intero: se è lungo riduco il carattere */
+function fitName(){ const x=$("#exbar .xn"); if(!x) return; const r=x.parentNode, posto=()=>r.clientWidth-r.querySelector(".dots").getBoundingClientRect().width-16; x.style.flexShrink=0; for(let f=18;f>=12;f-=0.5){ x.style.fontSize=f+"px"; if(x.getBoundingClientRect().width<=posto()) return; } x.style.flexShrink=1; }
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitName);
+window.addEventListener("resize",()=>fitName());
 function drawExbar(){ fixExtras();
   const it=item(), e=exOf(it), [,n,lo,hi,rest]=it, ws=workSets(st.cur.exIdx);
   const fatte=setsOf(st.cur.exIdx).filter(x=>!x.extra||!x.tipo||x.tipo==="extra"); let dots=""; for(let s=0;s<Math.max(n,fatte.length);s++){ const x=fatte[s]; dots+=`<span class="dot ${x?"done":s===fatte.length?"next":""}" title="Serie ${s+1}">${x?(x.sec!=null?"✓":x.reps):s+1}</span>`; }
@@ -1497,9 +1504,9 @@ function drawExbar(){ fixExtras();
   const list=curList(), tm=isTimeIt(it), adj=adjOf(st.cur.exIdx), onAdj=adjOn(adj);
   const kg=g?(onAdj?(adj.gf!==1?wTxt(Math.round(toKg(g.v,g.u)*adj.r/adj.gf+adj.cw),"kg"):wTxt(Math.round((g.v*adj.r+fromKg(adj.cw,g.u))*10)/10,g.u)):sk):"—", [kv,ku]=kg.split(" ");
   /* solo ripetizioni, recupero e carico: niente altre scritte. "/lato" resta col bilanciere, per non confonderlo coi manubri */
-  $("#exbar").innerHTML=`<div class="x1"><span class="xn">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)}</span><span class="dots">${dots}</span></div>
-    <div class="x2"><span class="xreps">${tm?`${n}×${holdTxt(it)}`:`${lo}–${hi}<small>rip</small>`}</span><span class="xrest" id="xrest"></span><span class="xkg">${tm?"":`${esc(kv)}<small>${esc(ku||"")}${adj.cw<0?"/lato":""}</small>`}</span></div><i class="xbar" id="xbar"></i>`;
-  { const x=$("#exbar .xn"); for(let f=18;f>13&&x.scrollWidth>x.clientWidth;f--) x.style.fontSize=(f-1)+"px"; }
+  $("#exbar").innerHTML=`<div class="x1" style="--dw:${Math.max(n,fatte.length)*25-4}px"><span class="xn">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)}</span><span class="dots">${dots}</span></div>
+    <div class="x2"><span class="xreps ${tm?"":hi<=12?"r-lo":hi<=15?"r-mid":"r-hi"}">${tm?`${n}×${holdTxt(it)}`:`${lo}–${hi}<small>rep</small>`}</span><span class="xrest" id="xrest"></span><span class="xkg">${tm?"":`${esc(kv)}<small>${esc(ku||"")}${adj.cw<0?"/lato":""}</small>`}</span></div><i class="xbar" id="xbar"></i>`;
+  fitName();
   paintRest();
   drawTop();
 }
@@ -1530,7 +1537,7 @@ function drawChips0(){
   else if(pend && pend.need==="undoPrev") html= `<button class="chip danger" data-cmd="undoYes">↶ Sì, togli da ${esc(EX[curList()[pend.prev][0]].n)}</button><button class="chip acc" data-cmd="undoNo">No, lascia</button>`;
   else if(pend && pend.need==="unit") html= `<button class="chip acc" data-say="${pend.alt}">Sì, ${wTxt(pend.kg,pend.alt)}</button><button class="chip" data-say="${pend.unit}">No, ${wTxt(pend.kg,pend.unit)}</button><button class="chip" data-say="carrucola">⚙ Carrucola 2:1 (= ${wTxt(Math.round(pend.kg/2*100)/100,pend.unit)})</button><button class="chip" data-say="pacco diverso">🏋 Pacco pesi diverso</button>`;
   else if(pend && pend.need==="rir") html=[0,1,1.5,2,2.5,3,4,5,6].map(v=>`<button class="chip ${v>=RIR_MIN&&v<=RIR_MAX?"acc":""}" data-say="RIR ${v}">RIR ${v%1?`${Math.floor(v)}/${Math.ceil(v)}`:v}</button>`).join("");
-  else if(pend && pend.need==="reps"){ const [, ,lo,hi]=item(); for(let v=1;v<=Math.max(30,hi+10);v++) html+=`<button class="chip ${v>=lo&&v<=hi?"acc":""}" data-say="${v} rip">${v}</button>`; }
+  else if(pend && pend.need==="reps"){ const [, ,lo,hi]=item(); for(let v=1;v<=Math.max(30,hi+10);v++) html+=`<button class="chip ${v>=lo&&v<=hi?"acc":""}" data-say="${v} rep">${v}</button>`; }
   else {
     const list=curList(), allDone=list.every((x,k)=>workSets(k).length>=x[1]), it=item();
     html=(isTimeIt(it)?`<button class="chip acc" data-cmd="hold">▶ Avvia ${holdTxt(it)}</button><button class="chip acc" data-cmd="done">✓ Fatto</button>`:"")
@@ -1546,8 +1553,8 @@ function drawChips0(){
       +`<button class="chip ${allDone?"acc":""}" data-cmd="end">🏁 Fine sessione</button>`;
   }
   c.innerHTML=html;
-  if(pend && pend.need==="reps"){ const [, ,lo]=item(), b=c.querySelector(`[data-say="${Math.max(1,lo-3)} rip"]`); c.scrollLeft=b?b.offsetLeft-c.offsetLeft-6:0; } else c.scrollLeft=0;
-  $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rip RIR 2 — o fai una domanda";
+  if(pend && pend.need==="reps"){ const [, ,lo]=item(), b=c.querySelector(`[data-say="${Math.max(1,lo-3)} rep"]`); c.scrollLeft=b?b.offsetLeft-c.offsetLeft-6:0; } else c.scrollLeft=0;
+  $("#msg").placeholder = st.cur && isTimeIt(item()) ? "Scrivi «fatto» o fai una domanda" : "Es. 24 kg 9 rep RIR 2 — o fai una domanda";
   c.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>onSend(b.dataset.say));
   c.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{ unlockAudio(); ({unit:toggleUnit,asDrop:()=>{ const P=st.cur.pending; st.cur.pending=null; if(P&&P.pairs) logDrop(P.pairs,""); drawChips(); },
     as2:()=>{ const P=st.cur.pending; st.cur.pending=null; if(P&&P.pairs){ st.cur.lineQ=P.pairs.map(x=>({...x,rir:null})); runLineQ(); } drawChips(); },redo:redoSet,undoYes:()=>undoSet(true),undoNo:()=>{ st.cur.pending=null; save(); sys("Ok, nessuna serie tolta."); drawChips(); },drop:()=>{ st.cur.dropMode=!st.cur.dropMode; save(); if(st.cur.dropMode) bot(`<b>Drop set</b>: scrivi i carichi in ordine con le ripetizioni, per esempio <i>165x3 154x4 143x4 132x4 lb</i>. Lo registro come una sola serie.`); drawChips(); },swap:()=>openSwap(),hold:startHold,done:logTimed,undo:undoSet,extra:()=>{
@@ -1668,7 +1675,7 @@ function drawProgram(keepScroll){
   if(pwPick) return drawPicker();
   const names=Object.keys(pw.sessions);
   const row=(n,x,k)=>{ const e=EX[x[0]]; return `<div class="pr"><div class="pn">${esc(e?e.n:x[0])}<span class="muted"> · ${esc(exGroup(x[0]))}</span></div>
-    <div class="pf">${e&&e.kind==="time"?`<label>Giri<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|1" value="${x[1]}"></label><label>Secondi<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|2" value="${x[2]}"></label>`:`<label>Serie<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|1" value="${x[1]}"></label><label>Rip min<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|2" value="${x[2]}"></label><label>Rip max<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|3" value="${x[3]}"></label>`}<label>Rec. s<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|4" value="${x[4]}"></label>
+    <div class="pf">${e&&e.kind==="time"?`<label>Giri<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|1" value="${x[1]}"></label><label>Secondi<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|2" value="${x[2]}"></label>`:`<label>Serie<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|1" value="${x[1]}"></label><label>Rep min<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|2" value="${x[2]}"></label><label>Rep max<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|3" value="${x[3]}"></label>`}<label>Rec. s<input class="inp" inputmode="numeric" data-f="${esc(n)}|${k}|4" value="${x[4]}"></label>
     <span class="pb"><button type="button" class="mini" data-mv="${esc(n)}|${k}|-1" aria-label="Sposta su">↑</button><button type="button" class="mini" data-mv="${esc(n)}|${k}|1" aria-label="Sposta giù">↓</button><button type="button" class="mini" data-rm="${esc(n)}|${k}" aria-label="Togli">✕</button></span></div></div>`; };
   openSheet("Il tuo programma",`
     <p class="muted" style="margin:0 0 10px">Il programma resta salvato su questo telefono (e nel backup, se attivo). ${st.program?"Stai modificando il tuo programma personalizzato.":"Parti dal programma di base: le modifiche valgono solo per te."}</p>
@@ -1769,7 +1776,7 @@ function drawHome(){
     <h3 class="sec">Recupero attivo <span class="muted">· fuori dal ciclo</span></h3>
     <div class="grid">${(typeof EXTRA_SESSIONS!=="undefined"?EXTRA_SESSIONS:[]).map(s=>`<button class="sbtn alt" data-s="${s}"><b>${s}</b><span>${cnt(s)}</span></button>`).join("")}</div>
     <button type="button" class="btn wide" data-studio="" style="margin:10px 0">📚 Enciclopedia: gli studi dietro i consigli</button>
-    <div class="card"><h3>Come funziona</h3><p class="muted" style="margin:0">Durante ogni esercizio vedi i suoi video. A fine serie scrivi o detta, per esempio <i>24 kg 9 rip RIR 2</i>: registro la serie, ti dico se il carico è giusto, alto o basso, e parte il recupero. Puoi anche fare domande sull'esercizio${st.settings.apiKey?"":" (serve la chiave Gemini gratuita in ⚙)"}.</p></div>`;
+    <div class="card"><h3>Come funziona</h3><p class="muted" style="margin:0">Durante ogni esercizio vedi i suoi video. A fine serie scrivi o detta, per esempio <i>24 kg 9 rep RIR 2</i>: registro la serie, ti dico se il carico è giusto, alto o basso, e parte il recupero. Puoi anche fare domande sull'esercizio${st.settings.apiKey?"":" (serve la chiave Gemini gratuita in ⚙)"}.</p></div>`;
   $("#home").querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>startSession(b.dataset.s));
   const ep=$("#homeProg"); if(ep) ep.onclick=()=>openProgram();
   const hm=$("#homeMeals"); if(hm) hm.onclick=()=>openNotes();
@@ -1875,7 +1882,7 @@ function openList(edit,flash){
   const list=curList();
   const setRow=(k,x,j,lab)=>{ const ed=edit&&edit.k===k&&edit.j===j;
     if(ed&&x.sec==null){ const u=unitOf(x), val=x.pv!=null?x.pv:valOf(x);
-      return `<div class="lset ed"><span class="sl">${lab}</span><label>${x.pv!=null?"Pacco":"Carico"}<input class="inp" inputmode="decimal" id="eV" value="${kgTxt(val)}"></label><select class="inp" id="eU"><option ${u==="kg"?"selected":""}>kg</option><option ${u==="lb"?"selected":""}>lb</option></select><label>Rip.<input class="inp" inputmode="numeric" id="eR" value="${x.reps??""}"></label><label>RIR<input class="inp" inputmode="decimal" id="eI" value="${x.rir??""}"></label><button type="button" class="btn acc sm" data-esave="${k}|${j}">Salva</button><button type="button" class="btn sm" data-ecancel>✕</button></div>`; }
+      return `<div class="lset ed"><span class="sl">${lab}</span><label>${x.pv!=null?"Pacco":"Carico"}<input class="inp" inputmode="decimal" id="eV" value="${kgTxt(val)}"></label><select class="inp" id="eU"><option ${u==="kg"?"selected":""}>kg</option><option ${u==="lb"?"selected":""}>lb</option></select><label>Rep.<input class="inp" inputmode="numeric" id="eR" value="${x.reps??""}"></label><label>RIR<input class="inp" inputmode="decimal" id="eI" value="${x.rir??""}"></label><button type="button" class="btn acc sm" data-esave="${k}|${j}">Salva</button><button type="button" class="btn sm" data-ecancel>✕</button></div>`; }
     return `<div class="lset"><span class="sl">${lab}</span><span class="sv">${esc(setTxt(x))}</span>${x.sec==null?`<button type="button" class="ib" data-edit="${k}|${j}" aria-label="Modifica">✏️</button>`:""}<button type="button" class="ib" data-mv="${k}|${j}" aria-label="Sposta su un altro esercizio">↕</button><button type="button" class="ib" data-del="${k}|${j}" aria-label="Cancella">🗑</button></div><div class="delq" id="dq${k}_${j}" hidden><span style="flex:1">Cancellare <b>${esc(setTxt(x))}</b> da ${esc(EX[curList()[k][0]].n)}?</span><button type="button" class="btn danger sm" data-dely="${k}|${j}">🗑 Sì</button><button type="button" class="btn sm" data-deln="${k}|${j}">No</button></div>`; };
   const fl=flash?`<div class="flash" id="flash"><span style="flex:1">${flash.txt}</span>${flash.undo?` <button type="button" class="btn sm" id="flUndo">↶ Annulla</button>`:""}</div>`:"";
   openSheet(st.cur.session+" · esercizi", fl+list.map((x,k)=>{ const d=workSets(k).length, full=d>=x[1], ss=setsOf(k), rr=(st.cur.rat||{})[k]||1, tm=isTimeIt(x);
@@ -2727,7 +2734,7 @@ function drawExStats(id){
   const upN=prog.filter(r=>r.dv>0).length, dnN=prog.filter(r=>r.dv<0).length, eqN=prog.filter(r=>r.q&&r.dv===0).length;
   const progHtml=`<details class="tbl" open><summary>Seduta per seduta: è migliorato? <span class="xs">(<span style="color:#3ddc97">▲ ${upN}</span> · <span style="color:#8a8f98">= ${eqN}</span> · <span style="color:#ff5b5b">▼ ${dnN}</span>)</span></summary>
     <p class="muted xs" style="margin:4px 0">Serie migliore di ogni seduta confrontata con la seduta precedente: carico (kg, ${modeTxt}), ripetizioni e forza stimata (e1RM). Più carico con meno ripetizioni può comunque essere un progresso: guarda l'e1RM.</p>
-    <table class="stt"><thead><tr><th>Data</th><th>Serie migliore</th><th>Carico</th><th>Rip</th><th>e1RM</th></tr></thead><tbody>${progRows.join("")}</tbody></table></details>`;
+    <table class="stt"><thead><tr><th>Data</th><th>Serie migliore</th><th>Carico</th><th>Rep</th><th>e1RM</th></tr></thead><tbody>${progRows.join("")}</tbody></table></details>`;
   const legend=`<div class="legend">${machines.slice(0,3).map(m=>`<span><i style="background:${colOf(m)}"></i>${esc(labOf(m))}</span>`).join("")}${machines.length>3?`<span><i style="background:${OTHER_COL}"></i>Altre ${machines.length-3} macchine</span>`:""}</div>`;
   const best={}; pts.forEach(p=>{ if(!best[p.m]||p.v>best[p.m].v) best[p.m]=p; });
   const lastP=pts.slice().sort((a,b)=>b.t-a.t)[0];
@@ -2739,7 +2746,7 @@ function drawExStats(id){
     ${machines.slice(0,3).map(m=>`<div class="kv"><span>Record ${esc(m==="all"||m==="—"?"":m)}</span><b>${Math.round(best[m].v)} kg e1RM · ${esc(setTxt(best[m].s))} · ${dateTxt(best[m].t)}</b></div>`).join("")}
     ${note&&note.ref?`<p class="note">📌 ${esc(note.ref)}</p>`:""}${chainHtml}${progHtml}${tableHtml}`;
   box.querySelectorAll(".hit").forEach(c=>c.onclick=ev=>{ const p=pts[+c.dataset.p], tip=$("#stTip");
-    tip.innerHTML=`<b>${dateTxt(p.t)} · ${esc(p.h.session)}</b><br>${esc(setTxt(p.s))}<br>${esc(p.s.m||"")}<br>≈ ${kgTxt(Math.round(p.w*10)/10)} kg ${modeTxt} · e1RM ${p.v.toFixed(1)} kg${(()=>{ const r=prog.find(z=>z.p===p); return r&&r.q?`<br>vs ${dateTxt(r.q.t)}: carico ${r.dw>0?"▲":r.dw<0?"▼":"="} · rip ${r.dr>0?"▲":r.dr<0?"▼":"="} · e1RM ${r.dv>0?"▲":r.dv<0?"▼":"="}`:""; })()}`;
+    tip.innerHTML=`<b>${dateTxt(p.t)} · ${esc(p.h.session)}</b><br>${esc(setTxt(p.s))}<br>${esc(p.s.m||"")}<br>≈ ${kgTxt(Math.round(p.w*10)/10)} kg ${modeTxt} · e1RM ${p.v.toFixed(1)} kg${(()=>{ const r=prog.find(z=>z.p===p); return r&&r.q?`<br>vs ${dateTxt(r.q.t)}: carico ${r.dw>0?"▲":r.dw<0?"▼":"="} · rep ${r.dr>0?"▲":r.dr<0?"▼":"="} · e1RM ${r.dv>0?"▲":r.dv<0?"▼":"="}`:""; })()}`;
     tip.hidden=false; const r=box.querySelector(".chartwrap").getBoundingClientRect(), cr=c.getBoundingClientRect();
     tip.style.left=Math.min(r.width-170,Math.max(0,cr.left-r.left-80))+"px"; tip.style.top=Math.max(0,cr.top-r.top-78)+"px"; });
   box.querySelector(".chartwrap").addEventListener("click",ev=>{ if(!ev.target.classList.contains("hit")) $("#stTip").hidden=true; });
@@ -2776,7 +2783,7 @@ function masterMd(m){
     if(!e.storico.length) continue;
     const sch=e.nelle_schede;
     t+=`\n## ${e.nome}\n\n${e.attrezzo?`Attrezzo: ${e.attrezzo}  \n`:""}${e.note_storico&&e.note_storico.ref?`Nota dallo storico: ${e.note_storico.ref}  \n`:""}Schede: ${!sch.length?"esercizio personalizzato":sch.map(x=>x.giri?`${x.sessione} (${x.giri} giri × ${x.durata})`:`${x.sessione} (${x.serie}×${x.range})`).join(", ")}${sch[0]&&sch[0].giri?"":` · Prossimo carico: ${e.prossimo_carico_testo||"—"}`}\n\n| Data | Sessione | Serie |\n|---|---|---|\n`;
-    for(const r of e.storico) t+=`| ${r.data.split("-").reverse().join("/")} | ${r.sessione}${r.in_corso?" (in corso)":""}${r.al_posto_di?` · al posto di ${r.al_posto_di}`:""} | ${r.serie.map(s=>(s.passaggi&&s.passaggi.length?`${s.tipo==="serie continua"?"🔁":"⬇"} ${s.passaggi.map(d=>kgTxt(d.lb!=null?d.lb:d.kg)).join("→")} ${s.passaggi[0].lb!=null?"lb":"kg"} × ${s.passaggi.map(d=>d.rip).join("+")} = ${s.rip} rip · tot ${kgTxt(Math.round(s.passaggi.reduce((a,d)=>a+(d.lb!=null?d.lb:d.kg)*d.rip,0)*10)/10)} · RIR ${s.rir_testo||(s.rir??"?")}`:s.sec!=null?`${s.sec} s ✓`:`${s.carico||(s.lb!=null?`${kgTxt(s.lb)} lb (${kgTxt(Math.round(s.kg*10)/10)} kg)`:`${kgTxt(s.kg)} kg`)} × ${s.rip_testo||s.rip} · RIR ${s.rir_testo||(s.rir??"?")}${s.macchina?` · ${s.macchina}`:""}`)+(s.extra?" (extra)":"")).join(" — ")} |\n`;
+    for(const r of e.storico) t+=`| ${r.data.split("-").reverse().join("/")} | ${r.sessione}${r.in_corso?" (in corso)":""}${r.al_posto_di?` · al posto di ${r.al_posto_di}`:""} | ${r.serie.map(s=>(s.passaggi&&s.passaggi.length?`${s.tipo==="serie continua"?"🔁":"⬇"} ${s.passaggi.map(d=>kgTxt(d.lb!=null?d.lb:d.kg)).join("→")} ${s.passaggi[0].lb!=null?"lb":"kg"} × ${s.passaggi.map(d=>d.rip).join("+")} = ${s.rip} rep · tot ${kgTxt(Math.round(s.passaggi.reduce((a,d)=>a+(d.lb!=null?d.lb:d.kg)*d.rip,0)*10)/10)} · RIR ${s.rir_testo||(s.rir??"?")}`:s.sec!=null?`${s.sec} s ✓`:`${s.carico||(s.lb!=null?`${kgTxt(s.lb)} lb (${kgTxt(Math.round(s.kg*10)/10)} kg)`:`${kgTxt(s.kg)} kg`)} × ${s.rip_testo||s.rip} · RIR ${s.rir_testo||(s.rir??"?")}${s.macchina?` · ${s.macchina}`:""}`)+(s.extra?" (extra)":"")).join(" — ")} |\n`;
   }
   return t;
 }
@@ -2867,7 +2874,7 @@ render();
     const H=top.offsetHeight, ch=W.clientHeight, vis=Math.max(0,Math.min(H,H-W.scrollTop));
     const atBottom = chat.scrollHeight-chat.scrollTop-chat.clientHeight < 40;
     dock.style.height=(ch-vis)+"px"; sp.style.height=vis+"px";
-    document.body.classList.toggle("chatfull", vis<46);   // video fuori schermo: la parte alta della chat va sotto i tasti ☰ e ⟳
+    if(document.body.classList.contains("chatfull")!==(vis<46)){ document.body.classList.toggle("chatfull", vis<46); fitName(); }   // video fuori schermo: la parte alta della chat va sotto i tasti ☰ e ⟳
     if(atBottom) chat.scrollTop=1e9;
   }
   const req=()=>{ if(!raf) raf=requestAnimationFrame(fit); };

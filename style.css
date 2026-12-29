@@ -426,11 +426,16 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 /* v219: barra esercizio — nome e serie sopra; sotto ripetizioni, recupero al centro e carico, in grande */
 .exbar{display:block;position:relative;padding:5px 12px 6px}
 .exbar .x1{display:flex;align-items:center;gap:8px;height:22px}
-.exbar .xn{flex:1;min-width:0;color:var(--ok);font:800 18px/22px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.exbar .dots{gap:4px}
+.exbar .x1::before{content:"";flex:1 1000 var(--dw)}   /* spazio uguale ai pallini: il nome resta al centro della barra; se è lungo lo usa lui */
+.exbar .xn{flex:0 1 auto;min-width:0;text-align:center;color:var(--ok);font:800 18px/22px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exbar .dots{gap:4px;flex:1 0 var(--dw);justify-content:flex-end}
 .exbar .dots .dot{width:21px;height:21px;border-radius:7px}
 .exbar .x2{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;height:34px;margin-top:1px;font:800 35px/34px "Barlow Condensed",sans-serif;white-space:nowrap}
 .exbar .xreps{color:var(--text)}
+/* colore del range: fino a 12 verde, fino a 15 arancione, fino a 20 rosso */
+.exbar .xreps.r-lo{color:var(--ok)}
+.exbar .xreps.r-mid{color:#ff8a3d}
+.exbar .xreps.r-hi{color:#ff5252}
 .exbar .xkg{color:var(--ok);text-align:right}
 .exbar .x2 small{font-size:17px;margin-left:3px}
 .exbar .xrest{display:flex;align-items:center;gap:7px}

@@ -231,7 +231,7 @@ function controlla(az,text,es){ const L=curList(), n0=L.length; let nuovi=0; con
   if(az.some(a=>a.tipo==="comando"&&a.nome==="fine")) return {chiedi:"Chiudo la seduta?"};
   if(strani.length) return {chiedi:`Ho capito: <b>${esc(az.map(azTxt).join(" · "))}</b>. Confermi?`};
   return null; }
-function azTxt(a){ const E=k=>k&&curList()[k-1]?" su "+EX[curList()[k-1][0]].n:"", v=a.scalini?"drop "+a.scalini.map(d=>kgTxt(d.kg)+"×"+d.rip).join(" "):[a.kg!=null?kgTxt(a.kg)+" "+(a.unita||prefUnit()):"",a.rip!=null?a.rip+" rip":"",a.rir!=null?"RIR "+a.rir:""].filter(Boolean).join(" ").replace(/\s+/g," ");
+function azTxt(a){ const E=k=>k&&curList()[k-1]?" su "+EX[curList()[k-1][0]].n:"", v=a.scalini?"drop "+a.scalini.map(d=>kgTxt(d.kg)+"×"+d.rip).join(" "):[a.kg!=null?kgTxt(a.kg)+" "+(a.unita||prefUnit()):"",a.rip!=null?a.rip+" rep":"",a.rir!=null?"RIR "+a.rir:""].filter(Boolean).join(" ").replace(/\s+/g," ");
   return a.tipo==="serie"?`serie ${v}${E(a.es)}`:a.tipo==="modifica"?`correggo la serie ${a.n}${E(a.es)}: ${v||a.nota||a.unita}`:a.tipo==="elimina"?`tolgo la serie ${a.n}${E(a.es)}`:a.tipo==="sposta"?`sposto la serie ${a.n}${E(a.es)} →${E(a.a_es)}`:a.tipo.replace(/_/g," ")+" "+(a.nome||a.valore||a.rapporto||a.secondi||a.es||""); }
 function trovaEx(nome){ const ok=id=>id&&EX[id]&&EX[id].kind!=="time"?id:null; return ok(exSameId(nome))||ok(findExStrict(nome))||ok(exSearch(nome,Object.keys(EX).filter(i=>EX[i].kind!=="time"&&!EX_ALIAS[i]))[0]); }
 function modificaSerie(k,j,a){ const x=setsOf(k)[j], u=a.unita||unitOf(x);
@@ -292,7 +292,7 @@ function senzaAI(text,perche){ const t=text.toLowerCase().trim(), i=st.cur.exIdx
     const m=t.match(/^(?:cerca|trova|cambia|sostituisci)(?: esercizio)?(?: con)?\s*(.*)$/); if(m) return openSwap(m[1],!m[1]);
     if(FAIL_RE.test(t)&&!isQuestion(t)){ const P=setPairs(f); if(P.length&&(f.match(/\d+(?:[.,]\d+)?/g)||[]).length===P.length*2){ st.cur.pending=null; st.cur.lineQ=P.map(x=>({...x,rir:0,note:noteOf(f)})); return runLineQ(); } } }
   st.cur.riprova=text; save();
-  bot(`Non ho registrato niente: per capire questo messaggio mi serve l'AI, ma ${/offline|connessione/.test(perche)?"il telefono è offline":/chiave/.test(perche)?"manca una chiave gratuita in ⚙":"ora i servizi gratuiti non rispondono"}.<br>Una serie scritta come <i>24 kg 9 rip RIR 2</i> la registro sempre, anche senza rete.<div class="qact"><button type="button" class="qa acc" data-act="riprova|0">↻ Riprova</button></div>`); drawChips(); }
+  bot(`Non ho registrato niente: per capire questo messaggio mi serve l'AI, ma ${/offline|connessione/.test(perche)?"il telefono è offline":/chiave/.test(perche)?"manca una chiave gratuita in ⚙":"ora i servizi gratuiti non rispondono"}.<br>Una serie scritta come <i>24 kg 9 rep RIR 2</i> la registro sempre, anche senza rete.<div class="qact"><button type="button" class="qa acc" data-act="riprova|0">↻ Riprova</button></div>`); drawChips(); }
 
 /* ---------- 4. diario delle interpretazioni → chat/_interpretazioni.md ---------- */
 function diario(text,esito,j,meta){ const L=(st.interp ||= []); L.push({t:Date.now(),es:st.cur?EX[item()[0]].n:"",x:String(text).slice(0,300),e:String(esito).replace(/<[^>]+>/g,"").slice(0,300),...(j&&j.azioni?{a:JSON.stringify(j.azioni).slice(0,600)}:{}),...(meta?{by:meta.by,ms:meta.ms}:{})}); if(L.length>200) L.splice(0,L.length-200); st.interpNew=true; save(); }
