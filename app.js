@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "209";
+const APP_VERSION = "210";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -513,6 +513,21 @@ function logDrop(pairs,text){
 }
 /* refusi della tastiera: "5lg", "5kh", "5 jg" = kg; "25 ln", "25lv" = lb */
 const fixUnits=t=>t.replace(/(\d)\s*(lg|kh|jg|gk|hg|kgs|kq|kf|kv|og|ig|mg)(?=\s|[x×*,.;]|$)/gi,"$1kg").replace(/(\d)\s*(ln|lv|ib|lbd|lba|kb)(?=\s|[x×*,.;]|$)/gi,"$1lb");
+/* attrezzo scritto nella serie ("20 kg per lato su bilanciere"): passo alla variante giusta, così manubri e bilanciere non si mescolano */
+const EQ_PAIR={db_rdl:"bb_rdl",db_flat:"bb_bench",db_incl:"bb_incl",db_ohp:"bb_ohp",db_curl:"bb_curl",db_skull:"skull"};
+function eqText(text){
+  const id=item()[0]; if(isTimeIt(item())||isQuestion(text.toLowerCase())) return text;
+  const BB=/\(?\s*\b(?:(?:su|sul|col|con|al|il|con il)\s+)?(?:bilanciere|barbell)\b\s*\)?/ig, DB=/\(?\s*\b(?:(?:su|sui|coi|con|con i|per|a|al)\s+)?(?:manubri|manubrio|dumbbells?)\b\s*\)?/ig;
+  const SIDE=/(\d\s*(?:kg|kili|chili|lbs?|libbre)?)\s*\(?\s*(?:(?:per|a|ogni|each|per ogni)\s+)?(?:lato|side)\b\s*\)?/ig;
+  const bb=BB.test(text), db=DB.test(text), side=SIDE.test(text); if(!bb&&!db&&!side) return text;
+  [BB,DB,SIDE].forEach(r=>r.lastIndex=0);
+  const clean=text.replace(SIDE,"$1 ").replace(BB," ").replace(DB," ").replace(/[ \t]+/g," ").trim(), p=parseSet(clean);
+  if(p.kg==null&&p.reps==null||findExStrict(text)) return text;
+  const eq=EX[id].eq, inv=Object.keys(EQ_PAIR).find(k=>EQ_PAIR[k]===id), to=eq==="db"&&!db&&(bb||side)?EQ_PAIR[id]:eq==="bb"&&db&&!bb?inv:null;
+  if(!to&&(bb&&eq!=="bb"||db&&eq!=="db")) return text;   // nessuna variante nota: decide l'AI
+  if(to&&EX[to]){ const k=curList().findIndex((x,i)=>x[0]===to&&i!==st.cur.exIdx); st.cur.pending=null;
+    if(k>=0) goEx(k); else if(setsOf(st.cur.exIdx).length) addExToSession(to); else swapTo(to); }
+  return clean; }
 async function onSend(text){
   text=text.trim(); if(!text||!st.cur) return;
   unlockAudio(); user(text); text=fixUnits(text);
@@ -547,6 +562,7 @@ async function onSend(text){
     return askAI(text);
   }
 
+  { const x=eqText(text); if(x!==text) text=x; }
   // più righe con serie: una riga = una serie
   { const L=text.split(/\n+/).map(l=>l.trim()).filter(l=>/\d/.test(l)&&(parseSet(l).found||setPairs(l).length)); if(L.length>=2&&!isQuestion(t)){ st.cur.pending=null; st.cur.dropMode=false; st.cur.lineQ=L; return runLineQ(); } }
   // risposta a una domanda in sospeso (RIR, ripetizioni, carico)
@@ -579,6 +595,7 @@ async function onSend(text){
   // serie multiple o con note libere: con l'AI le faccio interpretare, senza AI uso le regole locali
   if(!isQuestion(t) && !isTimeIt(item())){
     const pairs=setPairs(text), free=freeWords(text), fail=FAIL_RE.test(text);
+    if(pairs.length<2 && p.kg!=null && p.reps!=null && p.rir!=null && (text.match(/\d+(?:[.,]\d+)?/g)||[]).length<=3 && !findExStrict(text)){ st.cur.pending=null; return logSet({...p,note:noteOf(text)}); }
     if((pairs.length>=2 || (p.found && free.length>=2)) && aiReady() && navigator.onLine){
       const ex=findExStrict(text), prev=item()[0];
       if(ex && ex!==prev){ const k=curList().findIndex(x=>x[0]===ex); if(k>=0) goEx(k); else { swapTo(ex); compareSwap(prev,ex); } }
@@ -1115,8 +1132,11 @@ async function askAI2(text,img,viaAll,sentIdx){
   const sysTxt=aiContext();
   const order=aiOrder(img);
   let res=null; const errs=[];
+  const lim=viaAll?Date.now()+20000:0;
   for(const f of order){
-    res=await f(sysTxt,prompt,txt=>{ if(!/^\s*#/.test(txt)){ typing.classList.remove("typing"); typing.innerHTML=md(txt); $("#chat").scrollTop=1e9; } },img); if(res.out) break; errs.push(res.err); if(res.offline) break;
+    const run=f(sysTxt,prompt,txt=>{ if(!/^\s*#/.test(txt)){ typing.classList.remove("typing"); typing.innerHTML=md(txt); $("#chat").scrollTop=1e9; } },img);
+    res=lim?await Promise.race([run,new Promise(z=>setTimeout(()=>z({err:"l'AI non ha risposto in 20 secondi",slow:true}),Math.max(0,lim-Date.now())))]):await run;
+    if(res.out) break; errs.push(res.err); if(res.offline||res.slow) break;
   }
   typing.remove();
   const back=()=>{ if(st.cur && sentIdx!=null && st.cur.exIdx!==sentIdx){ sys(`La risposta riguarda ${EX[curList()[sentIdx][0]].n}, l'esercizio di quando hai scritto: la registro lì.`); return true; } return false; };
@@ -4196,3 +4216,13 @@ async function flushCards(){
 }
 window.addEventListener("online",()=>{ if((st.cardQ||[]).length) flushCards(); });
 if((st.cardQ||[]).length) setTimeout(flushCards,5000);
+
+/* riparazione una tantum della seduta LEGS del 29/12/2026: lo stacco rumeno era col bilanciere e la prima serie (20 kg × 19) non era stata registrata */
+(function fixRdl2912(){ try{ if(st.ui.fixRdl2912) return; const SID="my8cxysuj822", hit=x=>x.kg===27.5&&x.reps===20&&!x.drop, miss=l=>!l.some(x=>x.kg===20&&x.reps===19), first=t=>({kg:20,reps:19,rir:1,...(t?{t:t-180000}:{})});
+  if(st.cur&&st.cur.id===SID){ const k=curList().findIndex((x,i)=>["db_rdl","bb_rdl"].includes(x[0])&&setsOf(i).some(hit)); if(k<0) return;
+    if(curList()[k][0]==="db_rdl"){ const ad=k-SESSIONS[st.cur.session].length; if(ad>=0) st.cur.added.filter(x=>EX[x[0]])[ad][0]="bb_rdl"; else (st.cur.subs ||= {})[k]="bb_rdl"; }
+    const L=setsOf(k), a=L.findIndex(hit); if(miss(L)) L.splice(a,0,first(L[a].t)); renumExtra(k); st.ui.fixRdl2912=true; save();
+    const go=()=>{ drawExbar(); drawTop(); drawChips(); bot(`🔧 Corretto: lo stacco rumeno di oggi è <b>con bilanciere</b> (kg per lato).<br>${setsOf(k).map((x,i)=>`${i+1}) ${esc(setTxt(x))}${x.extra?" · extra":""}`).join("<br>")}`); try{ syncNow(true); }catch(e){} }; setTimeout(go,1200); return; }
+  const h=st.history.find(x=>x.id===SID); if(!h) return; const e=h.ex.find(x=>["db_rdl","bb_rdl"].includes(x.ex)&&x.sets.some(hit)); if(!e) return;
+  e.ex="bb_rdl"; const a=e.sets.findIndex(hit); if(miss(e.sets)) e.sets.splice(a,0,first(0)); e.sets.forEach((x,i)=>{ if(i<2) delete x.extra; else x.extra=true; }); st.ui.fixRdl2912=true; save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000);
+ }catch(e){} })();
