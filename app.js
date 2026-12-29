@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "206";
+const APP_VERSION = "207";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2455,6 +2455,28 @@ function statsData(){
   hs.forEach(h=>h.ex.forEach(e=>e.sets.forEach(s=>{ if(countsInStats(s)) work.push({h,ex:e.ex,s:s.drop&&s.drop.length?{...s,kg:s.drop[0].kg,reps:s.drop[0].reps,v:s.drop[0].v}:s}); })));
   return {hs,work};
 }
+/* presenze: sedute del programma (righe) per settimana da lunedì (colonne).
+   Una Full Body copre Upper e Lower se mancano. Prima del passaggio a PPL e nella settimana in corso niente conta come saltato. */
+function attendance(){
+  const mon=t=>{ const d=new Date(t); d.setHours(0,0,0,0); d.setDate(d.getDate()-(d.getDay()+6)%7); return d.getTime(); }, next=t=>{ const d=new Date(t); d.setDate(d.getDate()+7); return d.getTime(); };
+  const isFB=x=>/^FULL\s*BODY/i.test(x), rows=[...new Set(CYCLE.filter(c=>c!=="REST"))];
+  const L=st.history.filter(h=>h.ex.some(e=>e.sets.length)&&!isExtraSess(h.session)).map(h=>({t:h.start,s:h.session}));
+  if(st.cur&&!isExtraSess(st.cur.session)&&curList().some((x,k)=>setsOf(k).length)) L.push({t:st.cur.start,s:st.cur.session});
+  if(!L.length) return null;
+  const ppl=L.filter(x=>rows.includes(x.s)).map(x=>x.t).sort((a,b)=>a-b)[0], from=ppl?(new Date(ppl).getDay()===1?mon(ppl):next(mon(ppl))):Infinity, now=mon(Date.now());
+  const W=[]; for(let m=mon(Math.min(...L.map(x=>x.t)));m<=now;m=next(m)) W.push({m,cur:m===now,on:m>=from,l:L.filter(x=>mon(x.t)===m)});
+  W.forEach(w=>{ w.fb=w.l.filter(x=>isFB(x.s)).length; w.c={}; rows.forEach(r=>{ const n=w.l.filter(x=>x.s===r).length; w.c[r]=n?{k:"si",n}:!w.on?{k:"no"}:w.fb&&/^(UPPER|LOWER)$/.test(r)?{k:"fb"}:w.cur?{k:"att"}:{k:"skip"}; }); });
+  return {rows,W}; }
+function drawAttendance(){
+  const el=$("#attBody"), A=attendance(); if(!el) return; if(!A){ el.innerHTML="<p class='muted'>Ancora nessuna seduta.</p>"; return; }
+  const T={si:c=>c.n>1?`✓${c.n}`:"✓",fb:()=>"FB",skip:()=>"✗",att:()=>"·",no:()=>"–"}, dm=t=>{ const d=new Date(t); return `${d.getDate()}/${d.getMonth()+1}`; };
+  const tot=r=>{ const v=A.W.filter(w=>w.on&&!w.cur).map(w=>w.c[r].k); return v.length?`${v.filter(k=>k!=="skip").length}/${v.length}`:"—"; };
+  el.innerHTML=`<div class="attw"><table class="att"><thead><tr><th>Settimana</th>${A.W.map((w,i)=>`<th class="${w.cur?"now":""}">${i+1}<small>${dm(w.m)}</small></th>`).join("")}<th>Fatte</th></tr></thead><tbody>
+    ${A.rows.map(r=>`<tr><th>${esc(r)}</th>${A.W.map(w=>`<td class="a-${w.c[r].k}">${T[w.c[r].k](w.c[r])}</td>`).join("")}<td class="tot">${tot(r)}</td></tr>`).join("")}
+    <tr><th>FULL BODY</th>${A.W.map(w=>`<td class="a-${w.fb?"si":"no"}">${w.fb?(w.fb>1?`✓${w.fb}`:"✓"):""}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.fb,0)}</td></tr>
+    <tr class="sum"><th>Sedute</th>${A.W.map(w=>`<td>${w.l.length}</td>`).join("")}<td class="tot">${A.W.reduce((a,w)=>a+w.l.length,0)}</td></tr></tbody></table></div>
+    <p class="muted xs"><b class="a-si">✓</b> fatta (✓2 = due volte) · <b class="a-fb">FB</b> sostituita da Full Body · <b class="a-skip">✗</b> saltata · <b>·</b> ancora da fare · <b>–</b> non prevista (prima del programma attuale)</p>`;
+  const w=el.querySelector(".attw"); w.scrollLeft=w.scrollWidth; }
 function openStats(sel){
   const {hs,work}=statsData();
   if(!hs.length){ openSheet("Progressi","<p class='muted'>Ancora nessun dato: registra una sessione o importa lo storico da 🗂 Archivio.</p>"); return; }
@@ -2474,10 +2496,11 @@ function openStats(sel){
   const lowTxt=fams.length>1?fams.map(f=>`${f} ${low(work.filter(w=>fam(w.h)===f))}`).join(" → "):"tra le serie con RIR comunicato";
   openSheet("Progressi",`
     <p class="muted" style="margin:0 2px 8px">Dal ${new Date(first).toLocaleDateString("it-IT")} al ${new Date(last).toLocaleDateString("it-IT")}: <b>${hs.length}</b> sedute e <b>${work.length}</b> serie allenanti (extra incluse).</p>
+    <div class="card"><h3>Sedute per settimana</h3><div id="attBody"></div></div>
     <div class="kpis">
       ${kpi("Sedute con dati",hs.length,famTxt)}
       ${kpi("Serie allenanti",work.length,`su ${exN} esercizi eseguiti`)}
-      ${kpi("Serie nel target (≥2 RIR)",pct(withR.filter(w=>w.s.rir>=2).length,withR.length),"tra le serie con RIR comunicato")}
+      ${kpi("Serie nel target (0–2 RIR)",pct(withR.filter(w=>w.s.rir<=2).length,withR.length),"tra le serie con RIR comunicato")}
       ${kpi("Serie a 0–1 RIR",low(work),lowTxt)}
       ${kpi("Calorie medie al giorno","…","dati alimentazione","kpiK")}
       ${kpi("Proteine medie al giorno","…","grammi","kpiP")}
@@ -2492,6 +2515,7 @@ function openStats(sel){
       <div id="stChart"></div>
     </div>
     <div class="card" id="foodCard"><h3>Alimentazione <button type="button" class="btn sm" id="fdOpen" style="float:right">🍽 Aggiungi</button></h3><div id="foodBody"><p class="muted">Carico i dati…</p></div></div>`);
+  drawAttendance();
   drawWeekly(work);
   $("#fdOpen").onclick=()=>openDiary();
   $("#stEx").onchange=e=>drawExStats(e.target.value);
