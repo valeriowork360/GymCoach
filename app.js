@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "218";
+const APP_VERSION = "219";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1092,14 +1092,20 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) clearRes
 function startTimer(sec,opts={}){ tOpts=opts; tTot=sec; tEnd=Date.now()+sec*1000; beeped=false; sideBeeped=false;
   $(".t-lab").textContent=opts.label||"Recupero"; $("#timer").classList.toggle("hold",!!opts.hold);
   if(st.cur){st.cur.timer={end:tEnd,tot:tTot,label:opts.label||"Recupero",sideAt:opts.sideAt||null,hold:!!opts.hold};save();}
-  $("#timer").hidden=false; clearInterval(tInt); bgStart(); tick(); tInt=setInterval(tick,250);
+  $("#timer").hidden=!opts.hold; clearInterval(tInt); bgStart(); tick(); tInt=setInterval(tick,250);
   if(!st.ui.notifAsk2&&st.cur&&"Notification" in window&&Notification.permission==="default"){ st.ui.notifAsk2=true; save(); bot('Per avvisarti a fine recupero quando sei fuori dall\'app mi serve il permesso per le notifiche. <button type="button" class="vchip" data-notif="1">🔔 Attiva</button>'); } }
-function stopTimer(){ clearInterval(tInt); bgStop(); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} }
+function stopTimer(){ clearInterval(tInt); bgStop(); tOpts={}; $("#timer").hidden=true; if(st.cur){st.cur.timer=null;save();} paintRest(); }
+/* recupero al centro della barra, tra ripetizioni e carico; la striscia sopra resta solo per le tenute a tempo */
+function paintRest(){ const el=$("#xrest"), bar=$("#xbar"); if(!el||!st.cur) return; const tm=st.cur.timer, on=tm&&!tm.hold, left=on?(tm.end-Date.now())/1000:0, k=on?"on":"off";
+  if(el.dataset.k!==k){ el.dataset.k=k; el.innerHTML=on?`<button type="button" data-rest="plus" aria-label="Aggiungi 15 secondi">+15</button><b></b><button type="button" data-rest="stop" aria-label="Ferma il recupero">✕</button>`:`<b data-rest="go" role="button" aria-label="Avvia il recupero"></b>`; }
+  const b=el.querySelector("b"), rs=(item()||[])[4]||0; b.textContent=on?(left>=0?fmtT(left):"+"+fmtT(-left)):rs?fmtT(rs):""; b.className=on?(left<0?"over":""):"idle"; bar.style.width=on?clamp(100*(1-left/tm.tot),0,100)+"%":"0"; }
+$("#exbar").addEventListener("click",ev=>{ const b=ev.target.closest("[data-rest]"); if(!b) return; const a=b.dataset.rest; if(a==="plus") $("#tPlus").onclick(); else if(a==="stop") stopTimer(); else startTimer(item()[4]||90); });
 function tick(){
   const left=(tEnd-Date.now())/1000;
   $("#tVal").textContent = left>=0 ? fmtT(left) : "+"+fmtT(-left);
   $("#tVal").classList.toggle("over",left<0);
   $("#tBar").style.width=clamp(100*(1-left/tTot),0,100)+"%";
+  paintRest();
   if(tOpts.sideAt && !sideBeeped && left<=tOpts.sideAt && left>0){ sideBeeped=true; shortBeep(bgLive()); $(".t-lab").textContent="Cambia lato · Lato 2"; }
   if(left<=0 && !beeped){ beeped=true; beep(bgLive()); restNotify(); if(tOpts.hold && st.cur && isTimeIt(item())){ logTimed(); return; } }
   if(left<-3*3600) stopTimer();   // continua a contare il tempo dall'ultima serie (fino a 3 ore)
@@ -1129,7 +1135,7 @@ function drawVideo(){
     $("#frame").classList.remove("multi"); $("#player").classList.remove("multi");
     $("#frame").innerHTML=`<div style="display:grid;place-items:center;text-align:center;color:var(--mut);padding:16px;gap:8px">Nessun video per questo esercizio.<button type="button" class="btn acc" id="vAdd0">＋ Aggiungi un video</button></div>`;
     $("#player").classList.remove("collapsed");
-    $("#vchips").innerHTML=`<a class="vchip ghost" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--mut)">🔎 Cerca su YouTube ↗</a>`;
+    $("#vchips").innerHTML=mixBtn()+`<a class="vchip ghost" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--mut)">🔎 Cerca su YouTube ↗</a>`;
     $("#vAdd0").onclick=()=>openVideoAdd(item()[0]); return;
   }
   const vi=clamp(st.cur.vid||0,0,e.v.length-1), [id]=e.v[vi];
@@ -1143,7 +1149,7 @@ function drawVideo(){
   else if(multi){ destroyExerciseVideo(); buildGrid(e,vi); }
   else { destroyGrid(); showExerciseVideo(id); }
   const sizeLbl = st.ui.videoHidden ? "▣ Mostra video" : st.ui.vsize==="l" ? "▭ Video piccolo" : "☐ Solo chat";
-  $("#vchips").innerHTML = `<button class="vchip ghost size" id="vSize">${sizeLbl}</button>` + e.v.map(([vid,ch],k)=>`<button class="vchip ${k===vi&&!st.ui.videoHidden?"on":""}" data-k="${k}">${multi?"":"▶ "}${esc(ch)}</button>`).join("")
+  $("#vchips").innerHTML = mixBtn()+`<button class="vchip ghost size" id="vSize">${sizeLbl}</button>` + e.v.map(([vid,ch],k)=>`<button class="vchip ${k===vi&&!st.ui.videoHidden?"on":""}" data-k="${k}">${multi?"":"▶ "}${esc(ch)}</button>`).join("")
     + (e.v.length>1?`<button class="vchip ghost" id="vLayout">${multi?"▢ Uno alla volta":"▦ Affiancati"}</button>`:"")
     + (st.ui.videoHidden||st.ui.vsize==="l"?"":`<button class="vchip ghost" id="vBig">▢ Video grande</button>`)
     + `<button class="vchip ghost" id="vAdd">＋ Video</button>`
@@ -1155,6 +1161,11 @@ function drawVideo(){
   $("#vSize").onclick=()=>{ st.ui.vh=null; if(st.ui.videoHidden){ st.ui.videoHidden=false; st.ui.vsize="s"; } else if(st.ui.vsize==="l") st.ui.vsize="s"; else st.ui.videoHidden=true; save(); drawVideo(); };
   const vb=$("#vBig"); if(vb) vb.onclick=()=>{ st.ui.vh=null; st.ui.vsize="l"; save(); drawVideo(); };
 }
+/* volumi e avanzamento dei video: nascosti, si aprono con 🔊 e si richiudono da soli dopo 8 s senza tocchi (non mentre scegli la musica) */
+let mixTm=null; const mixOn=()=>document.body.classList.contains("mixon"), mixBtn=()=>`<button type="button" class="vchip ghost mixb ${mixOn()?"on":""}" data-mix="1" aria-label="Volumi dei video" aria-expanded="${mixOn()}">🔊</button>`;
+function setMix(on){ document.body.classList.toggle("mixon",on); clearTimeout(mixTm); if(on) mixTm=setTimeout(()=>setMix(false),8000); else if(!$("#mPanel").hidden){ $("#mPanel").hidden=true; drawMusic(); } const b=$("[data-mix]"); if(b){ b.classList.toggle("on",on); b.setAttribute("aria-expanded",on); } }
+document.addEventListener("click",ev=>{ if(ev.target.closest("[data-mix]")) setMix(!mixOn()); });
+["pointerdown","pointermove","input","keydown"].forEach(t=>$("#music").addEventListener(t,()=>{ if(mixOn()||!$("#mPanel").hidden){ if(!mixOn()) return setMix(true); clearTimeout(mixTm); mixTm=setTimeout(function chiudi(){ if(!$("#mPanel").hidden) mixTm=setTimeout(chiudi,8000); else setMix(false); },8000); } },{passive:true}));
 function drawVideoChips(){ const vi=st.cur.vid||0; $("#vchips").querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",+b.dataset.k===vi)); }
 
 /* ---------------- più video affiancati (scorri di lato) ---------------- */
@@ -1483,13 +1494,13 @@ function drawExbar(){ fixExtras();
   const it=item(), e=exOf(it), [,n,lo,hi,rest]=it, ws=workSets(st.cur.exIdx);
   const fatte=setsOf(st.cur.exIdx).filter(x=>!x.extra||!x.tipo||x.tipo==="extra"); let dots=""; for(let s=0;s<Math.max(n,fatte.length);s++){ const x=fatte[s]; dots+=`<span class="dot ${x?"done":s===fatte.length?"next":""}" title="Serie ${s+1}">${x?(x.sec!=null?"✓":x.reps):s+1}</span>`; }
   const g=isTimeIt(it)?null:suggested(it[0]), sk=g?wTxt(g.v,g.u):null;
-  const rx=isTimeIt(it)?`${n} giri × ${holdTxt(it)} · pausa ${rest} s`:`${n}×${lo}–${hi} · RIR ${RIR_MIN}–${RIR_MAX} · rec ${restTxt(rest)}${sk!=null?` · oggi ${sk}${g.u==="lb"?` (≈${r1(g.v*LB)} kg)`:` (≈${r1(g.v/LB)} lb)`} ${modeOf(it[0])}`:` · kg ${modeOf(it[0])}`}`;
-  const list=curList(), tm=isTimeIt(it), wide=!tm && (lo>8||hi>12);
-  const tgt = tm ? `<span class="xt-g">${n} giri × ${holdTxt(it)}</span>` : wide ? `<span class="xt-w">⚠ Target ${lo}–${hi} rip.</span>` : `<span class="xt-g">${lo}–${hi} rip.</span>`;
-  const sub = tm ? `pausa ${rest} s` : `${n} serie · RIR ${RIR_MIN}–${RIR_MAX} · rec ${restTxt(rest)}`;
-  const adj=adjOf(st.cur.exIdx), rr=adj.r>1||adj.cw?adj.r:1, onAdj=adjOn(adj);
-  const load = g ? `<div class="xl"><small>Oggi${adj.r>1?` · carrucola ${adj.r}:1`:""}${adj.cw<0?" · bilanciere":adj.cw?` · attacco ${kgTxt(adj.cw)} kg`:""}${adj.gf!==1?` · palestra ×${kgTxt(adj.gf)}`:""}</small><b>${esc(onAdj?(adj.gf!==1?wTxt(Math.round(toKg(g.v,g.u)*adj.r/adj.gf+adj.cw),"kg"):wTxt(Math.round((g.v*adj.r+fromKg(adj.cw,g.u))*10)/10,g.u)):sk)}</b><i>${adj.cw<0?`per lato = ${esc(sk)} a manubrio`:onAdj?`sul pacco = ${esc(sk)}${adj.gf!==1?" della palestra solita":" reali"}`:`≈ ${g.u==="lb"?r1(g.v*LB)+" kg":r1(g.v/LB)+" lb"} · ${esc(modeOf(it[0]))}`}</i></div>` : (!tm?`<div class="xl"><small>Oggi</small><b>—</b><i>${esc(modeOf(it[0]))}</i></div>`:"");
-  $("#exbar").innerHTML=`<div class="nm"><span class="xn">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)}</span>${tgt}<span class="rx">${sub}</span></div><div class="xr">${load}<div class="dots">${dots}</div></div>`;
+  const list=curList(), tm=isTimeIt(it), adj=adjOf(st.cur.exIdx), onAdj=adjOn(adj);
+  const kg=g?(onAdj?(adj.gf!==1?wTxt(Math.round(toKg(g.v,g.u)*adj.r/adj.gf+adj.cw),"kg"):wTxt(Math.round((g.v*adj.r+fromKg(adj.cw,g.u))*10)/10,g.u)):sk):"—", [kv,ku]=kg.split(" ");
+  /* solo ripetizioni, recupero e carico: niente altre scritte. "/lato" resta col bilanciere, per non confonderlo coi manubri */
+  $("#exbar").innerHTML=`<div class="x1"><span class="xn">${st.cur.exIdx+1}/${list.length} — ${esc(e.n)}</span><span class="dots">${dots}</span></div>
+    <div class="x2"><span class="xreps">${tm?`${n}×${holdTxt(it)}`:`${lo}–${hi}<small>rip</small>`}</span><span class="xrest" id="xrest"></span><span class="xkg">${tm?"":`${esc(kv)}<small>${esc(ku||"")}${adj.cw<0?"/lato":""}</small>`}</span></div><i class="xbar" id="xbar"></i>`;
+  { const x=$("#exbar .xn"); for(let f=18;f>13&&x.scrollWidth>x.clientWidth;f--) x.style.fontSize=(f-1)+"px"; }
+  paintRest();
   drawTop();
 }
 let pickW=false, landOff=null;
@@ -1596,7 +1607,7 @@ function render(){
     $("#home").hidden=true; $("#workout").hidden=false;
     drawTop(); drawVideo(); drawExbar(); drawChat(); drawChips(); drawMusic();
     const tm=st.cur.timer;
-    if(tm && tm.end>Date.now()-3*3600e3 && !(tm.hold && tm.end<Date.now())){ tEnd=tm.end; tTot=tm.tot; tOpts={label:tm.label,sideAt:tm.sideAt,hold:tm.hold}; beeped=tEnd<Date.now(); sideBeeped=!!tm.sideAt && (tEnd-Date.now())/1000<=tm.sideAt; $(".t-lab").textContent=tm.label||"Recupero"; $("#timer").hidden=false; clearInterval(tInt); if(tEnd>Date.now()) bgStart(); tick(); tInt=setInterval(tick,250); }
+    if(tm && tm.end>Date.now()-3*3600e3 && !(tm.hold && tm.end<Date.now())){ tEnd=tm.end; tTot=tm.tot; tOpts={label:tm.label,sideAt:tm.sideAt,hold:tm.hold}; beeped=tEnd<Date.now(); sideBeeped=!!tm.sideAt && (tEnd-Date.now())/1000<=tm.sideAt; $(".t-lab").textContent=tm.label||"Recupero"; $("#timer").hidden=!tm.hold; clearInterval(tInt); if(tEnd>Date.now()) bgStart(); tick(); tInt=setInterval(tick,250); }
     keepAwake();
   } else { $("#workout").hidden=true; $("#home").hidden=false; stopTimer(); drawTop(); drawHome(); }
 }
@@ -2856,7 +2867,7 @@ render();
     const H=top.offsetHeight, ch=W.clientHeight, vis=Math.max(0,Math.min(H,H-W.scrollTop));
     const atBottom = chat.scrollHeight-chat.scrollTop-chat.clientHeight < 40;
     dock.style.height=(ch-vis)+"px"; sp.style.height=vis+"px";
-    document.body.classList.toggle("chatfull", vis<56);   // video fuori schermo: la parte alta della chat va sotto i tasti ☰ e ⟳
+    document.body.classList.toggle("chatfull", vis<46);   // video fuori schermo: la parte alta della chat va sotto i tasti ☰ e ⟳
     if(atBottom) chat.scrollTop=1e9;
   }
   const req=()=>{ if(!raf) raf=requestAnimationFrame(fit); };
