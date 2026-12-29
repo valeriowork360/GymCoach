@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "213";
+const APP_VERSION = "214";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -1588,7 +1588,7 @@ const PRESETS = [
  {k:"due", n:"Due sedute al giorno (4 giorni)", d:"G1 Push + Pull, G2 riposo, G3 Gambe + Spalle e braccia, G4 riposo", p:()=>({sessions:{
    "PUSH":[["db_flat",2,6,10,180],["db_incl",2,8,12,150],["cable_fly",2,12,15,90],["lat_raise",2,12,20,90],["rope_pd",2,10,15,90]],
    "PULL":[["lat_pd",2,8,12,150],["cs_row",2,8,12,150,"Presa larga"],["sa_pd",2,10,15,90],["hammer",2,10,15,90]],
-   "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta"],["seat_calf",2,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
+   "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta"],["seat_calf",3,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
    "SPALLE E BRACCIA":[["cable_lat",2,12,20,90],["rev_pec",2,12,20,90],["oh_ext",2,10,15,90],["db_curl",2,10,15,90,"Poi addome, se vuoi: + Esercizio"]]},
    cycle:["PUSH","PULL","REST","LEGS","SPALLE E BRACCIA","REST"],
    quando:{"PUSH":"G1 mattina","PULL":"G1 pomeriggio","LEGS":"G3 mattina","SPALLE E BRACCIA":"G3 pomeriggio"}})},
@@ -3571,3 +3571,5 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
   Object.keys(BAR_OF).forEach(b=>{ if(!inProg(b)) delete st.sugg[b]; });
   if(ch){ save(); if(st.cur) setTimeout(()=>{ drawExbar(); drawTop(); drawChips(); },300); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },4000); }
  }catch(e){ console.warn("mergeBar",e); } })();
+/* 29/12/2026: calf seduto da 2 a 3 serie nella LEGS della split in prova, anche se è già attiva sul telefono */
+(function calf3(){ if(st.ui.calf3) return; st.ui.calf3=true; const x=st.program&&st.program.quando&&(st.program.sessions.LEGS||[]).find(y=>y[0]==="seat_calf"); if(x&&x[1]===2){ x[1]=3; applyProgram(st.program); render(); } save(); })();
