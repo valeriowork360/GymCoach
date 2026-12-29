@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "215";
+const APP_VERSION = "216";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -273,8 +273,8 @@ function plan(id,it,curSets){
   const need=p&&kg(p)?Math.ceil(30*((1+lo/30)*kg(up)/kg(p)-1)-1e-6):hi, upAt=Math.max(hi,need);   // ripetizioni che servono per restare nel range col peso nuovo
   /* obiettivo per ogni serie: la seconda segue il tuo calo abituale a parità di peso */
   const rt=L.slice(0,8).map(x=>x.sets).filter(x=>x.length>1&&Math.abs(x[0].kg-x[1].kg)<0.01).map(x=>x[1].reps/x[0].reps).sort((x,y)=>x-y), ratio=clamp(rt.length?rt[Math.floor(rt.length/2)]:0.9,0.7,1);
-  const g1 = mode==="up"||mode==="down"||mode==="rientro" ? clamp(left(p),Math.min(lo,Math.max(1,left(p))),hi) : mode==="all" ? hi : Math.min(upAt,Math.max(at[0].reps+1,Math.min(left(p),at[0].reps+2)));
-  const goals=[g1]; for(let k=1;k<n;k++){ const pv=at[k]?at[k].reps:0; goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),mode==="ok"||mode==="more"||mode==="few"||mode==="all"?pv+(pv?1:0):0))); }
+  const g1 = mode==="up"||mode==="down"||mode==="rientro" ? clamp(left(p),Math.min(lo,Math.max(1,left(p))),hi) : mode==="all" ? hi : Math.min(at.length>=n&&at.slice(0,n).every(x=>x.reps>=hi)?upAt:hi,Math.max(at[0].reps+1,Math.min(left(p),at[0].reps+2)));
+  const goals=[g1]; for(let k=1;k<n;k++){ const pv=at[k]?at[k].reps:0; goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),mode==="ok"||mode==="more"||mode==="few"||mode==="all"?pv+(pv?1:0):0,Math.min(lo,g1)))); }
   const W=weekSets(id), causes=T.k==="calo"||T.k==="stallo"?causesOf(id,it,T):[];
   const lt=x=>wTxt(x,u)+(isBar(ref)?" per lato (bilanciere)":pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
   let leva, perche;
@@ -289,6 +289,7 @@ function plan(id,it,curSets){
   let avviso="";
   if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · ${causes[0]}`:""}.`;
   else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${W.n<10?`aggiungi 1 serie (${W.g}: ${W.n} in 7 giorni)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
+  if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
   const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rip`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rip in tutte le serie`;
   const k=R2(kg(p));
   return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,
@@ -678,7 +679,9 @@ function logSet(p){
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+rmLine(set,id)+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
-    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps; if(d>=0.25&&m<3) bot(`⏱ Da ${x.reps} a ${y.reps} rip con circa ${kgTxt(Math.round(m*2)/2)} min tra una serie e l'altra: la prossima volta ${list0Rest(i)<=90&&m<2?"recupera 2 minuti":"recupera 1 minuto in più"}.`); } }
+    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps, lo=it[2], sotto=y.reps<lo&&x.reps>=lo, breve=list0Rest(i)<=90, poco=m<(breve?1.9:list0Rest(i)/60+0.5);
+      if(sotto||d>=0.25&&m<3){ const rec=`recupera ${breve?"2 minuti":"1 minuto in più"}`;
+        bot(`⏱ Da ${x.reps} a ${y.reps} rip${sotto?`, sotto le ${lo} del range`:""}. La prossima volta ${!poco?"scala di un gradino nell'ultima serie: il recupero era già sufficiente":sotto?`${rec} o, se non basta, scala di un gradino`:rec}.`); } } }
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
     if(nt){ (st.cur.prevSugg ||= {})[id] = st.sugg[id] ?? null; st.sugg[id]={kg:nt.kg,...(nt.u==="lb"?{u:"lb",v:nt.v}:{}),txt:nt.txt,date:Date.now()}; bot(`✓ <b>${esc(EX[id].n)}</b> · prossima volta ${md(nt.txt).replace(/^<p>|<\/p>$/g,"")}${whyBtn(id)}`); }
     if((st.cur.lineQ||[]).length) st.cur.deferAfter={i,rest}; else afterExercise(i,rest);
@@ -1588,7 +1591,7 @@ const PRESETS = [
  {k:"due", n:"Due sedute al giorno (4 giorni)", d:"G1 Push + Pull, G2 riposo, G3 Gambe + Spalle e braccia, G4 riposo", p:()=>({sessions:{
    "PUSH":[["db_flat",2,6,10,180],["db_incl",2,8,12,150],["cable_fly",2,12,15,90],["lat_raise",3,12,20,90],["rope_pd",3,10,15,90]],
    "PULL":[["lat_pd",2,8,12,150],["cs_row",2,8,12,150,"Presa larga"],["sa_pd",2,10,15,90],["hammer",3,10,15,90]],
-   "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta"],["seat_calf",3,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
+   "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps. Resta tra 8 e 12, non vicino a 20","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta. Punta a 10–15, fino a 20 va bene"],["seat_calf",3,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
    "SPALLE E BRACCIA":[["cable_lat",3,12,20,90],["rev_pec",3,12,20,90],["oh_ext",3,10,15,90],["db_curl",3,10,15,90,"Poi addome, se vuoi: + Esercizio"]]},
    cycle:["PUSH","PULL","REST","LEGS","SPALLE E BRACCIA","REST"],
    quando:{"PUSH":"G1 mattina","PULL":"G1 pomeriggio","LEGS":"G3 mattina","SPALLE E BRACCIA":"G3 pomeriggio"}})},
@@ -2286,7 +2289,9 @@ function swapTo(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id;
 }
 
 /* ---------------- scartare / eliminare sessioni ---------------- */
-function slotOf(id){ for(const k of Object.keys(SESSIONS)){ const x=SESSIONS[k].find(y=>y[0]===id); if(x) return x; } return [id,2,8,12,120]; }
+/* serie e range di un esercizio: prima la seduta aperta, poi il programma attuale, infine le Full Body del vecchio piano */
+function slotOf(id){ const c=st.cur&&curList().find(y=>y[0]===id); if(c) return c;
+  for(const k of [...new Set([...CYCLE.filter(x=>x!=="REST"),...Object.keys(SESSIONS)])]){ const x=SESSIONS[k].find(y=>y[0]===id); if(x) return x; } return [id,2,8,12,120]; }
 function recomputeSugg(id){
   const p=lastPerf(id); if(!p){ delete st.sugg[id]; return; }
   const nt=EX[id] && EX[id].kind!=="time" ? nextTime(slotOf(id),p.sets,(perfsOf(id)[1]||{}).sets) : null;
@@ -3575,3 +3580,5 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
 (function calf3(){ if(st.ui.calf3) return; st.ui.calf3=true; const x=st.program&&st.program.quando&&(st.program.sessions.LEGS||[]).find(y=>y[0]==="seat_calf"); if(x&&x[1]===2){ x[1]=3; applyProgram(st.program); render(); } save(); })();
 /* 29/12/2026: terza serie a tutti gli esercizi per bicipiti, spalle e tricipiti della split in prova */
 (function braccia3(){ if(st.ui.braccia3) return; st.ui.braccia3=true; if(st.program&&st.program.quando){ let n=0; Object.values(st.program.sessions).flat().forEach(x=>{ if(["lat_raise","rope_pd","hammer","cable_lat","rev_pec","oh_ext","db_curl"].includes(x[0])&&x[1]===2){ x[1]=3; n++; } }); if(n){ applyProgram(st.program); render(); } } save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); })();
+/* 29/12/2026: note di stacco rumeno e leg extension della split in prova */
+(function note216(){ if(st.ui.note216) return; st.ui.note216=true; if(st.program&&st.program.quando){ (st.program.sessions.LEGS||[]).forEach(x=>{ if(x[0]==="db_rdl"&&x[5]==="RIR 2, straps") x[5]="RIR 2, straps. Resta tra 8 e 12, non vicino a 20"; if(x[0]==="leg_ext"&&x[5]==="Discesa lenta") x[5]="Discesa lenta. Punta a 10–15, fino a 20 va bene"; }); applyProgram(st.program); } save(); })();
