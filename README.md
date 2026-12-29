@@ -1,11 +1,10 @@
 # Gym Coach
 
-Web app personale per seguire la scheda PPL + Upper/Lower in palestra:
+App personale (PWA, solo HTML/JS/CSS) per allenamenti e pasti: https://valeriowork360.github.io/GymCoach/
 
-- video degli esercizi della sessione corrente (YouTube)
-- chat per registrare ogni serie (carico, ripetizioni, RIR) scrivendo o dettando
-- consigli sul carico basati su RIR target 2–3 e double progression
-- timer di recupero, archivio delle sessioni, backup/import
-- domande libere al coach tramite chiave gratuita Gemini (opzionale, salvata solo sul dispositivo)
+- `chat.js`: chat dell'allenamento. Lettore rigoroso per le serie chiare, LLM gratuito per tutto il resto (azioni in JSON controllate ed eseguite dall'app, sempre annullabili)
+- `app.js`: seduta, carichi, timer, progressi, pasti, backup
+- `data.js`: scheda ed esercizi · `studi.js`: enciclopedia con fonti · `foods_base.js`: alimenti comuni
+- `music.json`, `scripts/`, `.github/`: musica aggiornata in automatico e strumento per i dati dei video
 
-Tutti i dati restano nel browser del telefono (localStorage).
+Dati e chiavi stanno sul telefono; copia automatica nel repository privato GymCoach-dati. Solo modelli AI gratuiti.

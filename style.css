@@ -19,7 +19,7 @@ button{font:inherit;color:inherit}
 /* workout */
 #workout{flex:1;display:flex;flex-direction:column;min-height:0}
 .wscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity}
-#workout>.cbar,#workout>.composer,#workout>.qpanel{flex:none}
+#workout>.cbar,#workout>.composer{flex:none}
 .player{flex:none;background:#000}
 .frame{height:28dvh;min-height:160px;position:relative;background:#000}
 .frame>div{position:absolute;inset:0;width:100%;height:100%}
@@ -122,7 +122,7 @@ a{color:var(--acc)}
 
 /* musica (funzione Duetto: due lettori, ognuno col suo volume) */
 .music{flex:none;background:var(--panel);border-bottom:1px solid var(--line);padding:5px 10px 6px}
-.m-row{display:flex;align-items:center;gap:10px}
+
 .m-screen{width:64px;height:36px;border-radius:8px;overflow:hidden;background:#000;flex:none;position:relative}
 .m-screen iframe,.m-screen>div{position:absolute;inset:0;width:100%;height:100%;border:0}
 .m-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:20px;pointer-events:none}
@@ -130,8 +130,7 @@ a{color:var(--acc)}
 .m-info b,.m-info span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m-info b{font-size:13.5px}
 .m-info span{font-size:12px;color:var(--mut)}
-.m-play{width:40px;height:34px;font-size:15px}
-.m-play.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+
 .m-vols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:4px}
 .m-vols label{display:flex;align-items:center;gap:6px;font-size:14px}
 .m-vols input{flex:1;min-width:0;accent-color:var(--acc)}
@@ -274,7 +273,7 @@ body.kbd .player.small .stage{--fh:max(12dvh,80px)}
 /* v34: messaggi del coach più strutturati */
 .msg .ih{font:800 19px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--ok);letter-spacing:.01em}
 .msg .iw{font:800 21px/1.15 "Barlow Condensed",sans-serif;color:#ff8a3d;margin-top:8px;text-transform:uppercase}
-.msg .iw2{font:700 13px/1.2 "Barlow Condensed",sans-serif;color:#ff8a3d;text-transform:uppercase;letter-spacing:.02em}
+
 .msg .is,.msg .mh1,.msg .mh2,.msg .mh3{font:800 15px/1.2 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:10px 0 4px;color:#fff}
 .msg .mh1{font-size:18px;color:var(--ok)} .msg .mh2{font-size:16px;color:var(--ok)}
 .msg .is.ok{color:var(--ok)} .msg .is.warn{color:#ff8a3d}
@@ -300,17 +299,6 @@ body.kbd .player.small .stage{--fh:max(12dvh,80px)}
 
 /* v35: inserimento rapido */
 .cbar .kbtn+.kbtn{margin-left:-2px}
-.qpanel{border-top:1px solid var(--line);background:var(--panel);padding:4px 0 6px}
-.qlab{font:700 12px Inter,sans-serif;color:var(--mut);padding:4px 12px 2px;text-transform:uppercase;letter-spacing:.03em}
-.qrow{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 4px;scrollbar-width:none}
-.qrow::-webkit-scrollbar{display:none}
-.qb{flex:none;appearance:none;min-width:46px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:600 15px Inter,sans-serif;cursor:pointer}
-.qb.hint{border-color:var(--acc);color:var(--acc)}
-.qb.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-.qfoot{display:flex;align-items:center;gap:10px;padding:4px 12px 0}
-.qfoot span{flex:1;font-size:13px}
-.qfoot .btn{padding:8px 14px}
-.qfoot .btn:disabled{opacity:.45}
 
 /* v36: banda per ridimensionare i video */
 .vresize{height:22px;display:grid;place-items:center;background:#000;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -485,7 +473,7 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .ovtab td.nm{font-weight:600;min-width:120px}
 .ovtab tr[data-ovid]{cursor:pointer}
 .ovtab .num{font-variant-numeric:tabular-nums}
-.vbar{display:flex;align-items:center;gap:6px;white-space:nowrap}
+
 .vb{position:relative;display:inline-block;height:9px;width:76px;background:var(--panel2);border-radius:3px}
 .vb i{position:absolute;top:0;bottom:0;border-radius:3px}
 .vb .z{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mut)}
@@ -531,12 +519,10 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .fdtop{display:flex;gap:10px;align-items:center;margin-bottom:8px}.fdtop .inp{flex:0 0 auto;width:auto}
 #fdMode{margin:4px 0 8px;flex-wrap:wrap}
 #fdText{width:100%;box-sizing:border-box;font-size:14px;resize:vertical}
-.fdm{border-bottom:1px solid var(--line);padding:8px 0;display:grid;gap:6px}
-.fdh{display:flex;gap:8px}.fdh select{flex:1}
-.fdm textarea{width:100%;box-sizing:border-box;font-size:13px;resize:vertical}
+
 .fdv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .fdv label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mut)}.fdv .inp{width:100%;box-sizing:border-box;padding:6px}
-.fdtot{margin:10px 0 2px}
+
 .chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13px}
 .btn.sm{padding:4px 10px;font-size:13px;min-height:0}
 .okmsg{color:var(--ok);font-weight:600}
@@ -551,7 +537,7 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .fal i{font-style:normal;color:#e0a526}
 .fnote{margin:6px 0 2px;color:var(--mut)}
 .fdnl{display:flex;flex-direction:column;gap:3px;margin:8px 0}.fdnl textarea{width:100%;box-sizing:border-box;font-size:13px}
-.fdtrial{border:1px dashed var(--line);border-radius:10px;padding:2px 10px;margin-bottom:8px;font-size:12.5px}.fdtrial.on{border-color:#e0a526;background:rgba(224,165,38,.07)}.fdtrial code{font-size:11.5px}
+
 /* v89 alimentazione: dashboard */
 .ftabs{margin-bottom:10px}
 .fdsum{font-size:13.5px;line-height:1.5;margin:8px 2px}
@@ -565,21 +551,9 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .fdet td{white-space:normal;background:var(--panel2)}
 /* v90 alimenti calcolati, schede, scanner */
 .fcbar{display:flex;align-items:center;gap:8px;margin:4px 0 8px}.fcbar select{flex:1}
-.fcchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
-.fcchips .chip{flex:0 0 auto;border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:6px 11px;font-size:12.5px;white-space:nowrap;color:var(--text)}
-.fcchips .chip.tpl{border-color:#e3c62b}
-.fcchips .chip .muted{font-size:11.5px}
+
 #fcText{width:100%;box-sizing:border-box;font-size:14px;resize:vertical}
-.fcmeal{font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#7fb0f0;margin:12px 0 2px}
-.fcr{border-bottom:1px solid var(--line);padding:8px 0;display:grid;gap:5px}
-.fcr.miss{border-left:3px solid #e0a526;padding-left:8px}
-.fcn{font-size:12px;color:var(--mut)}
-.fcr select{font-size:13.5px;padding:6px}
-.fcv{font-size:13.5px;font-variant-numeric:tabular-nums}
-.fcb,.fcact{display:flex;flex-wrap:wrap;gap:5px}
-.fcsrc,.fcnote{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--panel2);color:var(--mut)}
-.fcsrc.storico,.fcsrc.etichetta{color:var(--ok)} .fcsrc.base{color:#7fb0f0} .fcsrc.ai{color:#e0a526}
-.fcnote.warn{color:#e0a526}
+
 .fcform{border-color:#7fb0f0}
 .fdv.fd3{grid-template-columns:repeat(3,1fr)}
 .scanov{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -658,8 +632,7 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .chain .cc i{font-style:normal;font-size:9.5px;opacity:.65}
 .chain .ca{color:#5b6068;font-size:12px;padding:0 1px}
 /* 🍽 Pasti: tabelle del diario quasi a tutta larghezza */
-.mdlog .msg{max-width:100%}
-.mdlog .msg.ai{width:100%;box-sizing:border-box}
+
 .mdt{width:96%;margin:10px auto}
 .mdt h4{margin:6px 0;font-size:15px}
 .mtab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:auto}
@@ -668,12 +641,10 @@ body.tophid.chatfull .dock>.timer[hidden]+.exbar{padding-left:56px;padding-right
 .mtab td.q{white-space:normal}
 .mtab tr.tot td{font-weight:700}
 .mtab.sum td:first-child{width:28%}
-.mdin{position:sticky;bottom:0;background:var(--bg,#0b0c0e);padding:8px 0}
+
 .mtab tr.bad td{color:#F97316}
-.warnbox{border-color:#F97316}.warnbox h3{color:#F97316}.warnbox ul{margin:4px 0 0 18px;padding:0}
+
 .mdok{color:#22C55E;font-weight:600}.mdko{color:#EF4444;font-weight:600}.mdq{color:#F97316;font-weight:600}
-.mdnow .mdrow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
-.mdnow .mdrow.tot{border-bottom:0}
 
 /* v183: casella messaggi su più righe (Invio = a capo, ➤ = invia) */
 .composer textarea{resize:none;line-height:1.3;max-height:7.5em;overflow-y:auto;display:block}
