@@ -2,7 +2,7 @@
    fare = cosa fare · dati = cosa è stato misurato · limiti = cosa NON dimostra · regola = scelta pratica dell'app, non uno studio */
 const STUDI=[
 {id:"scelta",t:"Come scegliere il peso",k:"carico iniziale primo peso nuovo esercizio percentuale autoregolazione",
- fare:"Esercizio nuovo: scegli un peso che pensi di fare circa 3 volte più del massimo del range, fai la serie, poi correggi subito. Esercizio noto: parti dall'ultima seduta, non dalla percentuale.",
+ fare:"Esercizio nuovo: scegli un peso che pensi di fare circa 3 volte più del massimo del range, fai la serie, poi correggi subito. Esercizio noto: parti dalla migliore delle ultime 3 sedute, non dalla percentuale.",
  dati:["Meta-analisi su 18 studi: chi sceglie da solo il peso usa in media il 53% dell'1RM. Quasi tutti partono troppo leggeri.","Meta-analisi su persone allenate: regolare il peso seduta per seduta o usare percentuali fisse dà aumenti di forza simili."],
  limiti:"Il 53% è una media di chi si allena senza un obiettivo preciso di ripetizioni.",
  regola:"Su un esercizio nuovo l'app può farti salire fino al 30% tra la prima e la seconda serie, se la prima era troppo leggera.",
