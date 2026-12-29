@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "217";
+const APP_VERSION = "218";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -261,14 +261,15 @@ function plan(id,it,curSets){
   const [,n,lo,hi]=it, cur=okSets(curSets), L=[...(cur.length?[{date:Date.now(),sets:cur}]:[]),...perfsOf(id).map(x=>({date:x.date,sets:okSets(x.sets)})).filter(x=>x.sets.length)];
   if(!L.length) return null;
   const tk=!cur.length&&BAR_OK.has(id)&&st.cur&&item()&&item()[0]===id?(barMode(st.cur.exIdx)?st.cur.cw[st.cur.exIdx]:0):null;
-  /* base del consiglio: la migliore (1RM stimato) delle ultime 3 sedute; a pari merito la più recente */
-  const win=L.slice(0,3).filter(x=>L[0].date-x.date<=60*864e5).map(x=>({date:x.date,sets:tk==null?x.sets:x.sets.map(y=>toEq(y,tk))})), bE=x=>Math.max(...x.sets.map(y=>y.kg*(1+Math.min(20,y.reps+(y.rir||0))/30))), base=win.reduce((a,b)=>bE(b)>bE(a)*1.005?b:a);   // oltre 20 rip la stima gonfia: conto al massimo 20
+  /* forza di riferimento = metà tra la media e la migliore delle ultime 3 sedute (1RM stimato); il peso parte dalla migliore, a pari merito la più recente */
+  const bE=x=>Math.max(...x.sets.map(y=>y.kg*(1+Math.min(20,y.reps+(y.rir||0))/30))),   // oltre 20 rip la stima gonfia: conto al massimo 20
+    w3=L.slice(0,3).filter(x=>L[0].date-x.date<=60*864e5).map(x=>({date:x.date,sets:tk==null?x.sets:x.sets.map(y=>toEq(y,tk))})), win=w3.filter(x=>{ const q=bE(x)/bE(w3[0]); return q<1.35&&q>0.74; }), base=win.reduce((a,b)=>bE(b)>bE(a)*1.005?b:a);   // salti così grandi = altra macchina: non si mescolano
   const ws=base.sets, F=x=>x.reps+(x.rir||0), okR=ws.filter(x=>F(x)>=lo);
   let ref=okR.length?okR.reduce((a,b)=>b.kg>a.kg+0.01?b:a):ws.reduce((a,b)=>(e1(b)||0)>(e1(a)||0)?b:a);
   let at=ws.filter(x=>Math.abs(x.kg-ref.kg)<0.01); const low=at.reduce((a,b)=>b.reps<a.reps?b:a);
   let a=advise(it,ref); if(a.v==="up"&&advise(it,low).v!=="up") a={...advise(it,low),v:"all"};
   let u=a.u, pack=a.pack; const kg=p=>Math.max(0,(toKg(p,u)-(ref.cw||0))/(ref.rp||1)*(ref.gf||1)), R2=x=>Math.round(x*100)/100;
-  const e=e1(ref)||0, left=p=>kg(p)?Math.floor(30*(e/kg(p)-1)+1e-6):hi, T=trendOf(L);
+  const E3=win.map(bE), e=(mean(E3)+Math.max(...E3))/2, left=p=>kg(p)?Math.floor(30*(e/kg(p)-1)+1e-6):hi, T=trendOf(L);
   const gap=cur.length?0:Math.floor((Date.now()-L[0].date)/864e5); let p=a.p, mode=a.v;
   if(gap>21&&p){ const st0=loadStep(id,u,p), q=Math.floor(p*0.9/st0+1e-6)*st0; if(q>0&&kg(q)>=kg(p)*0.8) p=q; mode="rientro"; }
   /* limiti presi dai dati: al massimo un gradino sopra l'ultima seduta (con i pesi usati lì), e un peso su cui nelle ultime 3 sedute non sei mai arrivato al minimo si abbassa */
@@ -279,12 +280,15 @@ function plan(id,it,curSets){
   /* a parità di peso conta la seduta in cui hai fatto più ripetizioni */
   if(p){ const eq=win.map(x=>x.sets.filter(y=>Math.abs(y.kg/kg(p)-1)<0.01)).filter(x=>x.length); if(eq.length&&(mode==="ok"||mode==="more"||mode==="few")) at=eq.reduce((a,b)=>b[0].reps>a[0].reps?b:a); }
   const cima=win[0].sets.filter(x=>x.kg>=kg(p)*0.995).length>=n&&win[0].sets.every(x=>x.reps>=hi);
+  if(mode==="up"&&base!==win[0]&&p&&30*(e/kg(p)-1)<lo-0.5){ p=ref.pv!=null?ref.pv:valOf(ref); mode="more"; }   // la migliore dice di salire, l'insieme no
   const step=p?loadStep(id,u,p):0, up=R2(p+step), pct=p&&kg(p)?kg(up)/kg(p)-1:0;
   const need=p&&kg(p)?Math.ceil(30*((1+lo/30)*kg(up)/kg(p)-1)-1e-6):hi, upAt=Math.max(hi,need);   // ripetizioni che servono per restare nel range col peso nuovo
   /* obiettivo per ogni serie: la seconda segue il tuo calo abituale a parità di peso */
   const rt=L.slice(0,8).map(x=>x.sets).filter(x=>x.length>1&&Math.abs(x[0].kg-x[1].kg)<0.01).map(x=>x[1].reps/x[0].reps).sort((x,y)=>x-y), ratio=clamp(rt.length?rt[Math.floor(rt.length/2)]:0.9,0.7,1);
-  const g1 = Math.min(p&&mode!=="few"?capR(p):99, mode==="up"||mode==="down"||mode==="rientro"||mode==="torna" ? clamp(left(p),Math.min(lo,Math.max(1,left(p))),hi) : mode==="all" ? hi : Math.min(cima?upAt:hi,Math.max(at[0].reps+1,Math.min(left(p),at[0].reps+2))));
-  const goals=[g1]; for(let k=1;k<n;k++){ const pv=at[k]?at[k].reps:0; goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),mode==="ok"||mode==="more"||mode==="few"||mode==="all"?pv+(pv?1:0):0,Math.min(lo,g1)))); }
+  const lr=q=>kg(q)?Math.round(30*(e/kg(q)-1)):hi, bs=base.sets.reduce((a,b)=>(e1(b)||0)>(e1(a)||0)?b:a), ult=p?win[0].sets.filter(x=>Math.abs(x.kg/kg(p)-1)<0.01):[], piu=base===win[0]?1:0;   // mai meno di quanto fatto l'ultima volta con quel peso; se è stata la migliore, una in più
+  const g1 = Math.min(p&&mode!=="few"?capR(p):99, mode==="up"||mode==="down"||mode==="rientro"||mode==="torna" ? clamp(lr(p),Math.min(lo,Math.max(1,lr(p))),hi) : mode==="all" ? hi
+    : Math.max(ult.length?Math.min(cima?upAt:hi,ult[0].reps+piu):1, Math.min(cima?upAt:hi, at[0]?at[0].reps+2:99, lr(p)+((bs.rir||0)>=1?0:1))));
+  const goals=[g1]; for(let k=1;k<n;k++) goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1))));
   const W=weekSets(id), causes=T.k==="calo"||T.k==="stallo"?causesOf(id,it,T):[];
   const lt=x=>wTxt(x,u)+(isBar(ref)?" per lato (bilanciere)":pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
   let leva, perche;
@@ -303,7 +307,7 @@ function plan(id,it,curSets){
   if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
   const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rip`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rip in tutte le serie`;
   const k=R2(kg(p));
-  return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,base,
+  return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,base,win,E3,e,
     txt:`**${tgt}**${quando?` · ${quando}`:""}${avviso?`\n${avviso}`:""}`};
 }
 const nextTime = (it,sets) => okSets(sets).length?plan(it[0],it,sets):null;
@@ -1816,7 +1820,7 @@ $("#sheetClose").onclick=closeSheet;
 function openPlan(id){
   let pl=null; if(st.cur){ const k=curList().findIndex((x,i)=>x[0]===id&&okSets(setsOf(i)).length>=x[1]); if(k>=0) pl=plan(id,curList()[k],setsOf(k)); } pl=pl||plan(id,itOf(id)); if(!pl) return openStudi("scelta");
   const T=pl.T, N={calo:"📉 in calo",stallo:"➖ fermo",crescita:"📈 in crescita",stabile:"stabile",pochi:"poche sedute per giudicare"}, lk=(x,t)=>`<button type="button" class="vchip" data-studio="${x}">📚 ${t}</button>`;
-  openSheet(EX[id].n,`<h3 class="sec">Cosa fare</h3><p><b>${esc(pl.tgt)}</b></p><p>${esc(pl.perche)}</p><p class="muted">Calcolato sulla migliore delle ultime 3 sedute: <b>${dateTxt(pl.base.date)}</b>, ${pl.base.sets.map(y=>`${wTxt(y.pv!=null?y.pv:valOf(y),unitOf(y))}${isBar(y)?"/lato":""} × ${y.reps}`).join(" · ")}.</p>${pl.quando?`<p>Aumenta il peso: <b>${esc(pl.quando)}</b> (+${Math.round(pl.pct*100)}%).</p>`:""}
+  openSheet(EX[id].n,`<h3 class="sec">Cosa fare</h3><p><b>${esc(pl.tgt)}</b></p><p>${esc(pl.perche)}</p><p class="muted">Forza di riferimento: 1RM stimato <b>${kgTxt(Math.round(pl.e*10)/10)} kg</b>, a metà tra la media (${kgTxt(Math.round(mean(pl.E3)*10)/10)}) e la migliore (${kgTxt(Math.round(Math.max(...pl.E3)*10)/10)}) delle ultime ${pl.win.length===1?"sedute: ce n'è una sola":pl.win.length+" sedute"} (${pl.win.map((x,i)=>`${dateTxt(x.date)}: ${kgTxt(Math.round(pl.E3[i]*10)/10)}`).join(" · ")}).</p>${pl.quando?`<p>Aumenta il peso: <b>${esc(pl.quando)}</b> (+${Math.round(pl.pct*100)}%).</p>`:""}
   <h3 class="sec">Andamento: ${N[T.k]}${T.d!=null?` (${T.d>0?"+":""}${Math.round(T.d*100)}%)`:""}</h3>
   <table class="stt"><thead><tr><th>Data</th><th>Serie</th><th>1RM</th></tr></thead><tbody>${T.R.map(x=>`<tr><td>${dateTxt(x.date)}</td><td>${x.sets.map(y=>`${wTxt(y.pv!=null?y.pv:valOf(y),unitOf(y))}${isBar(y)?"/lato 🏋":""} × ${y.reps}`).join("<br>")}</td><td>${kgTxt(Math.round(x.e*10)/10)}</td></tr>`).join("")}</tbody></table>
   ${pl.avviso?`<p>${esc(pl.avviso)}</p>`:""}${pl.causes.length?`<p><b>Possibili cause, dai tuoi dati:</b></p><ul>${pl.causes.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:""}
