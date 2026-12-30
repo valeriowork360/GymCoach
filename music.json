@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T17:47:13+00:00",
+ "updated": "2026-12-30T23:46:50+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -2781,6 +2781,12 @@
    "id": "UCPjNBjflYl0-HQtUvOx0Ibw",
    "videos": [
     {
+     "id": "HXrD7kddf9A",
+     "title": "The 4 Best AI Startup Ideas to Make $2,740/day in 2027",
+     "dur": 3372,
+     "date": "2026-12-30T23:00:21+00:00"
+    },
+    {
      "id": "ITJs0RaRNEc",
      "title": "AI Agents for Marketing FULL COURSE (2027)",
      "dur": 4612,
@@ -2845,12 +2851,6 @@
      "title": "How to go viral (without getting lucky)",
      "dur": 2899,
      "date": "2026-12-07T17:00:03+00:00"
-    },
-    {
-     "id": "fEq_UxAnMVg",
-     "title": "Voice AI is getting too good",
-     "dur": 2794,
-     "date": "2026-12-03T16:00:03+00:00"
     }
    ]
   },
