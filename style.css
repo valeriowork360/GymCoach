@@ -697,3 +697,6 @@ body.tophid .player.collapsed{min-height:48px}
 .fdnav b{font:700 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
 .fdnav button{appearance:none;width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:600 24px/1 Inter,sans-serif;cursor:pointer}
 .fdnav button:disabled{opacity:.3;cursor:default}
+.legend .lgv{display:inline-flex;align-items:center;gap:5px}
+.legend .lgv i{width:92px;height:14px;margin:0;border-radius:4px;text-align:center;line-height:14px}
+.legend .lgv em{font:700 10px/14px Inter,sans-serif;color:#062b0a}
