@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "225";
+const APP_VERSION = "226";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2652,21 +2652,21 @@ async function drawFood(force){
   const N=v=>v===""||v==null?null:+String(v).replace(",",".");
   const all=f.giorni.map(r=>({g:+r.giorno,d:r.data,t:Date.parse(r.data+"T12:00:00+07:00"),k:N(r.kcal),p:N(r.proteine_g),c:N(r.carboidrati_g),f:N(r.grassi_g),ok:r.giorno_completo!=="no",tg:r.target,kmin:N(r.kcal_min),kmax:N(r.kcal_max),pmin:N(r.proteine_min_g),pmax:N(r.proteine_max_g),cmin:N(r.carboidrati_min_g),cmax:N(r.carboidrati_max_g),fmin:N(r.grassi_min_g),fmax:N(r.grassi_max_g),sk:r.stato_kcal||"",sp:r.stato_proteine||"",sc:r.stato_carboidrati||"",sf:r.stato_grassi||"",nota:r.nota||""})).filter(x=>!isNaN(x.t)).sort((a,b)=>a.t-b.t);
   const rng=st.ui.foodRange??30, met=st.ui.foodMetric||"k";
-  const days=rng?all.slice(-rng):all, comp=days.filter(x=>x.ok);
+  const days=fdFinestra(all,rng,"food"), comp=days.filter(x=>x.ok);
   const avg=a=>a.length?Math.round(a.reduce((s,v)=>s+v,0)/a.length):null;
-  const MT={k:{n:"Calorie",u:"kcal",v:"k",lo:"kmin",hi:"kmax",s:"sk"},p:{n:"Proteine",u:"g",v:"p",lo:"pmin",hi:"pmax",s:"sp"},c:{n:"Carboidrati",u:"g",v:"c",lo:"cmin",hi:"cmax",s:"sc"},f:{n:"Grassi",u:"g",v:"f",lo:"fmin",hi:"fmax",s:"sf"}}[met]||{n:"Calorie",u:"kcal",v:"k",lo:"kmin",hi:"kmax",s:"sk"};
-  const stOf=x=>{ if(x[MT.s]) return x[MT.s]; const v=x[MT.v], l=x[MT.lo], u=x[MT.hi]; return v==null||l==null?"":v<l?"sotto":v>u?"sopra":"centrato"; };
+  const MM={k:{n:"Calorie",v:"k",lo:"kmin",hi:"kmax"},p:{n:"Proteine",v:"p",lo:"pmin",hi:"pmax"},c:{n:"Carboidrati",v:"c",lo:"cmin",hi:"cmax"},f:{n:"Grassi",v:"f",lo:"fmin",hi:"fmax"}}, MT=MM[met]||MM.k;
+  const pctDi=(x,m)=>fdPct(x[m.v],fdTargetOf(x[m.lo],x[m.hi])), stOf=x=>pctStato(pctDi(x,MT));
   const inT=comp.filter(x=>stOf(x)==="centrato").length;
   const pc=n=>comp.length?Math.round(100*n/comp.length)+"%":"—";
   const last=all[all.length-1];
-  let h=`<div class="seg"><button type="button" data-fr="7" class="${rng===7?"on":""}">7 giorni</button><button type="button" data-fr="14" class="${rng===14?"on":""}">14 giorni</button><button type="button" data-fr="30" class="${rng===30?"on":""}">30 giorni</button><button type="button" data-fr="0" class="${!rng?"on":""}">Tutto</button></div>
+  let h=`<div class="seg"><button type="button" data-fr="7" class="${rng===7?"on":""}">7 giorni</button><button type="button" data-fr="14" class="${rng===14?"on":""}">14 giorni</button><button type="button" data-fr="30" class="${rng===30?"on":""}">30 giorni</button><button type="button" data-fr="0" class="${!rng?"on":""}">Tutto</button></div>${fdNavHtml(all,days,rng,"food")}
     <div class="seg"><button type="button" data-fm="k" class="${met==="k"?"on":""}">Calorie</button><button type="button" data-fm="p" class="${met==="p"?"on":""}">Proteine</button><button type="button" data-fm="c" class="${met==="c"?"on":""}">Carbo</button><button type="button" data-fm="f" class="${met==="f"?"on":""}">Grassi</button></div>
     <div class="tiles" style="margin-top:8px"><div class="tile"><b>${avg(comp.map(x=>x.k).filter(v=>v!=null))??"—"}</b><span>kcal medie</span></div><div class="tile"><b>${avg(comp.map(x=>x.p).filter(v=>v!=null))??"—"} g</b><span>proteine medie</span></div><div class="tile"><b>${pc(inT)}</b><span>giorni centrati (${MT.n.toLowerCase()})</span></div></div>
-    <p class="muted" style="margin:6px 2px 0">Dal ${dateTxt(days[0].t)} al ${dateTxt(last.t)} · ${days.length} giorni${days.length-comp.length?` (${days.length-comp.length} registrati solo in parte: in grigio, esclusi dalle medie)`:""} · fascia = target del periodo</p>`;
+    <p class="muted" style="margin:6px 2px 0">${rng?"":`Dal ${dateTxt(days[0].t)} al ${dateTxt(last.t)} · `}${days.length} giorni${days.length-comp.length?` (${days.length-comp.length} registrati solo in parte: in grigio, esclusi dalle medie)`:""} · fascia verde = 95–110% del target</p>`;
   // grafico: una serie + fascia del target
-  const val=x=>x[MT.v], lo=x=>x[MT.lo], hi=x=>x[MT.hi];
+  const bn=x=>fdBand(fdTargetOf(x[MT.lo],x[MT.hi])), val=x=>x[MT.v], lo=x=>(bn(x)||{}).lo, hi=x=>(bn(x)||{}).hi;
   const pts=days.filter(x=>val(x)!=null);
-  const W=340,H=180,L=38,R=10,T=10,B2=24, t0=days[0].t, t1=last.t>t0?days[days.length-1].t:t0+864e5;
+  const W=340,H=180,L=38,R=10,T=10,B2=24, t0=days[0].t;
   const vs=[...pts.map(val),...days.map(lo).filter(v=>v!=null),...days.map(hi).filter(v=>v!=null)];
   const stp=met==="k"?1000:met==="f"?25:50; let vmin=0, vmax=Math.ceil(Math.max(...vs)*1.04/stp)*stp; if(vmax/stp<3&&met==="k") vmax=Math.max(vmax,3000);
   const nD=Math.round((days[days.length-1].t-t0)/864e5)+1, slotD=(W-L-R)/nD, X=t=>L+slotD*((t-t0)/864e5+.5), Y=v=>T+(H-T-B2)*(1-(v-vmin)/(vmax-vmin));
@@ -2675,10 +2675,10 @@ async function drawFood(force){
   const band=days.filter(x=>lo(x)!=null&&hi(x)!=null);
   if(band.length){ const step=864e5/2; const top=band.map(x=>`${X(x.t-step).toFixed(1)},${Y(hi(x)).toFixed(1)} ${X(x.t+step).toFixed(1)},${Y(hi(x)).toFixed(1)}`).join(" "), bot=band.slice().reverse().map(x=>`${X(x.t+step).toFixed(1)},${Y(lo(x)).toFixed(1)} ${X(x.t-step).toFixed(1)},${Y(lo(x)).toFixed(1)}`).join(" ");
     svg+=`<polygon points="${top} ${bot}" fill="#199e70" fill-opacity=".10" stroke="none"/>`; }
-  [t0,t0+Math.round((nD-1)/2)*864e5,days[days.length-1].t].forEach(t=>svg+=`<text x="${X(t)}" y="${H-7}" class="ax" text-anchor="middle">${dateTxt(t)}</text>`);
+  [t0,t0+Math.round((nD-1)/2)*864e5,days[days.length-1].t].forEach(t=>svg+=`<text x="${Math.min(X(t),W-15)}" y="${H-7}" class="ax" text-anchor="middle">${dateTxt(t)}</text>`);
   // colonne: una barra per giorno dalla base del grafico; giorni parziali solo contorno
   const slot=slotD, bw=Math.max(2,Math.min(22,slot*0.7)), base=Y(vmin);
-  const tcol=x=>{ if(!x.ok) return "#6b727c"; return pctCol(fdPct(val(x),fdTargetOf(lo(x),hi(x)))); };
+  const tcol=x=>{ if(!x.ok) return "#6b727c"; return pctCol(pctDi(x,MT)); };
   const ymd2=t=>{ const d=new Date(t); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }, trainD=new Set(allSessions().map(h=>ymd2(h.start)));
   pts.forEach((x,k)=>{ const cx=X(x.t), y=Y(val(x)), r=Math.min(4,bw/2);
     svg+=`<path d="M${(cx-bw/2).toFixed(1)},${base.toFixed(1)} V${(y+r).toFixed(1)} Q${(cx-bw/2).toFixed(1)},${y.toFixed(1)} ${(cx-bw/2+r).toFixed(1)},${y.toFixed(1)} H${(cx+bw/2-r).toFixed(1)} Q${(cx+bw/2).toFixed(1)},${y.toFixed(1)} ${(cx+bw/2).toFixed(1)},${(y+r).toFixed(1)} V${base.toFixed(1)} Z" fill="${tcol(x)}"/>`;
@@ -2689,15 +2689,16 @@ async function drawFood(force){
   // elenco dei giorni con i pasti
   const meals=g=>f.pasti.filter(m=>+m.giorno===g);
   const foods=(g,pasto)=>(f.alimenti||[]).filter(a=>+a.giorno===g&&a.pasto===pasto);
-  const stTxt=x=>[["kcal",x.sk],["P",x.sp],["C",x.sc],["G",x.sf]].filter(z=>z[1]).map(([l,z])=>`<span class="fst ${/sotto/.test(z)?"lo":/sopra/.test(z)?"hi":"ok"}">${l} ${esc(z)}</span>`).join(" ");
+  const stTxt=x=>[["kcal","k"],["P","p"],["C","c"],["G","f"]].map(([l,m])=>[l,pctDi(x,MM[m])]).filter(z=>z[1]!=null).map(([l,q])=>`<span class="fst"><i style="background:${pctCol(q)}"></i>${l} ${Math.round(q*100)}%</span>`).join(" ");
   h+=`<details class="tbl"><summary>Giorni e pasti (${days.length})</summary>${days.slice().reverse().map(x=>`<details class="fday"><summary><b>${dateTxt(x.t)}</b> · ${x.k!=null?Math.round(x.k):"?"} kcal · P ${x.p??"?"} g${x.c!=null?` · C ${Math.round(x.c)} g · G ${Math.round(x.f)} g`:""}${x.ok?"":` <span class="xs">· parziale</span>`}</summary>${stTxt(x)?`<div class="fsts">${stTxt(x)}</div>`:""}${meals(x.g).map(m=>{ const al=foods(x.g,m.pasto); return `<div class="fmeal"><b>${esc(m.pasto)}</b> <span class="muted">${m.kcal?Math.round(N(m.kcal))+" kcal":""}${m.proteine_g?" · P "+Math.round(N(m.proteine_g)):""}${m.carboidrati_g?" · C "+Math.round(N(m.carboidrati_g)):""}${m.grassi_g?" · G "+Math.round(N(m.grassi_g)):""}</span>${al.length?`<div class="fal">${al.map(a=>`<div>${a.fonte==="stimato"?"<i title='stimato'>~</i> ":a.fonte==="parziale"?"<i title='in parte stimato'>≈</i> ":""}${esc(a.alimento)}${a.quantita?` <span class="muted">${esc(a.quantita)}</span>`:""}<span class="muted"> · ${Math.round(N(a.kcal))} kcal · P ${N(a.proteine_g)??"?"}</span></div>`).join("")}</div>`:`<br>${esc(m.descrizione)}`}</div>`; }).join("")||`<p class="muted">Nessun pasto dettagliato.</p>`}${x.nota?`<div class="xs fnote">📝 ${esc(x.nota)}</div>`:""}<div class="xs">Target: ${esc(x.tg||"—")}${(f.alimenti||[]).some(a=>+a.giorno===x.g)?" · ~ = valore stimato":""}</div></details>`).join("")}</details>`;
   h+=`<p class="muted" style="margin:8px 0 0">Dati fino al ${new Date(last.t).toLocaleDateString("it-IT")} · <a href="#" id="fdReload">aggiorna</a></p>`;
   B.innerHTML=h;
-  B.querySelectorAll("[data-fr]").forEach(b=>b.onclick=()=>{ st.ui.foodRange=+b.dataset.fr; save(); drawFood(); });
+  B.querySelectorAll("[data-fr]").forEach(b=>b.onclick=()=>{ st.ui.foodRange=+b.dataset.fr; fdOff.food=0; save(); drawFood(); });
+  fdNavBind(B,"food",()=>drawFood());
   B.querySelectorAll("[data-fm]").forEach(b=>b.onclick=()=>{ st.ui.foodMetric=b.dataset.fm; save(); drawFood(); });
   $("#fdReload").onclick=e=>{ e.preventDefault(); B.innerHTML=`<p class="muted">Aggiorno…</p>`; drawFood(true); };
   B.querySelectorAll("[data-fd]").forEach(c=>c.onclick=()=>{ const x=pts[+c.dataset.fd], tip=$("#fdTip");
-    tip.innerHTML=`<b>${new Date(x.t).toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit"})}</b>${x.ok?"":" · parziale"}<br>${x.k??"?"} kcal · P ${x.p??"?"} g${x.c!=null?`<br>C ${Math.round(x.c)} g · G ${Math.round(x.f)} g`:""}<br><span class="muted">${MT.n}: ${esc(stOf(x)||"—")} · target ${esc(x.tg||"")}</span>`;
+    tip.innerHTML=`<b>${new Date(x.t).toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit"})}</b>${x.ok?"":" · parziale"}<br>${x.k??"?"} kcal · P ${x.p??"?"} g${x.c!=null?`<br>C ${Math.round(x.c)} g · G ${Math.round(x.f)} g`:""}<br><span class="muted">${MT.n}: ${pctDi(x,MT)!=null?Math.round(pctDi(x,MT)*100)+"% · ":""}${esc(stOf(x)||"—")} · target ${esc(x.tg||"")}</span>`;
     tip.hidden=false; const r=B.querySelector(".chartwrap").getBoundingClientRect(), cr=c.getBoundingClientRect();
     tip.style.left=Math.min(r.width-170,Math.max(0,cr.left-r.left-80))+"px"; tip.style.top=Math.max(0,cr.top-r.top-86)+"px"; });
   B.querySelector(".chartwrap").addEventListener("click",ev=>{ if(!ev.target.classList.contains("hit")) $("#fdTip").hidden=true; });
@@ -2949,8 +2950,8 @@ const toCSV=(head,rows,eol="\n")=>[head.join(","),...rows.map(r=>head.map(k=>csv
 const FD_LO=0.925, FD_HI=1.05;
 function fdTargetCols(t){ const r=v=>Math.round(v*10)/10;
   return {target:`${String(t.k).replace(/\B(?=(\d{3})+(?!\d))/g,".")} kcal · ${t.p} g`,kcal_min:r(t.k*FD_LO),kcal_max:r(t.k*FD_HI),proteine_min_g:r(t.p*FD_LO),proteine_max_g:r(t.p*FD_HI),carboidrati_min_g:r(t.c*FD_LO),carboidrati_max_g:r(t.c*FD_HI),grassi_min_g:r(t.g*FD_LO),grassi_max_g:r(t.g*FD_HI)}; }
-/* stato rispetto al target, con le soglie del README: <85% molto sotto, <92,5% appena sotto, ≤105% centrato, ≤110% appena sopra */
-const fdState=(v,t)=>v==null||!t?"":v<t*0.85?"molto sotto":v<t*0.925?"appena sotto":v<=t*1.05?"centrato":v<=t*1.10?"appena sopra":"molto sopra";
+/* stato salvato nel diario: stesse soglie dei colori (PCT_SCALE) */
+const fdState=(v,t)=>v==null||!t?"":pctStato(v/t);
 let fdFlushing=null;
 async function flushFoodQ(){
   if(fdFlushing) return fdFlushing;
@@ -3065,7 +3066,7 @@ function mdReorder(d){ mdFillTimes(d.meals); d.meals.sort((a,b)=>a.t-b.t); let k
 const mdSum=(list,k)=>list.reduce((a,x)=>a+(x[k]||0),0);
 const mdTot=m=>({kcal:mdSum(m.foods,"kcal"),p:mdSum(m.foods,"p"),c:mdSum(m.foods,"c"),g:mdSum(m.foods,"g")});
 const mdF=(v,d=1)=>{ if(v==null) return ""; const x=Math.round(v*10**d)/10**d, s=Math.abs(x).toFixed(x%1?d:0).split("."); return (x<0?"−":"")+s[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+(s[1]?","+s[1]:""); };
-const MD_COL=r=>r<0.85?"#60A5FA":r<0.925?"#FFFF00":r<=1.05?"#22C55E":r<=1.10?"#F97316":r<=1.15?"#EF4444":"#FF00FF";
+const MD_COL=r=>({"molto sotto":"#60A5FA","appena sotto":"#FFFF00",centrato:"#22C55E",sopra:"#EF4444"})[pctStato(r)]||"#FF00FF";
 const MD_ALC=/birra|vino|tequila|cocktail|gin\b|rum\b|vodka|whisk|spritz|liquore|sak[eè]/i;
 /* controllo: kcal coerenti con i macro (4·P + 4·C + 9·F), salvo alcolici */
 const mdBad=f=>{ if(f.kcal==null||MD_ALC.test(f.nome)) return false; const m=4*(f.p||0)+4*(f.c||0)+9*(f.g||0); return Math.abs(f.kcal-m)>Math.max(25,0.2*f.kcal); };
@@ -3081,7 +3082,7 @@ function mdSummary(date){ const d=mdDay(date), T=mdTarget(), meals=mdFillTimes([
   return `<div class="mdt"><h4>Riepilogo giornaliero — G${dayNo(date)}${d.closed?"":" · aperto"}</h4><table class="mtab sum"><tr><th>Pasto</th><th>kcal</th><th>P</th><th>C</th><th>F</th></tr>
     ${meals.map(m=>{ const t=mdTot(m), n=mdName(m.pasto); return `<tr><td>${esc(/^colazione$/i.test(n)?"Colaz.":n)}</td><td>${mdF(t.kcal,0)}</td><td>${mdF(t.p)}</td><td>${mdF(t.c)}</td><td>${mdF(t.g)}</td></tr>`; }).join("")}
     <tr>${cell("Assunti","#60A5FA",1)}${cell(mdF(A.kcal,0),"#60A5FA",1)}${["p","c","g"].map(k=>cell(mdF(A[k]),MD_COL(r(k)),1)).join("")}</tr>
-    <tr><td>% assunti</td>${cell(mdF(100*r("kcal"))+"%",r("kcal")<0.85?"#2DD4BF":MD_COL(r("kcal")))}${["p","c","g"].map(k=>cell(mdF(100*r(k))+"%",MD_COL(r(k)))).join("")}</tr>
+    <tr><td>% assunti</td>${cell(mdF(100*r("kcal"))+"%",MD_COL(r("kcal")))}${["p","c","g"].map(k=>cell(mdF(100*r(k))+"%",MD_COL(r(k)))).join("")}</tr>
     <tr><td>Target</td><td>${mdF(tk.kcal,0)}</td><td>${mdF(tk.p,0)}</td><td>${mdF(tk.c,0)}</td><td>${mdF(tk.g,0)}</td></tr>
     <tr>${cell("Mancanti","#E89AAE",1)}${K.map(miss).join("")}</tr>
     <tr><td>g/kg</td><td>—</td>${["p","c","g"].map(k=>cell((Math.round(A[k]/MD_KG*100)/100).toLocaleString("it-IT",{minimumFractionDigits:2}),MD_COL(r(k)))).join("")}</tr></table></div>`; }
@@ -3424,13 +3425,21 @@ async function openNotes(date){
 
 
 /* ---------------- 🍽 Alimentazione: dashboard (come il report del diario) + inserimento ---------------- */
-/* scala colori sul % del target: blu <85, giallo 85–92,5, verde 92,5–105, arancione 105–110, rosso 110–115, fucsia >115 */
-const PCT_SCALE=[[0.85,"#3987e5","<85%"],[0.925,"#e3c62b","85–92,5%"],[1.05,"#199e70","92,5–105%"],[1.10,"#f0862a","105–110%"],[1.15,"#d0453b","110–115%"],[Infinity,"#d6339a",">115%"]];
-const pctCol=r=>r==null?"#6b727c":PCT_SCALE.find(([lim])=>r<lim)[1];
+/* scala unica sul % del target, usata da grafici, tabelle e stati: blu <85, giallo 85–95, verde 95–110, rosso 110–120, fucsia >120 */
+const PCT_SCALE=[[0.85,"#3987e5","<85%","molto sotto"],[0.95,"#e3c62b","85–95%","appena sotto"],[1.10,"#199e70","95–110%","centrato"],[1.20,"#d0453b","110–120%","sopra"],[Infinity,"#d6339a",">120%","molto sopra"]];
+const pctFascia=r=>PCT_SCALE.find(([lim])=>r<lim), pctCol=r=>r==null?"#6b727c":pctFascia(r)[1], pctStato=r=>r==null?"":pctFascia(r)[3];
 const pctLegend=()=>`<div class="legend">${PCT_SCALE.map(([,c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
-/* target del giorno: fisso (fascia 92,5–105%) oppure a intervallo (G1–G58); % rispetto al target, con i bordi dell'intervallo = 92,5% e 105% */
-function fdTargetOf(lo,hi){ if(lo==null||hi==null) return null; return Math.abs(hi/lo-1.05/0.925)<0.002?{t:lo/0.925}:{lo,hi}; }
-function fdPct(v,T){ if(v==null||!T) return null; if(T.t) return v/T.t; if(v<T.lo) return 0.925*v/T.lo; if(v>T.hi) return 1.05*v/T.hi; return 1; }
+/* target del giorno: fisso (nel diario min e max sono 92,5% e 105%: servono solo a ricavarlo) oppure a intervallo (G1–G58): lì il 100% è il centro e dentro l'intervallo è sempre verde */
+function fdTargetOf(lo,hi){ if(lo==null||hi==null) return null; return Math.abs(hi/lo-FD_HI/FD_LO)<0.002?{t:lo/FD_LO}:{lo,hi}; }
+function fdPct(v,T){ if(v==null||!T) return null; if(T.t) return v/T.t; const r=v/((T.lo+T.hi)/2); return v>=T.lo&&v<=T.hi?Math.min(Math.max(r,0.95),1.0999):r; }
+/* fascia verde disegnata nei grafici */
+const fdBand=T=>{ if(!T) return null; const m=T.t||(T.lo+T.hi)/2; return {lo:Math.min(m*0.95,T.lo??Infinity),hi:Math.max(m*1.10,T.hi??0)}; };
+/* periodi da 7, 14 o 30 giorni: ‹ torna indietro di un periodo intero, › torna avanti; "off" = quanti periodi indietro */
+const fdOff={food:0,dash:0};
+function fdFinestra(all,rng,chi){ if(!rng){ fdOff[chi]=0; return all; } const max=Math.max(0,Math.ceil(all.length/rng)-1), o=fdOff[chi]=Math.min(Math.max(0,fdOff[chi]),max), b=all.length-o*rng; return all.slice(Math.max(0,b-rng),b); }
+function fdNavHtml(all,days,rng,chi){ if(!rng) return ""; const o=fdOff[chi], anno=new Date(days[0].t).getFullYear()!==new Date(all[all.length-1].t).getFullYear();
+  return `<div class="fdnav"><button type="button" data-fo="1" aria-label="Periodo precedente"${days[0]===all[0]?" disabled":""}>‹</button><b>${dateTxt(days[0].t)} – ${dateTxt(days[days.length-1].t)}${anno?" "+new Date(days[days.length-1].t).getFullYear():""}</b><button type="button" data-fo="-1" aria-label="Periodo successivo"${o?"":" disabled"}>›</button></div>`; }
+const fdNavBind=(B,chi,draw)=>B.querySelectorAll("[data-fo]").forEach(b=>b.onclick=()=>{ fdOff[chi]+=+b.dataset.fo; draw(); });
 const fdTT=T=>!T?"—":T.t?fmtIt(T.t):`${fmtIt(T.lo)}–${fmtIt(T.hi)}`;
 const fmtIt=(v,d=0)=>v==null?"—":(Math.round(v*10**d)/10**d).toLocaleString("it-IT",{maximumFractionDigits:d});
 function foodDays(f){
@@ -3453,11 +3462,11 @@ function foodBars(days,k,opt={}){
   const W=340,H=opt.h||170,L=36,R=6,T=8,B=22, n=days.length; if(!n) return "";
   const val=x=>k==="meal"?opt.val(x):x[k];
   const vs=days.map(val).filter(v=>v!=null), bands=k==="meal"?[]:days.map(x=>x.T[k]).filter(Boolean);
-  const top0=opt.top||Math.max(...vs,...bands.map(T=>T.t?T.t*1.05:T.hi)), stp=(()=>{ const raw=top0*1.03/4, e=10**Math.floor(Math.log10(raw)), m=raw/e; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e; })(), top=Math.ceil(top0*1.03/stp)*stp;
+  const top0=opt.top||Math.max(...vs,...bands.map(T=>fdBand(T).hi)), stp=(()=>{ const raw=top0*1.03/4, e=10**Math.floor(Math.log10(raw)), m=raw/e; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e; })(), top=Math.ceil(top0*1.03/stp)*stp;
   const slot=(W-L-R)/n, bw=Math.max(1.5,Math.min(18,slot*0.72)), Y=v=>T+(H-T-B)*(1-v/top), X=i=>L+slot*(i+.5);
   let s=`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">`;
   for(let v=0;v<=top+1e-9;v+=stp) s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="grid"/><text x="${L-4}" y="${Y(v)+3}" class="ax" text-anchor="end">${v>=1000?fmtIt(v/1000,1)+"k":v}</text>`;
-  if(k!=="meal") days.forEach((x,i)=>{ const Tt=x.T[k]; if(!Tt) return; const lo=Tt.t?Tt.t*0.925:Tt.lo, hi=Tt.t?Tt.t*1.05:Tt.hi; s+=`<rect x="${(L+slot*i).toFixed(1)}" y="${Y(hi).toFixed(1)}" width="${(slot+0.3).toFixed(1)}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="#9aa6b2" fill-opacity=".16"/>`; });
+  if(k!=="meal") days.forEach((x,i)=>{ const Tt=x.T[k]; if(!Tt) return; const {lo,hi}=fdBand(Tt); s+=`<rect x="${(L+slot*i).toFixed(1)}" y="${Y(hi).toFixed(1)}" width="${(slot+0.3).toFixed(1)}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="#9aa6b2" fill-opacity=".16"/>`; });
   if(k!=="meal") days.forEach((x,i)=>{ if(i&&x.tg!==days[i-1].tg) s+=`<line x1="${(L+slot*i).toFixed(1)}" x2="${(L+slot*i).toFixed(1)}" y1="${T}" y2="${H-B}" stroke="#9aa6b2" stroke-dasharray="3 3" stroke-width="1"/>`; });
   if(opt.avg!=null) s+=`<line x1="${L}" x2="${W-R}" y1="${Y(opt.avg)}" y2="${Y(opt.avg)}" stroke="#e8edf2" stroke-dasharray="4 3" stroke-width="1.2"/>`;
   const every=Math.max(1,Math.ceil(n/6));
@@ -3477,7 +3486,7 @@ async function openFoodDash(force){
   if(!st.settings.ghToken){ $("#fdash").innerHTML=`<p class="muted">Collega il backup GitHub in ⚙ Impostazioni: i dati sono nella cartella <b>alimentazione/</b> del tuo repository.</p>`; return; }
   const f=await loadFood(force); const B=$("#fdash"); if(!B) return;
   if(!f||!f.giorni||!f.giorni.length){ B.innerHTML=`<p class="muted">${f&&f.err?"Non riesco a leggere i dati ("+esc(f.err)+").":"Nessun dato di alimentazione."}</p>`; return; }
-  const all=foodDays(f), per=foodPeriods(all), rng=st.ui.fdRange??0, days=rng?all.slice(-rng):all;
+  const all=foodDays(f), per=foodPeriods(all), rng=st.ui.fdRange??0, days=fdFinestra(all,rng,"dash");
   const first=all[0], last=all[all.length-1], A=foodAvg(all), lp=per[per.length-1], LA=foodAvg(lp.days);
   const pct=v=>v==null?"—":Math.round(v*100)+"%";
   const split=T=>{ const v=k=>T[k]?(T[k].t??(T[k].lo+T[k].hi)/2):null; const p=v("p"),c=v("c"),g=v("f"); if(p==null||c==null||g==null) return "—"; const kc=4*p+4*c+9*g; return `${Math.round(400*p/kc)} / ${Math.round(400*c/kc)} / ${Math.round(900*g/kc)}`; };
@@ -3491,12 +3500,12 @@ async function openFoodDash(force){
   const mealCat=p=>{ const l=String(p||"").toLowerCase(); return /^colaz/.test(l)?"col":/^pranzo/.test(l)?"pra":/^cena/.test(l)?"cen":"alt"; };
   const mealK={}; (f.pasti||[]).forEach(m=>{ const g=+m.giorno, v=+String(m.kcal||"").replace(",","."); if(!g||isNaN(v)) return; const o=(mealK[g] ||= {col:0,pra:0,cen:0,alt:0}); o[mealCat(m.pasto)]+=v; });
   const MC=[["col","Colazione","#3987e5"],["pra","Pranzo","#f0862a"],["cen","Cena","#199e70"],["alt","Spuntini, shake e altro","#b0569e"]];
-  let h=`<div class="seg"><button type="button" data-dr="7" class="${rng===7?"on":""}">7 g</button><button type="button" data-dr="14" class="${rng===14?"on":""}">14 g</button><button type="button" data-dr="30" class="${rng===30?"on":""}">30 g</button><button type="button" data-dr="0" class="${!rng?"on":""}">Tutto</button></div>
+  let h=`<div class="seg"><button type="button" data-dr="7" class="${rng===7?"on":""}">7 g</button><button type="button" data-dr="14" class="${rng===14?"on":""}">14 g</button><button type="button" data-dr="30" class="${rng===30?"on":""}">30 g</button><button type="button" data-dr="0" class="${!rng?"on":""}">Tutto</button></div>${fdNavHtml(all,days,rng,"dash")}
     <p class="fdsum">G${first.g}–G${last.g} · ${new Date(first.t).toLocaleDateString("it-IT",{day:"numeric",month:"long"})} – ${new Date(last.t).toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})}. In ${A.n} giorni la media è <b>${fmtIt(A.k)} kcal</b>, P ${fmtIt(A.p)} · C ${fmtIt(A.c)} · G ${fmtIt(A.f)} g. ${per.length>1?`Dal G${lp.a} (target ${fdTT(lp.T.k)} kcal · P ${fdTT(lp.T.p)} · C ${fdTT(lp.T.c)} · G ${fdTT(lp.T.f)}) la media è <b>${fmtIt(LA.k)} kcal</b>, P ${fmtIt(LA.p)} · C ${fmtIt(LA.c)} · G ${fmtIt(LA.f)} g.`:""}</p>
-    <div class="card"><h3>Calorie giorno per giorno</h3><p class="muted cap">Colonna colorata sul % del target del giorno · fascia grigia = 92,5–105% del target · tratteggio = cambio di target</p>${pctLegend()}${foodBars(days,"k",{lab:"Calorie"})}</div>
+    <div class="card"><h3>Calorie giorno per giorno</h3><p class="muted cap">Colonna colorata sul % del target del giorno · fascia grigia = 95–110% del target · tratteggio = cambio di target</p>${pctLegend()}${foodBars(days,"k",{lab:"Calorie"})}</div>
     <div class="card"><h3>Proteine, carboidrati e grassi giorno per giorno</h3>${pctLegend()}${M.slice(1).map(([k,n])=>`<h4 class="fdh4">${n}</h4>${foodBars(days,k,{lab:n,h:130})}`).join("")}</div>
     <div class="card"><h3>Target per periodo</h3><div class="ovt"><table class="ftab"><thead><tr><th>Periodo</th><th>kcal</th><th>P g</th><th>C g</th><th>G g</th><th>% P/C/G</th></tr></thead><tbody>${per.map(p=>`<tr><td>${p.lab}</td><td>${fdTT(p.T.k)}</td><td>${fdTT(p.T.p)}</td><td>${fdTT(p.T.c)}</td><td>${fdTT(p.T.f)}</td><td>${split(p.T)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="muted xs">Target a intervallo: dentro = 100%, i bordi valgono 92,5% e 105%. Target fissi: % del valore.</p></div>
+      <p class="muted xs">Target a intervallo: il 100% è il centro, dentro l'intervallo è sempre verde. Target fissi: % del valore.</p></div>
     <div class="card"><h3>Media giornaliera e ripartizione calorica</h3><div class="ovt"><table class="ftab"><thead><tr><th>Periodo</th><th>Giorni</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>% P</th><th>% C</th><th>% G</th></tr></thead><tbody>${sets.map(z=>{ const a=foodAvg(z.days); return `<tr class="${z.bold?"b":""}"><td>${z.lab}</td><td>${a.n}</td><td>${fmtIt(a.k)}</td><td>${fmtIt(a.p)}</td><td>${fmtIt(a.c)}</td><td>${fmtIt(a.f)}</td><td>${pct(a.pp)}</td><td>${pct(a.pc)}</td><td>${pct(a.pf)}</td></tr>`; }).join("")}</tbody></table></div>
       <p class="muted xs">Solo giorni completi. Percentuali sui grammi totali del periodo (P e C 4 kcal/g, G 9 kcal/g).</p></div>
     <div class="card"><h3>Valori più costanti</h3><p class="muted cap">Fascia ±6% che contiene più giorni: il valore "abituale" di ogni macro.</p><div class="ovt"><table class="ftab"><thead><tr><th>Periodo</th>${M.map(([,n])=>`<th>${n}</th>`).join("")}</tr></thead><tbody>${steadySets.map(z=>`<tr><td>${z.lab}</td>${M.map(([k])=>{ const q=foodSteady(z.days,k); return `<td>${q?`~${fmtIt(q.mean)} <span class="muted xs">(${fmtIt(q.lo)}–${fmtIt(q.hi)}) · ${q.n}/${q.of} gg</span>`:"—"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></div>
@@ -3506,7 +3515,8 @@ async function openFoodDash(force){
       return `<tr data-fg="${x.g}"><td>${x.g}</td><td>${dateTxt(x.t)}</td>${cell("k",0)}${cell("p",1)}${cell("c",1)}${cell("f",1)}<td class="xs">${esc(x.tg)}${x.nota?" 📝":""}</td></tr>`; }).join("")}</tbody></table></div></div>
     <p class="muted" style="margin:10px 2px">Dati fino al ${new Date(last.t).toLocaleDateString("it-IT")} · <a href="#" id="fdashReload">aggiorna</a></p>`;
   B.innerHTML=h; bindTips(B);
-  B.querySelectorAll("[data-dr]").forEach(b=>b.onclick=()=>{ st.ui.fdRange=+b.dataset.dr; save(); openFoodDash(); });
+  B.querySelectorAll("[data-dr]").forEach(b=>b.onclick=()=>{ st.ui.fdRange=+b.dataset.dr; fdOff.dash=0; save(); openFoodDash(); });
+  fdNavBind(B,"dash",()=>openFoodDash());
   $("#fdashReload").onclick=e=>{ e.preventDefault(); openFoodDash(true); };
   B.querySelectorAll("tr[data-fg]").forEach(r=>r.onclick=()=>{ const g=+r.dataset.fg, x=all.find(z=>z.g===g); const nx=r.nextElementSibling;
     if(nx&&nx.classList.contains("fdet")){ nx.remove(); return; }

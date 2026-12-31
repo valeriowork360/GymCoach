@@ -540,7 +540,7 @@ body.tophid.chatfull .exbar .x2 small{font-size:14px;margin-left:2px}
 /* v85 alimentazione: stato, alimenti, note */
 .fsts{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
 .fst{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--panel2)}
-.fst.ok{color:var(--ok)} .fst.lo{color:#e0a526} .fst.hi{color:#5a9cf0}
+.fst i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
 .fal{margin:3px 0 0 2px;font-size:12.5px;line-height:1.45}
 .fal i{font-style:normal;color:#e0a526}
 .fnote{margin:6px 0 2px;color:var(--mut)}
@@ -691,3 +691,9 @@ body:not(.mixon) .music:not(:has(#mPanel:not([hidden]))){display:none}
 body.tophid .player.collapsed{min-height:48px}
 .prec{margin-top:8px;line-height:1.55}
 .prec b{color:var(--mut);font-weight:600;margin-right:4px}
+
+/* periodo dell'alimentazione: ‹ 18/12 – 31/12 › */
+.fdnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.fdnav b{font:700 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.fdnav button{appearance:none;width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:600 24px/1 Inter,sans-serif;cursor:pointer}
+.fdnav button:disabled{opacity:.3;cursor:default}
