@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "224";
+const APP_VERSION = "225";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -170,18 +170,22 @@ function prevDrop(id){ for(let i=st.history.length-1;i>=0;i--){ const e=st.histo
    (drop set: prima parte; extra vere comprese; almeno 5 ripetizioni se ce ne sono) */
 function rmLine(s,id){ const v=e1(s); if(!v) return "";
   const num=x=>{ const k=Math.round(x*10)/10; return `<b>${kgTxt(k)} kg</b>${s.u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(x/LB))} lb)</span>`:""}`; };
-  const top=sets=>pickBest(sets.filter(x=>countsInStats(x)&&x.kg&&x.reps),x=>e1(x));
+  const top=sets=>pickBest(sets.filter(x=>countsInStats(x)&&attS(x)===attS(s)&&x.kg&&x.reps),x=>e1(x));
   /* stessa "migliore" mostrata nella scheda dell'esercizio; vale "oggi" se una serie di adesso la supera */
-  const bp=bestPerf(id); let last=null, best=bp?{v:bp.e,date:bp.date}:null;
+  const bp=bestPerf(id,attS(s)); let last=null, best=bp?{v:bp.e,date:bp.date}:null;
   for(let i=st.history.length-1;i>=0&&!last;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id), b=e&&top(e.sets); if(b) last={v:b.v,date:h.start}; }
   if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id){ const b=top(setsOf(k)); if(b&&(!best||b.v>best.v+1e-9)) best={v:b.v,date:null}; } });
-  return `<div style="margin-top:4px">1RM questa serie: ${num(v)}${isBar(s)?` <span class="muted">(equivalente a manubrio)</span>`:""}<br>Scorsa volta${last?` (${dateTxt(last.date)}): ${num(last.v)}`:": —"}${best?`<br>Migliore (${best.date?dateTxt(best.date):"oggi"}): ${num(best.v)}`:""}</div>`; }
+  return `<div style="margin-top:4px">1RM questa serie: ${num(v)}${isBar(s)?` <span class="muted">(equivalente a manubrio)</span>`:""}<br>Scorsa volta${s.att?` con ${esc(s.att)}`:""}${last?` (${dateTxt(last.date)}): ${num(last.v)}`:": —"}${best?`<br>Migliore (${best.date?dateTxt(best.date):"oggi"}): ${num(best.v)}`:""}</div>`; }
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
-function setTxt0(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
+/* maniglia/attacco usato in una serie quando non è quello solito dell'esercizio ("barra dritta" sul pushdown alla corda).
+   È un'impostazione della serie, non un altro esercizio; con un attacco diverso i kg non si confrontano, quindi consigli e record restano separati */
+const attOf=k=>((st.cur&&st.cur.att)||{})[k]||"", attS=x=>x&&x.att||"", ATT_SOLITO={rope_pd:/cord|rope|fune/,cs_row:/larg|wide/};
+const attNorm=(id,v)=>{ const t=String(v||"").trim().toLowerCase().replace(/^(?:con|col|la|il|lo|una?)\s+/,"").slice(0,40); return !t||/^(?:normale|solit[oa]|standard|quell[oa] solit[oa])$/.test(t)||(ATT_SOLITO[id]&&ATT_SOLITO[id].test(t))?"":t; };
+function setTxt0(s){ const a=s.att?" · "+s.att:""; if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})${a}`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})${a}`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
 function setLine(s){ return s.sec!=null ? `${s.sec} s ✓` : `${setTxt(s)}${s.tipo&&!s.drop?` · ${s.tipo}`:s.extra?" · extra":""}${s.m?` · ${s.m}`:""}${s.note?` · ${s.note}`:""}`; }
 function perfTxt(sets){ const ws=sets.filter(s=>!s.extra); if(ws.length && ws[0].sec!=null) return `${ws.length} giri da ${ws[0].sec} s`; return ws.map(setTxt).join(" · "); }
-function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw,gf,drop,tipo,note,rt,rr,m,pr}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{}),...(gf&&gf!==1?{gf}:{})}:{}),...(drop&&drop.length?{drop}:{}),...(tipo?{tipo}:{}),...(note?{note}:{}),...(rt?{rt}:{}),...(rr?{rr}:{}),...(m?{m}:{}),...(pr&&pr.length?{pr}:{}),...(extra?{extra:true}:{})}; }
+function cleanSet({kg,reps,rir,extra,sec,u,v,rp,pv,cw,gf,drop,tipo,note,rt,rr,m,pr,att}){ return sec!=null ? {sec,...(extra?{extra:true}:{})} : {kg,reps,rir,...(u==="lb"?{u,v}:{}),...(pv!=null?{pv,...(rp>1?{rp}:{}),...(cw?{cw}:{}),...(gf&&gf!==1?{gf}:{})}:{}),...(drop&&drop.length?{drop}:{}),...(tipo?{tipo}:{}),...(note?{note}:{}),...(rt?{rt}:{}),...(rr?{rr}:{}),...(m?{m}:{}),...(att?{att}:{}),...(pr&&pr.length?{pr}:{}),...(extra?{extra:true}:{})}; }
 const isTimeIt = it => !!(it && EX[it[0]].kind==="time");
 const rirTxt = r => r==null ? "?" : r%1 ? `${Math.floor(r)}–${Math.ceil(r)}` : String(r);
 /* serie che contano nei grafici: allenanti + extra vere (non riscaldamento, avvicinamento o prove) */
@@ -231,15 +235,15 @@ function coachSet(it,set){ const a=advise(it,set); if(a.v==="up"&&(set.rir||0)<1
 /* consiglio per la prossima seduta (double progression), nell'unità dell'ultima serie */
 /* sedute passate di un esercizio (più recente prima), solo serie allenanti con carico */
 /* un drop set vale per il suo primo scalino: una serie vera, a cedimento (nelle serie continue solo se ha almeno 5 rep) */
-const primoScalino=x=>{ const d=x.drop&&x.drop[0]; if(!d||x.extra||!d.kg||!d.reps||x.tipo==="serie continua"&&d.reps<5) return null; return {kg:d.kg,...(x.u==="lb"?{u:"lb",v:d.v}:{}),reps:d.reps,rir:0,t:x.t,daDrop:true,...(d.pv!=null?{pv:d.pv,...(x.rp?{rp:x.rp}:{}),...(x.cw?{cw:x.cw}:{}),...(x.gf?{gf:x.gf}:{})}:{})}; };
+const primoScalino=x=>{ const d=x.drop&&x.drop[0]; if(!d||x.extra||!d.kg||!d.reps||x.tipo==="serie continua"&&d.reps<5) return null; return {kg:d.kg,...(x.u==="lb"?{u:"lb",v:d.v}:{}),reps:d.reps,rir:0,t:x.t,daDrop:true,...(x.att?{att:x.att}:{}),...(d.pv!=null?{pv:d.pv,...(x.rp?{rp:x.rp}:{}),...(x.cw?{cw:x.cw}:{}),...(x.gf?{gf:x.gf}:{})}:{})}; };
 function perfsOf(id){
   const out=[]; for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id); if(!e) continue;
-    const sets=e.sets.map(x=>x.extra||x.kg==null||x.sec!=null?null:x.drop?primoScalino(x):x).filter(Boolean); if(sets.length) out.push({date:h.start,sets}); }
+    const sets=e.sets.map(x=>x.extra||x.att||x.kg==null||x.sec!=null?null:x.drop?primoScalino(x):x).filter(Boolean); if(sets.length) out.push({date:h.start,sets}); }
   return out;
 }
 /* ---------------- PIANO: legge lo storico e sceglie la leva (peso, ripetizioni, serie, recupero) ----------------
    Le soglie (5%, 21 giorni, 60 giorni…) sono regole pratiche dell'app, non numeri presi dagli studi. */
-const okSets = l => (l||[]).map(x=>x.drop?primoScalino(x):x).filter(x=>x&&!x.extra&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps);
+const okSets = l => (l||[]).map(x=>x.drop?primoScalino(x):x).filter(x=>x&&!x.extra&&!x.att&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps);
 const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
 /* forza stimata di una seduta: oltre le 20 ripetizioni la stima non è affidabile */
 function sessE(l){ const g=l.filter(x=>x.reps+(x.rir||0)<=20), v=(g.length?g:l).map(x=>e1(x)||0); return Math.max(...v); }
@@ -438,7 +442,7 @@ $("#chat").addEventListener("click",ev=>{
 function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;
   let t=`<div class="is warn">${title}</div>`;
   t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c="wv";
-    return `<tr><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
+    return `<tr><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}${x.att?`<br><span class="muted">${esc(x.att)}</span>`:""}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
   const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
   if(foot) t+=`<div class="muted">${foot}</div>`;
   return t;
@@ -447,15 +451,15 @@ function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); le
 /* su cavi e macchine un 1RM oltre il 35% sopra l'ultima sessione = altra macchina (altra palestra): non è un record confrontabile */
 const altraMacchina=(id,e,ultimo)=>!["db","bb","bw","smith","plate"].includes((EX[id]||{}).eq||"machine")&&ultimo>0&&e>ultimo*1.35;
 /* sessione migliore = 1RM stimato più alto; tra sessioni pari (entro l'1%) la più recente */
-function bestPerf(exId){
+function bestPerf(exId,att=""){
   const L=[]; st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
-    const b=pickBest(e.sets.filter(s=>!s.extra&&s.sec==null&&s.kg!=null&&s.reps),s=>e1(s)); if(b) L.push({date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}); });
+    const b=pickBest(e.sets.filter(s=>!s.extra&&attS(s)===att&&s.sec==null&&s.kg!=null&&s.reps),s=>e1(s)); if(b) L.push({date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}); });
   if(!L.length) return null; const ul=L[L.length-1].e, C=L.filter(x=>!altraMacchina(exId,x.e,ul)), q=Math.max(...C.map(x=>x.q)), P=C.filter(x=>x.q===q), m=Math.max(...P.map(x=>x.e));
   return P.filter(x=>x.e>=m*0.99).pop();
 }
 /* le due sessioni prima dell'ultima, una riga ciascuna */
 function altrePerf(id,n=2){ const out=[]; let salta=true; for(let i=st.history.length-1;i>=0&&out.length<n;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id&&x.sets.length); if(!e) continue; if(salta){ salta=false; continue; } const w=e.sets.filter(x=>!x.extra&&x.sec==null&&x.kg!=null); if(w.length) out.push({date:h.start,sets:w}); } return out; }
-const breveTxt=x=>x.drop&&x.drop.length?`⬇ ${x.drop.map(d=>kgTxt(d.pv!=null?d.pv:d.v!=null?d.v:d.kg)).join("→")} ${unitOf(x)}${isBar(x)?"/lato":""} × ${x.drop.map(d=>d.reps).join("+")}`:`${wTxt(x.pv!=null?x.pv:valOf(x),unitOf(x))}${isBar(x)?"/lato":""} × ${x.reps}`;
+const breveTxt=x=>x.drop&&x.drop.length?`⬇ ${x.drop.map(d=>kgTxt(d.pv!=null?d.pv:d.v!=null?d.v:d.kg)).join("→")} ${unitOf(x)}${isBar(x)?"/lato":""} × ${x.drop.map(d=>d.reps).join("+")}${x.att?` (${x.att})`:""}`:`${wTxt(x.pv!=null?x.pv:valOf(x),unitOf(x))}${isBar(x)?"/lato":""} × ${x.reps}${x.att?` (${x.att})`:""}`;
 function introExercise(){
   if(isTimeIt(item())) return introTimed();
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
@@ -499,7 +503,7 @@ function freeWords(text){ const ex=findExStrict(text); let t=" "+text.toLowerCas
 function noteOf(text){ const w=freeWords(text); return w.length>=2?text.replace(/^[\s\d.,x×*kglbsrip]+/i,"").replace(/\s+/g," ").trim().slice(0,120):""; }
 /* record personali: 🏆 nuovo massimale stimato (e1RM), 🏅 carico più alto mai usato o più ripetizioni con quel carico */
 function prBest(id,exclude){
-  let e=0,kg=0,repsAt={},all=[]; const add=x=>{ if(!x||x.sec!=null||x.drop||x.kg==null||!x.reps) return; all.push([x.kg,x.reps]); const v=e1(x)||0; if(v>e) e=v; if(x.kg>kg) kg=x.kg; const k=Math.round(x.kg*10)/10; repsAt[k]=Math.max(repsAt[k]||0,x.reps); };
+  let e=0,kg=0,repsAt={},all=[]; const add=x=>{ if(!x||attS(x)!==attS(exclude)||x.sec!=null||x.drop||x.kg==null||!x.reps) return; all.push([x.kg,x.reps]); const v=e1(x)||0; if(v>e) e=v; if(x.kg>kg) kg=x.kg; const k=Math.round(x.kg*10)/10; repsAt[k]=Math.max(repsAt[k]||0,x.reps); };
   st.history.forEach(h=>h.ex.forEach(z=>{ if(z.ex===id) z.sets.forEach(add); }));
   if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x!==exclude) add(x); }); });
   return {e,kg,repsAt,all,any:e>0};
@@ -528,7 +532,7 @@ function logDrop(pairs,text){
   const tot=drop.reduce((a,d)=>a+d.reps,0);
   const i=st.cur.exIdx, sets=setsOf(i), n=item()[1], ws=workSets(i), extra=ws.length>=n;
   const isDrop=pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg), tipo=isDrop?"drop set":"serie continua", top=drop.reduce((a,d)=>d.kg>a.kg?d:a,drop[0]);
-  const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(barMode(i)?{m:"Bilanciere"}:{}),...(extra?{extra:true}:{})};
+  const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(barMode(i)?{m:"Bilanciere"}:{}),...(attOf(i)?{att:attOf(i)}:{}),...(extra?{extra:true}:{})};
   { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }
   sets.push(set); save();
   const pd=prevDrop(item()[0]), cmp=pd?(()=>{ const a=setVol(set), b=setVol(pd.s), dv=Math.round((a-b)*10)/10; return `<br><span class="muted">Ultimo drop set (${dateTxt(pd.date)}): ${esc(dropTxt(pd.s))} → lavoro ${dv>=0?"+":""}${kgTxt(dv)} kg.</span>`; })():"";
@@ -691,7 +695,7 @@ function logSet(p){
   if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
   st.cur.pending=null;
   const extra = ws.length>=n; st.cur.nextExtra=false;
-  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{})};
+  const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{}),...(attOf(i)?{att:attOf(i)}:{})};
   { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }   // carrucola / attacco: il numero sul pacco diventa carico reale
   sets.push(set); st.cur.undone=[]; save(); if((st.cur.lineQ||[]).length) setTimeout(()=>{ if(st.cur&&!st.cur.pending) runLineQ(); },0);
   const c=coachSet(it,set), num=ws.length+1, conv=u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(set.kg*10)/10)} kg)</span>`:"";
@@ -803,7 +807,7 @@ $("#chat").addEventListener("click",ev=>{
   const [a,v]=b.dataset.act.split("|"), k=+v; unlockAudio();
   b.closest(".qact").querySelectorAll("button").forEach(x=>x.disabled=true);
   if(a==="annai"){ if(!annullaAI()) sys("Dopo quella modifica hai registrato altro: usa ↶ Annulla per l'ultima serie, o scrivimi cosa correggere."); }
-  else if(a==="riprova"){ const x=st.cur.riprova; if(x){ st.cur.riprova=null; interpreta(x); } }
+  else if(a==="riprova"){ const x=st.cur.riprova; if(x){ st.cur.riprova=null; interpreta(x,fotoRiprova); } }
   else if(a==="go"){ st.cur.nextExtra=false; save(); if(k===st.cur.exIdx){ introExercise(); drawChips(); } else goEx(k); }
   else if(a==="end") finishSession();
   else if(a==="extra"){ const it=curList()[k]; if(!it) return; st.cur.nextExtra={i:k}; st.cur.pending=null; save();
@@ -991,6 +995,7 @@ async function callGemini(sys,prompt,onDelta,img,opt={}){
 async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.orKey; if(!key) return {err:"manca la chiave OpenRouter"};
   let models=opt.models&&opt.models.length?opt.models.slice(0,3):[...new Set([...(/:free$/.test(st.settings.orModel||"")&&!/kimi/.test(st.settings.orModel)?[st.settings.orModel]:[]),...((st.settings.orFree||[]).length?st.settings.orFree:OR_FREE_DEF)])].slice(0,3);
+  if(img&&!opt.models) models=["openrouter/free"];
   if(!opt.paid) models=models.filter(m=>/:free$/.test(m)||m==="openrouter/free"); if(!models.length) return {err:"nessun modello gratuito indicato"};
   try{
     const r=await fetch("https://openrouter.ai/api/v1/chat/completions",{method:"POST",...(AbortSignal.timeout?{signal:AbortSignal.timeout(50000)}:{}),
@@ -1005,26 +1010,27 @@ async function callOpenRouter(sys,prompt,onDelta,img,opt={}){
     return out?{out,by:j.model||models[0]}:{err:"OpenRouter: risposta vuota"};
   }catch(e){ return navigator.onLine===false?{err:"nessuna connessione",offline:true}:{err:e.name==="TimeoutError"||e.name==="AbortError"?"OpenRouter non ha risposto in 50 s":`errore di rete con OpenRouter (${e.message||e.name})`}; }
 }
-/* Groq: gratuito e molto veloce, chiamabile dal browser; niente foto (le immagini restano a Gemini/OpenRouter) */
+/* Groq: gratuito e molto veloce, chiamabile dal browser; le foto le leggono solo i modelli Qwen 3.x con immagini */
 async function callGroq(sys,prompt,onDelta,img,opt={}){
   const key=st.settings.groqKey; if(!key) return {err:"manca la chiave Groq"};
-  if(img) return {err:"Groq non legge le foto"};
   /* modelli attivi sulla chiave (elenco di Groq, aggiornato una volta al giorno): GPT-OSS, Qwen, Llama, Kimi, compound; esclusi audio e filtri */
   if(!st.settings.groqFoundT||Date.now()-st.settings.groqFoundT>864e5){ try{ const r=await fetch("https://api.groq.com/openai/v1/models",{headers:{"Authorization":"Bearer "+key}});
       if(r.ok){ const ids=((await r.json()).data||[]).map(m=>m.id).filter(id=>/gpt-oss|qwen|llama|kimi|compound|deepseek/i.test(id)&&!/whisper|tts|guard|safeguard|prompt|orpheus|playai/i.test(id));
         const rk=id=>/gpt-oss-120b/.test(id)?0:/qwen/i.test(id)?1:/kimi|deepseek/i.test(id)?2:/llama-4|70b/i.test(id)?3:/gpt-oss-20b/.test(id)?4:/compound/.test(id)?6:5;
         st.settings.groqFound=ids.sort((a,b)=>rk(a)-rk(b)); st.settings.groqFoundT=Date.now(); save(); } }catch(e){} }
   const models=[...new Set([st.settings.groqModel||"openai/gpt-oss-120b","openai/gpt-oss-120b",...(st.settings.groqFound||[]),"openai/gpt-oss-20b"])].slice(0,6);
-  let err="";
-  for(const m of models){
+  if(img){ const v=(st.settings.groqFound||[]).filter(m=>/qwen3\.[6-9]|qwen-?[4-9]|llama-4|-vl/i.test(m)); models.splice(0,models.length,...new Set([...v,"qwen/qwen3.8-27b","qwen/qwen3.6-27b"])); }
+  const utente=img?[{type:"text",text:prompt},{type:"image_url",image_url:{url:`data:${img.mime};base64,${img.data}`}}]:prompt;
+  let err="", nudo=false;
+  for(let n=0;n<models.length;n++){ const m=models[n];
     try{
       const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",...(AbortSignal.timeout?{signal:AbortSignal.timeout(25000)}:{}),
         headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
-        body:JSON.stringify({model:m,messages:[{role:"system",content:sys},{role:"user",content:prompt}],...(/gpt-oss/.test(m)?{reasoning_effort:"low"}:{}),...(opt.json?{temperature:0,response_format:{type:"json_object"}}:{})})});
+        body:JSON.stringify({model:m,messages:[{role:"system",content:sys},{role:"user",content:utente}],...(/gpt-oss/.test(m)?{reasoning_effort:"low"}:img&&!nudo&&/qwen/i.test(m)?{reasoning_effort:"none"}:{}),...(opt.json?{temperature:0,response_format:{type:"json_object"}}:{})})});
       if(r.status===401) return {err:"chiave Groq non valida"};
       if(r.status===429){ const j=await r.json().catch(()=>({})); err=`Groq ${m}: limite (429) ${((j.error&&j.error.message)||"").slice(0,80)}`; continue; }
-      if(!r.ok){ const j=await r.json().catch(()=>({})); err="Groq: "+((j.error&&j.error.message)||r.status); continue; }
-      const j=await r.json(); const out=(j.choices||[])[0]?.message?.content||"";
+      if(!r.ok){ const j=await r.json().catch(()=>({})); err="Groq: "+((j.error&&j.error.message)||r.status); if(img&&!nudo&&r.status===400&&/reasoning/i.test(err)){ nudo=true; n--; } continue; }
+      const j=await r.json(); const out=((j.choices||[])[0]?.message?.content||"").replace(/^\s*<think>[\s\S]*?<\/think>\s*/,"");
       if(out) return {out,by:"Groq · "+(j.model||m)}; err="Groq: risposta vuota";
     }catch(e){ if(e.name==="TimeoutError"||e.name==="AbortError") return {err:"Groq non ha risposto in 25 s"}; return navigator.onLine===false?{err:"nessuna connessione",offline:true}:{err:`errore di rete con Groq (${e.message||e.name})`}; }
   }
@@ -1032,7 +1038,7 @@ async function callGroq(sys,prompt,onDelta,img,opt={}){
 }
 const AI_KEY={gemini:"apiKey",openrouter:"orKey",groq:"groqKey"};
 function aiOrder(img){ const F={gemini:callGemini,openrouter:callOpenRouter,groq:callGroq}, pref=st.settings.provider||"gemini";
-  return [pref,...["gemini","openrouter","groq"].filter(k=>k!==pref)].filter(k=>F[k]&&st.settings[AI_KEY[k]]&&!(img&&k==="groq")).map(k=>F[k]); }
+  return [pref,...["gemini","openrouter","groq"].filter(k=>k!==pref)].filter(k=>F[k]&&st.settings[AI_KEY[k]]).map(k=>F[k]); }
 /* dalla v170: niente Kimi/Moonshot né modelli a pagamento salvati nelle impostazioni */
 try{ if(st&&st.settings&&(!/:free$/.test(st.settings.orModel||"")||/kimi|moonshot/i.test(st.settings.orModel))){ st.settings.orModel="z-ai/glm-5.3:free"; save(); } }catch(e){}
 function aiReady(){ return !!(st.settings.apiKey||st.settings.orKey||st.settings.groqKey); }
@@ -1053,7 +1059,7 @@ async function askAI(text,img){
   wentHidden=document.visibilityState==="hidden";
   const cur=st.cur, breve=aiContext(text), full=aiContext(); let primo=null;
   const show=who=>txt=>{ if(primo&&primo!==who||/^\s*#/.test(txt)) return; primo=who; typing.classList.remove("typing"); typing.innerHTML=md(txt); $("#chat").scrollTop=1e9; };
-  const res=await gara(aiOrder(img).map(f=>()=>f(f===callGroq?breve:full,prompt,show(f),img)),x=>x.trim(),img?20000:9000,60000), errs=res.errs||[]; if(res.val) res.out=res.val; else if(res.err&&!errs.includes(res.err)) errs.push(res.err);
+  const res=await gara(aiOrder(img).map(f=>()=>f(f===callGroq?breve:full,prompt,show(f),img)),x=>x.trim(),img?6000:9000,img?40000:60000), errs=res.errs||[]; if(res.val) res.out=res.val; else if(res.err&&!errs.includes(res.err)) errs.push(res.err);
   typing.remove(); if(st.cur!==cur) return;
   if((!res||!res.out) && wentHidden && !errs.every(e=>e==="nessuna connessione")){
     st.cur.aiRetry=text; retryImg=img||null; save();
@@ -2103,17 +2109,19 @@ async function shrinkImage(file,max=1024){
 }
 $("#btnPhoto").onclick=()=>{
   if(!st.cur) return;
-  if(!(st.settings.apiKey||st.settings.orKey)){ bot("Per riconoscere i macchinari dalle foto serve la chiave Gemini (gratuita) o OpenRouter in ⚙ Impostazioni: Groq non legge le foto."); return; }
+  if(!aiReady()){ bot("Per leggere le foto serve una chiave gratuita (Gemini, Groq o OpenRouter) in ⚙ Impostazioni."); return; }
   unlockAudio(); $("#photoIn").value=""; $("#photoIn").click();
 };
 $("#photoIn").onchange=async e=>{
   const f=e.target.files[0]; if(!f) return;
   let img; try{ img=await shrinkImage(f); }catch(err){ bot("Non riesco a leggere questa foto: prova a scattarne un'altra."); return; }
-  const q=$("#msg").value.trim() || `Questo macchinario va bene per ${EX[item()[0]].n}? Come lo regolo e come leggo il carico?`;
+  const scritto=$("#msg").value.trim(), q=scritto || `Questo macchinario va bene per ${EX[item()[0]].n}? Come lo regolo e come leggo il carico?`;
   $("#msg").value="";
   addMsg("user","📷 "+q);
   const d=document.createElement("div"); d.className="msg user photo"; d.innerHTML=`<img src="${img.dataUrl}" alt="Foto inviata">`; $("#chat").appendChild(d); $("#chat").scrollTop=1e9;
-  askAI(q,{mime:img.mime,data:img.data});
+  const foto={mime:img.mime,data:img.data};
+  /* domanda sulla foto → risponde il coach; tutto il resto passa dall'interprete, che può modificare le serie */
+  if(!scritto||isQuestion(scritto)) askAI(q,foto); else interpreta(q,foto);
 };
 
 /* ---------------- composer e dettatura ---------------- */
@@ -2327,7 +2335,7 @@ const EX_ALIAS={cable_row:"cx_seated_row"};
 function swapTo(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id;
   const k=st.cur.exIdx, orig=origId(k), prev=item()[0];
   if(BAR_OF[id]&&!inProg(id)){ swapTo(BAR_OF[id]); setBar(k,true); return; }   // variante col bilanciere: stesso esercizio, cambia solo l'attrezzo
-  if(prev===id) return; if(barMode(k)) delete st.cur.cw[k];
+  if(prev===id) return; if(barMode(k)) delete st.cur.cw[k]; if(st.cur.att) delete st.cur.att[k];
   st.cur.subs ||= {};
   if(id===orig) delete st.cur.subs[k]; else st.cur.subs[k]=id;
   const moved=(st.cur.log[k]||[]).length;
@@ -2785,9 +2793,9 @@ function buildMaster(){
   for(const id of Object.keys(EX)){
     const storico=[];
     for(const h of sessions){ const e=h.ex.find(x=>x.ex===id&&x.sets.length);
-      if(e) storico.push({data:new Date(h.start).toISOString().slice(0,10),sessione:h.session,...(h.inCorso?{in_corso:true}:{}),...(e.al_posto_di?{al_posto_di:EX[e.al_posto_di]?EX[e.al_posto_di].n:e.al_posto_di}:{}),serie:e.sets.map(s=>s.sec!=null?{sec:s.sec,...(s.extra?{extra:true}:{})}:{kg:s.kg,...(s.u==="lb"?{lb:s.v}:{}),rip:s.reps,rir:s.rir,...(s.raw?{carico:s.raw}:{}),...(s.rt?{rir_testo:s.rt}:{}),...(s.rr?{rip_testo:s.rr}:{}),...(isBar(s)?{attrezzo:"bilanciere",kg_per_lato:s.pv,barra_kg:-2*s.cw}:s.pv!=null?{pacco:s.pv,...(s.rp>1?{carrucola:`${s.rp}:1`}:{}),...(s.cw?{attacco_kg:s.cw}:{}),...(s.gf&&s.gf!==1?{coeff_palestra:s.gf}:{})}:{}),...(s.m?{macchina:s.m}:{}),...(s.note?{nota:s.note}:{}),...(s.tipo?{tipo:s.tipo}:{}),...(s.drop?{passaggi:s.drop.map(d=>({kg:d.kg,...(d.v!=null?{lb:d.v}:{}),rip:d.reps}))}:{}),...(s.extra?{extra:true}:{})})}); }
+      if(e) storico.push({data:new Date(h.start).toISOString().slice(0,10),sessione:h.session,...(h.inCorso?{in_corso:true}:{}),...(e.al_posto_di?{al_posto_di:EX[e.al_posto_di]?EX[e.al_posto_di].n:e.al_posto_di}:{}),serie:e.sets.map(s=>s.sec!=null?{sec:s.sec,...(s.extra?{extra:true}:{})}:{kg:s.kg,...(s.u==="lb"?{lb:s.v}:{}),rip:s.reps,rir:s.rir,...(s.raw?{carico:s.raw}:{}),...(s.rt?{rir_testo:s.rt}:{}),...(s.rr?{rip_testo:s.rr}:{}),...(isBar(s)?{attrezzo:"bilanciere",kg_per_lato:s.pv,barra_kg:-2*s.cw}:s.pv!=null?{pacco:s.pv,...(s.rp>1?{carrucola:`${s.rp}:1`}:{}),...(s.cw?{attacco_kg:s.cw}:{}),...(s.gf&&s.gf!==1?{coeff_palestra:s.gf}:{})}:{}),...(s.m?{macchina:s.m}:{}),...(s.att?{attacco:s.att}:{}),...(s.note?{nota:s.note}:{}),...(s.tipo?{tipo:s.tipo}:{}),...(s.drop?{passaggi:s.drop.map(d=>({kg:d.kg,...(d.v!=null?{lb:d.v}:{}),rip:d.reps}))}:{}),...(s.extra?{extra:true}:{})})}); }
     const sch=Object.keys(SESSIONS).filter(k=>SESSIONS[k].some(x=>x[0]===id)).map(k=>{const x=SESSIONS[k].find(y=>y[0]===id);return isTimeIt(x)?{sessione:k,giri:x[1],durata:holdTxt(x),pausa_s:x[4]}:{sessione:k,serie:x[1],range:`${x[2]}-${x[3]}`,recupero_s:x[4]};});
-    let best=null; storico.forEach(r=>r.serie.forEach(s=>{ if(s.kg && s.rip && !s.extra){ const e=e1rm(s.kg,s.rip,s.rir||0); if(!best||e>best.e1rm) best={e1rm:Math.round(e*10)/10,kg:s.kg,rip:s.rip,rir:s.rir,data:r.data,...(s.carico?{carico:s.carico}:{}),...(s.macchina?{macchina:s.macchina}:{})}; } }));
+    let best=null; storico.forEach(r=>r.serie.forEach(s=>{ if(s.kg && s.rip && !s.extra && !s.attacco){ const e=e1rm(s.kg,s.rip,s.rir||0); if(!best||e>best.e1rm) best={e1rm:Math.round(e*10)/10,kg:s.kg,rip:s.rip,rir:s.rir,data:r.data,...(s.carico?{carico:s.carico}:{}),...(s.macchina?{macchina:s.macchina}:{})}; } }));
     esercizi[id]={nome:EX[id].n,attrezzo:EX[id].kind==="time"?"a tempo (mobilità/stretching)":`${EQ_LABEL[EX[id].eq]||"macchina"} · carico ${modeOf(id)}`,nelle_schede:sch,...(g=>({prossimo_carico:g?g.kg:null,prossimo_carico_testo:g?wTxt(g.v,g.u):null}))(EX[id].kind==="time"?null:nextSugg(id)),miglior_serie_stimata:best,...((st.exNotes||{})[id]?{note_storico:st.exNotes[id]}:{}),storico};
   }
   const sessioni=sessions.map(({chat,chatSynced,...h})=>({...h,chat_file:chatPath(h)}));
@@ -3634,3 +3642,10 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
 /* 31/12/2026: drop set registrati col numero sul pacco (o per lato) mentre le altre serie dello stesso giorno hanno carrucola, bilanciere o palestra: applico la stessa conversione */
 (function dropReali(){ try{ if(st.ui.dropReali) return; st.ui.dropReali=true; const fix=sets=>{ const a=sets.find(x=>!x.drop&&x.pv!=null&&(x.rp>1||x.cw||x.gf)); if(a) sets.forEach(x=>{ if(x.drop&&x.drop.length&&x.drop[0].pv==null) adjustSet(x,a.rp||1,a.cw||0,a.gf||1); }); };
   st.history.forEach(h=>h.ex.forEach(e=>fix(e.sets))); if(st.cur) curList().forEach((_,k)=>fix(setsOf(k))); save(); render(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); }catch(e){ console.warn("dropReali",e); } })();
+
+/* 31/12/2026: le due serie da 20 del pushdown (la 1 e la 3) erano con la barra dritta, come diceva la foto in chat */
+(function barra3112(){ try{ if(st.ui.barra3112) return; const SID="myb20l4oouxt"; let S=null;
+  if(st.cur&&st.cur.id===SID){ const k=curList().findIndex(x=>x[0]==="rope_pd"); if(k>=0) S=setsOf(k); }
+  else { const h=st.history.find(x=>x.id===SID), e=h&&h.ex.find(x=>x.ex==="rope_pd"); if(e) S=e.sets; }
+  const T=S&&S.filter(x=>x.reps===20&&x.kg===17.5); if(!T||!T.length) return; T.forEach(x=>{ x.att="barra dritta"; delete x.pr; }); st.ui.barra3112=true; save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000);
+ }catch(e){} })();

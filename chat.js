@@ -152,6 +152,7 @@ AZIONI (es = numero dell'esercizio, n = numero della serie in quell'esercizio; s
 {"tipo":"sposta","es":2,"n":1,"a_es":1}
 {"tipo":"attrezzo","es":1,"valore":"bilanciere","anche_fatte":false} valore bilanciere o manubri; anche_fatte=true se parla di serie già registrate.
 {"tipo":"carrucola","es":1,"rapporto":2} rapporto 2 = il carico reale è metà del pacco, 1 = senza carrucola. Vale anche per le serie già fatte.
+{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"} maniglia, attacco o impugnatura diversa dalla solita su serie GIÀ registrate (elenco dei numeri n). Senza "serie" vale per le prossime. valore breve in italiano: corda, barra dritta, barra a V, barra EZ, maniglia singola, triangolo, presa neutra… Non è un cambio di esercizio.
 {"tipo":"vai","es":3} passa a un esercizio di oggi.
 {"tipo":"cambia_esercizio","nome":"..."} sostituisce quello corrente (macchina occupata, ne fa un altro al suo posto).
 {"tipo":"aggiungi_esercizio","nome":"..."} esercizio in più, non in elenco.
@@ -170,8 +171,10 @@ ESEMPI
 "Mancano 6 rep da 5kg nel dropset" con ultima serie es 2 n1 drop 10→7,5 kg × 10+6 → {"azioni":[{"tipo":"modifica","es":2,"n":1,"scalini":[{"kg":10,"rip":10},{"kg":7.5,"rip":6},{"kg":5,"rip":6}]}]}
 "60kg 10 rep 1 rir seated row" con Seated row = es 4 → {"azioni":[{"tipo":"vai","es":4},{"tipo":"serie","es":4,"kg":60,"unita":"kg","rip":10,"rir":1}]}
 "era sul pacco con la carrucola" → {"azioni":[{"tipo":"carrucola","rapporto":2}]}
+"quelle da 20 rep le ho fatte con la barra dritta" con es 5 n1 ×20, n2 ×12, n3 ×20 → {"azioni":[{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"}]}
 "il macchinario sembra più pesante del solito" → {"azioni":[],"domanda":true}`;
-const AZ_TIPI=["serie","modifica","elimina","sposta","attrezzo","carrucola","vai","cambia_esercizio","aggiungi_esercizio","recupero","comando"];
+const NOTA_FOTO=`\n\nAL MESSAGGIO È ALLEGATA UNA FOTO: guardala per capire a che cosa si riferisce (maniglia o attacco del cavo, attrezzo, macchinario, pacco pesi con il perno, manubri). Le parole dell'utente dicono che cosa fare, la foto completa quello che manca ("fatte con" + foto di una barra = attacco "barra dritta"). Usa numeri letti nella foto solo se si leggono bene. Se la foto non basta, "chiedi" dicendo che cosa vedi. Non rispondere mai che non vedi immagini.`;
+const AZ_TIPI=["serie","attacco","modifica","elimina","sposta","attrezzo","carrucola","vai","cambia_esercizio","aggiungi_esercizio","recupero","comando"];
 function leggiJSON(out){ const s=String(out||""), a=s.indexOf("{"), b=s.lastIndexOf("}"); if(a<0||b<=a) return null; let j; try{ j=JSON.parse(s.slice(a,b+1)); }catch(e){ return null; }
   if(!Array.isArray(j.azioni)) j.azioni=j.tipo?[j]:[]; if(j.azioni.some(x=>!x||!AZ_TIPI.includes(x.tipo))) return null;
   return j.azioni.length||j.domanda||String(j.chiedi||"").trim()?j:null; }
@@ -184,21 +187,22 @@ function gara(calls,valida,passo,tetto){ return new Promise(ok=>{ const errs=[],
     Promise.resolve().then(f).catch(e=>({err:String(e&&e.message||e)})).then(r=>{ vivi--; if(fine) return; const v=r&&r.out?valida(r.out):null; if(v) return chiudi({val:v,by:r.by}); errs.push(r&&r.out?`risposta non leggibile (${r.by||"?"})`:r&&r.err||"errore"); if(r&&r.offline) return chiudi({err:"nessuna connessione",offline:true}); parti(); }); };
   parti(); }); }
 let codaAI=Promise.resolve();
-function interpreta(text){ const cur=st.cur, es=cur.exIdx, p=codaAI.then(()=>st.cur===cur?interpreta1(text,es):null).catch(e=>{ console.log(e); if(st.cur) bot("Qualcosa è andato storto con questo messaggio: "+esc(e.message||e)); }); codaAI=p; return p; }
-async function interpreta1(text,es){
-  if(!aiReady()||navigator.onLine===false) return senzaAI(text,aiReady()?"telefono offline":"nessuna chiave AI");
+let fotoRiprova=null;
+function interpreta(text,img){ const cur=st.cur, es=cur.exIdx, p=codaAI.then(()=>st.cur===cur?interpreta1(text,es,img):null).catch(e=>{ console.log(e); if(st.cur) bot("Qualcosa è andato storto con questo messaggio: "+esc(e.message||e)); }); codaAI=p; return p; }
+async function interpreta1(text,es,img){ fotoRiprova=null; const dt=(img?"📷 ":"")+text;
+  if(!aiReady()||navigator.onLine===false) return senzaAI(text,aiReady()?"telefono offline":"nessuna chiave AI",img);
   const cur=st.cur, recent=cur.chat.slice(-9,-1).filter(m=>m.who!=="sys").map(m=>(m.who==="user"?"Utente: ":"App: ")+m.text.replace(/<[^>]+>/g," ").replace(/\s+/g," ").slice(0,160)).join("\n");
-  const prompt=`${statoTxt()}\n\nMessaggi recenti:\n${recent||"nessuno"}\n\nMESSAGGIO DA INTERPRETARE: ${text}`, wait=drawMsg({who:"bot",text:"…",cls:"typing"});
-  const F={groq:()=>callGroq(INTERPRETE,prompt,null,null,{json:true}),gemini:()=>callGemini(INTERPRETE,prompt,null,null,{until:Date.now()+16000,think:"minimal"}),openrouter:()=>callOpenRouter(INTERPRETE,prompt,null,null,{temperature:0})};
-  const res=await gara(["groq","gemini","openrouter"].filter(k=>st.settings[AI_KEY[k]]).map(k=>F[k]),leggiJSON,2500,18000);
+  const prompt=`${statoTxt()}\n\nMessaggi recenti:\n${recent||"nessuno"}\n\nMESSAGGIO DA INTERPRETARE: ${text}${img?NOTA_FOTO:""}`, wait=drawMsg({who:"bot",text:"…",cls:"typing"});
+  const F={groq:()=>callGroq(INTERPRETE,prompt,null,img,{json:true}),gemini:()=>callGemini(INTERPRETE,prompt,null,img,{until:Date.now()+(img?22000:16000),think:img?"low":"minimal"}),openrouter:()=>callOpenRouter(INTERPRETE,prompt,null,img,{temperature:0})};
+  const res=await gara((img?["gemini","groq","openrouter"]:["groq","gemini","openrouter"]).filter(k=>st.settings[AI_KEY[k]]).map(k=>F[k]),leggiJSON,img?5000:2500,img?28000:18000);
   if(wait) wait.remove(); if(st.cur!==cur) return;
-  if(!res.val){ return senzaAI(text,res.err); }
+  if(!res.val){ return senzaAI(text,res.err,img); }
   const j=res.val, meta={by:res.by,ms:res.ms};
-  if(j.azioni.length){ const no=controlla(j.azioni,text,es); if(no&&no.chiedi){ diario(text,"chiesto: "+no.chiedi,j,meta); cur.pending={need:"conferma",az:j.azioni,text,es}; save(); bot(no.chiedi); return drawChips(); }
-    if(no){ diario(text,"✗ azione non valida: "+no.err,j,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(`Non ho cambiato niente: ${esc(no.err)}. Dimmi esercizio, serie e valore giusto, per esempio <i>«la serie 2 erano 12 kg»</i>.`); return drawChips(); }
-    diario(text,"ok",j,meta); esegui(j.azioni,text,es); if(j.domanda&&/\?/.test(text)) return askAI(text); return; }
-  if(j.domanda){ diario(text,"domanda",null,meta); return askAI(text); }
-  diario(text,"chiesto: "+j.chiedi,null,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(esc(j.chiedi)); drawChips(); }
+  if(j.azioni.length){ const no=controlla(j.azioni,text,es); if(no&&no.chiedi){ diario(dt,"chiesto: "+no.chiedi,j,meta); cur.pending={need:"conferma",az:j.azioni,text,es}; save(); bot(no.chiedi); return drawChips(); }
+    if(no){ diario(dt,"✗ azione non valida: "+no.err,j,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(`Non ho cambiato niente: ${esc(no.err)}. Dimmi esercizio, serie e valore giusto, per esempio <i>«la serie 2 erano 12 kg»</i>.`); return drawChips(); }
+    diario(dt,"ok",j,meta); esegui(j.azioni,text,es); if(j.domanda&&/\?/.test(text)) return askAI(text,img); return; }
+  if(j.domanda){ diario(dt,"domanda",null,meta); return askAI(text,img); }
+  diario(dt,"chiesto: "+j.chiedi,null,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(esc(j.chiedi)); drawChips(); }
 
 /* ---------- controllo ed esecuzione delle azioni ---------- */
 const nOk=v=>v==null||v===""||(typeof v!=="boolean"&&isFinite(+String(v).replace(",",".")));
@@ -219,6 +223,7 @@ function controlla(az,text,es){ const L=curList(), n0=L.length; let nuovi=0; con
     if(["modifica","elimina","sposta"].includes(a.tipo)){ const S=setsOf(k); if(!L[k]||!S.length) return {err:"nessuna serie da cambiare lì"}; if(a.n==null) a.n=S.length; if(!S[a.n-1]) return {err:"quella serie non c'è"}; if(tolte[k+"."+a.n]) return {err:"azioni in conflitto"}; if(a.tipo!=="modifica") tolte[k+"."+a.n]=1; if(S[a.n-1].sec!=null&&a.tipo==="modifica") return {err:"è un esercizio a tempo"}; }
     if(a.tipo==="modifica"&&a.kg==null&&a.rip==null&&a.rir==null&&!a.scalini&&!a.nota&&!a.unita) return {err:"nessuna modifica indicata"};
     if(a.tipo==="sposta"&&(!L[a.a_es-1]||a.a_es-1===k||isTimeIt(L[a.a_es-1])!==isTimeIt(L[k]))) return {err:"destinazione non valida"};
+    if(a.tipo==="attacco"){ if(!L[k]||isTimeIt(L[k])||!String(a.valore||"").trim()) return {err:"attacco non riconosciuto"}; if(a.serie==null&&a.n!=null) a.serie=[a.n]; if(a.serie!=null){ a.serie=[...new Set([].concat(a.serie).map(Number))]; if(a.serie.some(n=>!setsOf(k)[n-1])) return {err:"quella serie non c'è"}; if(!a.serie.length) a.serie=null; } }
     if(a.tipo==="attrezzo"&&!/^(bilanciere|manubri)$/.test(a.valore||"")) return {err:"attrezzo non riconosciuto"};
     if(a.tipo==="carrucola"&&![1,2].includes(a.rapporto)) return {err:"rapporto non valido"};
     if(/_esercizio$/.test(a.tipo)&&!String(a.nome||"").trim()) return {err:"manca il nome dell'esercizio"};
@@ -232,7 +237,7 @@ function controlla(az,text,es){ const L=curList(), n0=L.length; let nuovi=0; con
   if(strani.length) return {chiedi:`Ho capito: <b>${esc(az.map(azTxt).join(" · "))}</b>. Confermi?`};
   return null; }
 function azTxt(a){ const E=k=>k&&curList()[k-1]?" su "+EX[curList()[k-1][0]].n:"", v=a.scalini?"drop "+a.scalini.map(d=>kgTxt(d.kg)+"×"+d.rip).join(" "):[a.kg!=null?kgTxt(a.kg)+" "+(a.unita||prefUnit()):"",a.rip!=null?a.rip+" rep":"",a.rir!=null?"RIR "+a.rir:""].filter(Boolean).join(" ").replace(/\s+/g," ");
-  return a.tipo==="serie"?`serie ${v}${E(a.es)}`:a.tipo==="modifica"?`correggo la serie ${a.n}${E(a.es)}: ${v||a.nota||a.unita}`:a.tipo==="elimina"?`tolgo la serie ${a.n}${E(a.es)}`:a.tipo==="sposta"?`sposto la serie ${a.n}${E(a.es)} →${E(a.a_es)}`:a.tipo.replace(/_/g," ")+" "+(a.nome||a.valore||a.rapporto||a.secondi||a.es||""); }
+  return a.tipo==="serie"?`serie ${v}${E(a.es)}`:a.tipo==="modifica"?`correggo la serie ${a.n}${E(a.es)}: ${v||a.nota||a.unita}`:a.tipo==="elimina"?`tolgo la serie ${a.n}${E(a.es)}`:a.tipo==="sposta"?`sposto la serie ${a.n}${E(a.es)} →${E(a.a_es)}`:a.tipo==="attacco"?`${a.serie?"serie "+a.serie.join(" e "):"prossime serie"}${E(a.es)} con ${a.valore}`:a.tipo.replace(/_/g," ")+" "+(a.nome||a.valore||a.rapporto||a.secondi||a.es||""); }
 function trovaEx(nome){ const ok=id=>id&&EX[id]&&EX[id].kind!=="time"?id:null; return ok(exSameId(nome))||ok(findExStrict(nome))||ok(exSearch(nome,Object.keys(EX).filter(i=>EX[i].kind!=="time"&&!EX_ALIAS[i]))[0]); }
 function modificaSerie(k,j,a){ const x=setsOf(k)[j], u=a.unita||unitOf(x);
   if(a.scalini){ const ag=[x.rp||1,x.cw||0,x.gf||1]; ["rp","pv","cw","raw"].forEach(z=>delete x[z]); x.drop=a.scalini.map(d=>({kg:toKg(d.kg,u),...(u==="lb"?{v:d.kg}:{}),reps:d.rip})); x.kg=x.drop[0].kg; if(u==="lb"){ x.u="lb"; x.v=x.drop[0].v; } else { delete x.u; delete x.v; } x.reps=x.drop.reduce((s,d)=>s+d.reps,0); x.tipo=x.drop.every((d,i)=>!i||d.kg<x.drop[i-1].kg)?"drop set":"serie continua"; if(x.rir==null) x.rir=0; adjustSet(x,...ag); }
@@ -252,6 +257,9 @@ function esegui(az,text,es){ const c=st.cur, snap={cur:JSON.stringify({...c,chat
     else if(a.tipo==="elimina"||a.tipo==="sposta"){ da.push({k,x:setsOf(k)[a.n-1],a}); }
     else if(a.tipo==="attrezzo"){ const id=curList()[k][0], on=a.valore==="bilanciere"; if(!BAR_OK.has(id)){ msg.push(`Su ${esc(EX[id].n)} non si può scegliere tra manubri e bilanciere.`); continue; }
       setBar(k,on); if(a.anche_fatte) setsOf(k).forEach(x=>{ if(x.kg!=null&&!x.drop&&!!x.cw!==on) adjustSet(x,1,on?barCw():0); }); toc.add(k); msg.push(`${esc(EX[id].n)}: <b>${on?"bilanciere (kg per lato)":"manubri"}</b>${a.anche_fatte&&setsOf(k).length?" · corrette anche le serie fatte":""}`); }
+    else if(a.tipo==="attacco"){ const id=curList()[k][0], v=attNorm(id,a.valore), nome=v||"attacco solito"; toc.add(k);
+      if(a.serie){ a.serie.forEach(n=>{ const x=setsOf(k)[n-1]; if(!x) return; if(v) x.att=v; else delete x.att; delete x.pr; try{ prCheck(id,x,k); }catch(e){} }); msg.push(`${esc(EX[id].n)}, serie ${a.serie.join(" e ")}: <b>${esc(nome)}</b>${v?`<br><span class="muted">Confrontate solo con altre serie fatte così.</span>`:""}`); }
+      else { (c.att ||= {})[k]=v; if(!v) delete c.att[k]; msg.push(`${esc(EX[id].n)}, prossime serie: <b>${esc(nome)}</b>`); } }
     else if(a.tipo==="carrucola"&&c.pending&&c.pending.need==="unit"&&k===c.exIdx){ const P=c.pending; setAdj(k,a.rapporto,adjOf(k).cw); return logSet({...P,unitOk:true}); }
     else if(a.tipo==="carrucola"){ setAdj(k,a.rapporto,adjOf(k).cw); toc.add(k); msg.push(`${esc(EX[curList()[k][0]].n)}: <b>${a.rapporto===2?"carrucola 2:1, il carico reale è metà del pacco":"senza carrucola"}</b>`); }
     else if(a.tipo==="vai"){ if(k!==c.exIdx) goEx(k); qui=k; }
@@ -274,7 +282,7 @@ function esegui(az,text,es){ const c=st.cur, snap={cur:JSON.stringify({...c,chat
     const qua=c.exIdx; altre.forEach(([k,a])=>withEx(k,()=>a.scalini?logDrop(a.scalini.map(d=>({kg:d.kg,unit:a.unita,reps:d.rip})),`rir ${a.rir??0}`):isTimeIt(curList()[k])?logTimed():logSet({kg:a.kg,unit:a.unita,reps:a.rip,rir:a.rir,note:a.nota||"",__in:true}))); if(altre.length&&c.exIdx!==qua){ c.exIdx=qua; save(); }
     if(isTimeIt(item())&&mie.length) logTimed(); else if(mie.length){ c.lineQ=mie.map(([,a])=>a.scalini?{drop:a.scalini.map(d=>({kg:d.kg,unit:a.unita,reps:d.rip})),rir:a.rir}:{kg:a.kg,unit:a.unita,reps:a.rip,rir:a.rir,note:a.nota||""}); runLineQ(); } }
   if(!soloSerie){ if(toc.size&&!c.pending){ const w=[...toc].map(k=>setsOf(k).length>1&&!isTimeIt(curList()[k])?`<div class="muted xs">${esc(EX[curList()[k][0]].n)} ora: ${setsOf(k).map((x,j)=>`${j+1}) ${esc(setTxt(x))}${x.extra?" · extra":""}`).join(" · ")}</div>`:"").join(""); 
-      c.ann={...snap,dopo:JSON.stringify(c.log),text}; if(primaErr){ diario(primaErr,"corretto dopo con: "+text); c.lastTxt=null; }
+      c.ann={...snap,dopo:JSON.stringify(c.log),text}; if(primaErr&&az.some(a=>a.tipo!=="attacco")){ diario(primaErr,"corretto dopo con: "+text); c.lastTxt=null; }
       bot(`✏️ ${msg.join("<br>")}${w}<div class="qact"><button type="button" class="qa" data-act="annai|0">↶ Annulla</button></div>`); fixSync(); }
     else if(msg.length) bot(msg.join("<br>")); }
   save(); drawExbar(); drawTop(); drawChips(); }
@@ -283,7 +291,9 @@ function annullaAI(){ const c=st.cur, a=c&&c.ann; if(!a||a.dopo!==JSON.stringify
   diario(a.text,"✗ annullato dall'utente"); save(); drawVideo(); drawExbar(); drawTop(); drawChips(); fixSync(); bot("↶ Annullata l'ultima modifica: tutto com'era prima."); return true; }
 
 /* ---------- 3. senza AI ---------- */
-function senzaAI(text,perche){ const t=text.toLowerCase().trim(), i=st.cur.exIdx, tm=isTimeIt(item()); diario(text,"✗ AI: "+perche);
+function senzaAI(text,perche,img){ if(img){ diario("📷 "+text,"✗ AI: "+perche); st.cur.riprova=text; fotoRiprova=img; save();
+    bot(`Non ho cambiato niente: ${/offline|connessione/.test(perche)?"il telefono è offline":"ora nessun servizio gratuito che legge le foto risponde"}. Riprova, oppure scrivimi a parole che cosa si vede.<div class="qact"><button type="button" class="qa acc" data-act="riprova|0">↻ Riprova</button></div>`); return drawChips(); }
+  const t=text.toLowerCase().trim(), i=st.cur.exIdx, tm=isTimeIt(item()); diario(text,"✗ AI: "+perche);
   if(!tm){ const f=fixUnits(text);
     if(addPart(f)) return; if(isFix(t)&&/\d/.test(t)&&!CARR.test(t)) return fixSet(f.replace(/\b(?:un|una|uno)\b/gi," "));
     if(/^(sposta|metti|muovi)\b/.test(t)&&/(precedente|prima|successiv|dopo)/.test(t)) return moveLastSet(t);
