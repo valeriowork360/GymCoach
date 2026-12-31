@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "222";
+const APP_VERSION = "223";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -230,10 +230,13 @@ const advTxt = a => wTxt(a.p,a.u)+(a.bar?" per lato (bilanciere)":a.pack?" sul p
 function coachSet(it,set){ const a=advise(it,set); if(a.v==="up"&&(set.rir||0)<1&&set.reps<it[3]+2) return {...a,v:"ok",p:set.pv!=null?set.pv:valOf(set),kg:set.kg}; return a; }
 /* consiglio per la prossima seduta (double progression), nell'unità dell'ultima serie */
 /* sedute passate di un esercizio (più recente prima), solo serie allenanti con carico */
+/* un drop set vale per il suo primo scalino (una serie vera, a cedimento). Lo scarto se è fuori scala rispetto alle serie normali: di solito è un carico scritto "sul pacco" senza carrucola. */
+const primoScalino=x=>x.drop&&x.drop.length&&x.tipo!=="serie continua"&&!x.extra&&x.drop[0].kg&&x.drop[0].reps?{kg:x.drop[0].kg,...(x.drop[0].v!=null?{u:"lb",v:x.drop[0].v}:{}),reps:x.drop[0].reps,rir:0,t:x.t,daDrop:true}:null;
 function perfsOf(id){
-  const out=[]; for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id);
-    const ws=e?e.sets.filter(x=>!x.extra&&!x.drop&&x.kg!=null&&x.sec==null):[]; if(ws.length) out.push({date:h.start,sets:ws}); }
-  return out;
+  const nor=x=>!x.extra&&!x.drop&&x.kg!=null&&x.sec==null, S=[];
+  for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id); if(e) S.push({date:h.start,sets:e.sets}); }
+  const rif=S.flatMap(z=>z.sets.filter(x=>nor(x)&&x.reps)).slice(0,8).map(x=>e1(x)).filter(Boolean).sort((a,b)=>a-b), med=rif.length?rif[Math.floor(rif.length/2)]:0;
+  return S.map(z=>({date:z.date,sets:z.sets.map(x=>{ if(nor(x)) return x; const d=primoScalino(x); if(!d) return null; const q=med?e1(d)/med:1; return q<1.6&&q>0.6?d:null; }).filter(Boolean)})).filter(z=>z.sets.length);
 }
 /* ---------------- PIANO: legge lo storico e sceglie la leva (peso, ripetizioni, serie, recupero) ----------------
    Le soglie (5%, 21 giorni, 60 giorni…) sono regole pratiche dell'app, non numeri presi dagli studi. */
@@ -265,8 +268,10 @@ function plan(id,it,curSets){
   const bE=x=>Math.max(...x.sets.map(y=>y.kg*(1+Math.min(20,y.reps+(y.rir||0))/30))),   // oltre 20 rip la stima gonfia: conto al massimo 20
     w3=L.slice(0,3).filter(x=>L[0].date-x.date<=60*864e5).map(x=>({date:x.date,sets:tk==null?x.sets:x.sets.map(y=>toEq(y,tk))})), win=w3.filter(x=>{ const q=bE(x)/bE(w3[0]); return q<1.35&&q>0.74; }), base=win.reduce((a,b)=>bE(b)>bE(a)*1.005?b:a);   // salti così grandi = altra macchina: non si mescolano
   const ws=base.sets, F=x=>x.reps+(x.rir||0), okR=ws.filter(x=>F(x)>=lo);
-  let ref=okR.length?okR.reduce((a,b)=>b.kg>a.kg+0.01?b:a):ws.reduce((a,b)=>(e1(b)||0)>(e1(a)||0)?b:a);
-  let at=ws.filter(x=>Math.abs(x.kg-ref.kg)<0.01); const low=at.reduce((a,b)=>b.reps<a.reps?b:a);
+  /* serie di partenza: la più pesante nel range della seduta migliore; se lì non ce n'è, delle ultime 3; se non ce n'è nessuna, quella arrivata più vicino al range */
+  const tutte=win.flatMap(x=>x.sets), okT=tutte.filter(x=>F(x)>=lo), pes=l=>l.reduce((a,b)=>b.kg>a.kg+0.01?b:a);
+  let ref=okR.length?pes(okR):okT.length?pes(okT):tutte.reduce((a,b)=>F(b)>F(a)||F(b)===F(a)&&b.kg>a.kg?b:a);
+  let at=(okR.length?ws:(win.find(x=>x.sets.includes(ref))||base).sets).filter(x=>Math.abs(x.kg-ref.kg)<0.01); const low=at.reduce((a,b)=>b.reps<a.reps?b:a);
   let a=advise(it,ref); if(a.v==="up"&&advise(it,low).v!=="up") a={...advise(it,low),v:"all"};
   let u=a.u, pack=a.pack; const kg=p=>Math.max(0,(toKg(p,u)-(ref.cw||0))/(ref.rp||1)*(ref.gf||1)), R2=x=>Math.round(x*100)/100;
   const E3=win.map(bE), e=(mean(E3)+Math.max(...E3))/2, left=p=>kg(p)?Math.floor(30*(e/kg(p)-1)+1e-6):hi, T=trendOf(L);
@@ -274,7 +279,7 @@ function plan(id,it,curSets){
   if(gap>21&&p){ const st0=loadStep(id,u,p), q=Math.floor(p*0.9/st0+1e-6)*st0; if(q>0&&kg(q)>=kg(p)*0.8) p=q; mode="rientro"; }
   /* limiti presi dai dati: al massimo un gradino sopra l'ultima seduta (con i pesi usati lì), e un peso su cui nelle ultime 3 sedute non sei mai arrivato al minimo si abbassa */
   const same=q=>win.flatMap(x=>x.sets).filter(x=>Math.abs(x.kg/kg(q)-1)<0.01).map(F), /* rep possibili con quel peso secondo le ultime 3 sedute, contando anche le serie fatte con pesi maggiori */
-    puo=q=>Math.max(0,...win.flatMap(x=>x.sets).filter(x=>x.kg>=kg(q)*0.99).map(x=>30*((e1(x)||0)/kg(q)-1))), capR=q=>{ const z=same(q); return z.length?Math.max(...z)+2:99; }, from=ref, top=win[0].sets.reduce((a,b)=>b.kg>a.kg?b:a);
+    puo=q=>Math.max(0,...win.flatMap(x=>x.sets).filter(x=>x.kg>=kg(q)*0.99).map(x=>30*((e1(x)||0)/kg(q)-1))), capR=q=>{ const z=same(q); return z.length?Math.max(Math.max(...z)+2,Math.floor((Math.max(...z)+2+puo(q))/2+0.01)):99; }, from=ref, top=win[0].sets.reduce((a,b)=>b.kg>a.kg?b:a);
   if(p&&mode!=="rientro"&&mode!=="few"&&base!==win[0]){
     if(kg(p)>top.kg*1.005){ const m=kg(p); ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); const q=R2(p+loadStep(id,u,p)); if(kg(q)<=m*1.005) p=q; mode="torna"; }
     for(let z=0;z<2&&same(p).length&&puo(p)<lo-0.01;z++){ const q=R2(p-loadStep(id,u,p)); if(!(q>0)||kg(q)<from.kg*0.7) break; p=q; mode="torna"; } }
@@ -289,14 +294,14 @@ function plan(id,it,curSets){
   const lr=q=>kg(q)?Math.round(30*(e/kg(q)-1)):hi, bs=base.sets.reduce((a,b)=>(e1(b)||0)>(e1(a)||0)?b:a), ult=p?win[0].sets.filter(x=>Math.abs(x.kg/kg(p)-1)<0.01):[], piu=base===win[0]?1:0;   // mai meno di quanto fatto l'ultima volta con quel peso; se è stata la migliore, una in più
   const g1 = Math.min(p&&mode!=="few"?capR(p):99, mode==="up"||mode==="down"||mode==="rientro"||mode==="torna" ? clamp(lr(p),Math.min(lo,Math.max(1,lr(p))),hi) : mode==="all" ? hi
     : Math.max(ult.length?Math.min(cima?upAt:hi,ult[0].reps+piu):1, Math.min(cima?upAt:hi, at[0]?at[0].reps+2:99, lr(p)+((bs.rir||0)>=1?0:1))));
-  const goals=[g1]; for(let k=1;k<n;k++) goals.push(Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1))));
+  const goals=[Math.max(1,Math.floor(g1+0.01))]; for(let k=1;k<n;k++) goals.push(Math.floor(0.01+Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1)))));
   const W=weekSets(id), causes=T.k==="calo"||T.k==="stallo"?causesOf(id,it,T):[];
   const lt=x=>wTxt(x,u)+(isBar(ref)?" per lato (bilanciere)":pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
   let leva, perche;
   if(mode==="rientro"){ leva="riparti"; perche=`Sono passati ${gap} giorni: riparti un po' più leggero, poi torni su in fretta.`; }
   else if(mode==="torna"){ leva="peso"; perche=`Il ${dateTxt(base.date)} hai fatto ${wTxt(from.pv!=null?from.pv:valOf(from),unitOf(from))} × ${from.reps}, la migliore delle ultime 3 sedute. ${kg(p)>top.kg*1.005?"L'ultima volta eri più leggero: risali un gradino alla volta.":"Con il peso di oggi punta a più ripetizioni, poi risali."}`; }
   else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rep) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
-  else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rip: un gradino in meno e ricostruisci.`; }
+  else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rep: un gradino in meno e ricostruisci.`; }
   else if(!p){ leva="ripetizioni"; perche="A corpo libero: aggiungi ripetizioni."; }
   else if(upAt>30){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: troppo. Aggiungi ripetizioni fino a 30, oppure usa micro-pesi o una variante più dura.`; }
   else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rep, così a ${lt(up)} resti nel range.`; }
