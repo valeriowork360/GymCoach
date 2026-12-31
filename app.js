@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "223";
+const APP_VERSION = "224";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -162,8 +162,8 @@ const setWB0  = s => { const w=setW(s); if(s.kg==null||isBar(s)) return w; const
   if(lb&&kg) return w; if(s.u==="lb"||lb) return `${w} (≈${r1(s.kg)} kg)`; return `${w} (≈${r1(s.kg/LB)} lb)`; };
 const modeOf = id => (EX[id]&&EX[id].kind!=="time") ? (EX[id].lm || LOAD_MODE[EX[id].eq||"machine"] || "totale") : "";
 function incFor(id,u){ const eq=EX[id].eq||"machine"; return (u==="lb"?st.settings.incLb[eq]:st.settings.inc[eq])||(u==="lb"?5:2.5); }
-function dropTxt(s){ const u=s.u==="lb"?"lb":"kg", val=d=>u==="lb"?(d.v??d.kg/0.4536):d.kg, vol=s.drop.reduce((a,d)=>a+val(d)*(d.reps||0),0), n=s.drop.reduce((a,d)=>a+(d.reps||0),0);
-  return s.drop.map(d=>kgTxt(val(d))).join("→")+` ${u} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rep · tot ${kgTxt(Math.round(vol*10)/10)} ${u} · media ${kgTxt(n?Math.round(vol/n*10)/10:0)} ${u}/rep`; }
+function dropTxt(s){ const u=s.u==="lb"?"lb":"kg", val=d=>u==="lb"?(d.v??d.kg/0.4536):d.kg, vis=d=>d.pv!=null?d.pv:val(d), vol=s.drop.reduce((a,d)=>a+val(d)*(d.reps||0),0), n=s.drop.reduce((a,d)=>a+(d.reps||0),0), ad=s.drop[0].pv!=null;
+  return s.drop.map(d=>kgTxt(vis(d))).join("→")+` ${u}${ad?(isBar(s)?"/lato":" sul pacco"):""} × `+s.drop.map(d=>d.reps).join("+")+` = ${s.reps} rep · tot ${kgTxt(Math.round(vol*10)/10)} ${u}${ad?" reali":""} · media ${kgTxt(n?Math.round(vol/n*10)/10:0)} ${u}/rep`; }
 /* ultimo drop set dello stesso esercizio nello storico, per il confronto */
 function prevDrop(id){ for(let i=st.history.length-1;i>=0;i--){ const e=st.history[i].ex.find(x=>x.ex===id); const d=e&&[...e.sets].reverse().find(x=>x.drop&&x.drop.length); if(d) return {s:d,date:st.history[i].start}; } return null; }
 /* 1RM stimato dopo ogni serie: la serie appena registrata, la scorsa volta e la migliore di sempre sull'esercizio
@@ -171,10 +171,10 @@ function prevDrop(id){ for(let i=st.history.length-1;i>=0;i--){ const e=st.histo
 function rmLine(s,id){ const v=e1(s); if(!v) return "";
   const num=x=>{ const k=Math.round(x*10)/10; return `<b>${kgTxt(k)} kg</b>${s.u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(x/LB))} lb)</span>`:""}`; };
   const top=sets=>pickBest(sets.filter(x=>countsInStats(x)&&x.kg&&x.reps),x=>e1(x));
-  let last=null,best=null;
-  const see=(sets,date)=>{ const b=top(sets); if(!b) return null; const o={v:b.v,date,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}; if(!best||o.q>best.q||(o.q===best.q&&o.v>best.v)) best=o; return o; };
-  st.history.forEach(h=>h.ex.forEach(e=>{ if(e.ex===id){ const o=see(e.sets,h.start); if(o&&(!last||o.date>=last.date)) last=o; } }));
-  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) see(setsOf(k),null); });
+  /* stessa "migliore" mostrata nella scheda dell'esercizio; vale "oggi" se una serie di adesso la supera */
+  const bp=bestPerf(id); let last=null, best=bp?{v:bp.e,date:bp.date}:null;
+  for(let i=st.history.length-1;i>=0&&!last;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id), b=e&&top(e.sets); if(b) last={v:b.v,date:h.start}; }
+  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id){ const b=top(setsOf(k)); if(b&&(!best||b.v>best.v+1e-9)) best={v:b.v,date:null}; } });
   return `<div style="margin-top:4px">1RM questa serie: ${num(v)}${isBar(s)?` <span class="muted">(equivalente a manubrio)</span>`:""}<br>Scorsa volta${last?` (${dateTxt(last.date)}): ${num(last.v)}`:": —"}${best?`<br>Migliore (${best.date?dateTxt(best.date):"oggi"}): ${num(best.v)}`:""}</div>`; }
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
 function setTxt0(s){ if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})`; }
@@ -230,17 +230,16 @@ const advTxt = a => wTxt(a.p,a.u)+(a.bar?" per lato (bilanciere)":a.pack?" sul p
 function coachSet(it,set){ const a=advise(it,set); if(a.v==="up"&&(set.rir||0)<1&&set.reps<it[3]+2) return {...a,v:"ok",p:set.pv!=null?set.pv:valOf(set),kg:set.kg}; return a; }
 /* consiglio per la prossima seduta (double progression), nell'unità dell'ultima serie */
 /* sedute passate di un esercizio (più recente prima), solo serie allenanti con carico */
-/* un drop set vale per il suo primo scalino (una serie vera, a cedimento). Lo scarto se è fuori scala rispetto alle serie normali: di solito è un carico scritto "sul pacco" senza carrucola. */
-const primoScalino=x=>x.drop&&x.drop.length&&x.tipo!=="serie continua"&&!x.extra&&x.drop[0].kg&&x.drop[0].reps?{kg:x.drop[0].kg,...(x.drop[0].v!=null?{u:"lb",v:x.drop[0].v}:{}),reps:x.drop[0].reps,rir:0,t:x.t,daDrop:true}:null;
+/* un drop set vale per il suo primo scalino: una serie vera, a cedimento (nelle serie continue solo se ha almeno 5 rep) */
+const primoScalino=x=>{ const d=x.drop&&x.drop[0]; if(!d||x.extra||!d.kg||!d.reps||x.tipo==="serie continua"&&d.reps<5) return null; return {kg:d.kg,...(x.u==="lb"?{u:"lb",v:d.v}:{}),reps:d.reps,rir:0,t:x.t,daDrop:true,...(d.pv!=null?{pv:d.pv,...(x.rp?{rp:x.rp}:{}),...(x.cw?{cw:x.cw}:{}),...(x.gf?{gf:x.gf}:{})}:{})}; };
 function perfsOf(id){
-  const nor=x=>!x.extra&&!x.drop&&x.kg!=null&&x.sec==null, S=[];
-  for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id); if(e) S.push({date:h.start,sets:e.sets}); }
-  const rif=S.flatMap(z=>z.sets.filter(x=>nor(x)&&x.reps)).slice(0,8).map(x=>e1(x)).filter(Boolean).sort((a,b)=>a-b), med=rif.length?rif[Math.floor(rif.length/2)]:0;
-  return S.map(z=>({date:z.date,sets:z.sets.map(x=>{ if(nor(x)) return x; const d=primoScalino(x); if(!d) return null; const q=med?e1(d)/med:1; return q<1.6&&q>0.6?d:null; }).filter(Boolean)})).filter(z=>z.sets.length);
+  const out=[]; for(let i=st.history.length-1;i>=0;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id); if(!e) continue;
+    const sets=e.sets.map(x=>x.extra||x.kg==null||x.sec!=null?null:x.drop?primoScalino(x):x).filter(Boolean); if(sets.length) out.push({date:h.start,sets}); }
+  return out;
 }
 /* ---------------- PIANO: legge lo storico e sceglie la leva (peso, ripetizioni, serie, recupero) ----------------
    Le soglie (5%, 21 giorni, 60 giorni…) sono regole pratiche dell'app, non numeri presi dagli studi. */
-const okSets = l => (l||[]).filter(x=>!x.extra&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps);
+const okSets = l => (l||[]).map(x=>x.drop?primoScalino(x):x).filter(x=>x&&!x.extra&&!x.drop&&x.sec==null&&x.kg!=null&&x.reps);
 const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
 /* forza stimata di una seduta: oltre le 20 ripetizioni la stima non è affidabile */
 function sessE(l){ const g=l.filter(x=>x.reps+(x.rir||0)<=20), v=(g.length?g:l).map(x=>e1(x)||0); return Math.max(...v); }
@@ -445,16 +444,18 @@ function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); le
   return t;
 }
 /* seduta migliore di un esercizio: quella con il massimale stimato (e1RM) più alto tra le serie allenanti */
+/* su cavi e macchine un 1RM oltre il 35% sopra l'ultima sessione = altra macchina (altra palestra): non è un record confrontabile */
+const altraMacchina=(id,e,ultimo)=>!["db","bb","bw","smith","plate"].includes((EX[id]||{}).eq||"machine")&&ultimo>0&&e>ultimo*1.35;
 /* sessione migliore = 1RM stimato più alto; tra sessioni pari (entro l'1%) la più recente */
 function bestPerf(exId){
   const L=[]; st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
     const b=pickBest(e.sets.filter(s=>!s.extra&&s.sec==null&&s.kg!=null&&s.reps),s=>e1(s)); if(b) L.push({date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}); });
-  if(!L.length) return null; const q=Math.max(...L.map(x=>x.q)), P=L.filter(x=>x.q===q), m=Math.max(...P.map(x=>x.e));
+  if(!L.length) return null; const ul=L[L.length-1].e, C=L.filter(x=>!altraMacchina(exId,x.e,ul)), q=Math.max(...C.map(x=>x.q)), P=C.filter(x=>x.q===q), m=Math.max(...P.map(x=>x.e));
   return P.filter(x=>x.e>=m*0.99).pop();
 }
 /* le due sessioni prima dell'ultima, una riga ciascuna */
 function altrePerf(id,n=2){ const out=[]; let salta=true; for(let i=st.history.length-1;i>=0&&out.length<n;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id&&x.sets.length); if(!e) continue; if(salta){ salta=false; continue; } const w=e.sets.filter(x=>!x.extra&&x.sec==null&&x.kg!=null); if(w.length) out.push({date:h.start,sets:w}); } return out; }
-const breveTxt=x=>x.drop&&x.drop.length?`⬇ ${x.drop.map(d=>kgTxt(d.v!=null?d.v:d.kg)).join("→")} ${unitOf(x)} × ${x.drop.map(d=>d.reps).join("+")}`:`${wTxt(x.pv!=null?x.pv:valOf(x),unitOf(x))}${isBar(x)?"/lato":""} × ${x.reps}`;
+const breveTxt=x=>x.drop&&x.drop.length?`⬇ ${x.drop.map(d=>kgTxt(d.pv!=null?d.pv:d.v!=null?d.v:d.kg)).join("→")} ${unitOf(x)}${isBar(x)?"/lato":""} × ${x.drop.map(d=>d.reps).join("+")}`:`${wTxt(x.pv!=null?x.pv:valOf(x),unitOf(x))}${isBar(x)?"/lato":""} × ${x.reps}`;
 function introExercise(){
   if(isTimeIt(item())) return introTimed();
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
@@ -528,6 +529,7 @@ function logDrop(pairs,text){
   const i=st.cur.exIdx, sets=setsOf(i), n=item()[1], ws=workSets(i), extra=ws.length>=n;
   const isDrop=pairs.every((x,i)=>!i||x.kg<pairs[i-1].kg), tipo=isDrop?"drop set":"serie continua", top=drop.reduce((a,d)=>d.kg>a.kg?d:a,drop[0]);
   const set={kg:drop[0].kg,...(u==="lb"?{u:"lb",v:pairs[0].kg}:{}),reps:tot,rir,drop,tipo,t:Date.now(),...(barMode(i)?{m:"Bilanciere"}:{}),...(extra?{extra:true}:{})};
+  { const a=adjOf(i); if(adjOn(a)) adjustSet(set,a.r,a.cw,a.gf); }
   sets.push(set); save();
   const pd=prevDrop(item()[0]), cmp=pd?(()=>{ const a=setVol(set), b=setVol(pd.s), dv=Math.round((a-b)*10)/10; return `<br><span class="muted">Ultimo drop set (${dateTxt(pd.date)}): ${esc(dropTxt(pd.s))} → lavoro ${dv>=0?"+":""}${kgTxt(dv)} kg.</span>`; })():"";
   bot(`${extra?(isDrop?"Drop set":"Serie continua")+" extra":"Serie "+(ws.length+1)+"/"+n+" · "+tipo} su <b>${esc(EX[item()[0]].n)}</b>: <b>${esc(dropTxt(set))}</b>, RIR ${rirTxt(rir)}${rm?"":" (fino a cedimento)"}.${rmLine(set,item()[0])}${cmp}`);
@@ -619,7 +621,7 @@ function fixSet(raw){
   const setKg=(v,u)=>{ const rp=x.rp>1?x.rp:0, cw=x.cw||0, had=rp||cw||(x.gf&&x.gf!==1); delete x.rp; delete x.pv; delete x.cw; delete x.raw; x.kg=toKg(v,u); if(u==="lb"){ x.u="lb"; x.v=v; } else { delete x.u; delete x.v; } if(had) adjustSet(x,rp||1,cw); };
   const reDrop=(D,u)=>{ x.drop=D; x.kg=D[0].kg; if(u==="lb"){ x.u="lb"; x.v=D[0].v; } else { delete x.u; delete x.v; } x.reps=D.reduce((a,d)=>a+d.reps,0); x.tipo=D.every((d,i)=>!i||d.kg<D[i-1].kg)?"drop set":"serie continua"; };
   const rm=t.match(/\brir\s*(\d(?:[.,]5)?)|(\d(?:[.,]5)?)\s*rir\b/), setRir=v=>{ x.rir=v; if(v%1) x.rt=`${Math.floor(v)}–${Math.ceil(v)}`; else delete x.rt; };
-  if(pairs.length>=2){ const u=(pairs.find(z=>z.unit)||{}).unit||unitOf(x); ["rp","pv","cw","raw"].forEach(z=>delete x[z]); reDrop(pairs.map(z=>({kg:toKg(z.kg,u),...(u==="lb"?{v:z.kg}:{}),reps:z.reps})),u); if(rm) setRir(F(rm[1]||rm[2])); ch=true; }
+  if(pairs.length>=2){ const u=(pairs.find(z=>z.unit)||{}).unit||unitOf(x); const ag=[x.rp||1,x.cw||0,x.gf||1]; ["rp","pv","cw","raw"].forEach(z=>delete x[z]); reDrop(pairs.map(z=>({kg:toKg(z.kg,u),...(u==="lb"?{v:z.kg}:{}),reps:z.reps})),u); adjustSet(x,...ag); if(rm) setRir(F(rm[1]||rm[2])); ch=true; }
   else if(x.drop&&nums.length){ const D=x.drop.map(d=>({...d})), u=unitOf(x), val=d=>u==="lb"?d.v:d.kg, near=v=>D.find(d=>Math.abs(val(d)-v)<0.01), q=parseSet(t), kgS=(d,v)=>{ d.kg=toKg(v,u); if(u==="lb") d.v=v; };
     if(pairs.length===1){ const d=W!=null&&near(W)||near(pairs[0].kg); if(d){ kgS(d,pairs[0].kg); d.reps=pairs[0].reps; ch=true; } }
     else if(W!=null&&nums.length===1&&!rm){ const a=near(W), b=D.filter(d=>d.reps===W); if(a&&!/rip|rep/.test(t)&&!/rip|rep/.test(wrong[0][1])){ kgS(a,nums[0]); ch=true; } else if(b.length===1){ b[0].reps=nums[0]; ch=true; } }
@@ -703,7 +705,7 @@ function logSet(p){
   const pr=p.noPr?null:prCheck(id,set,i); if(pr) txt=pr+txt;
   bot(txt+rmLine(set,id)+exSummary(i,id)+(extra && !p.__in && workSets(i).length>=n ? `<div style="margin-top:6px">Cosa fai adesso?</div>${choiceHtml(i)}` : ""));
   if(lastOfEx){
-    { const w=okSets(setsOf(i)), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps, lo=it[2], sotto=y.reps<lo&&x.reps>=lo, breve=list0Rest(i)<=90, poco=m<(breve?1.9:list0Rest(i)/60+0.5);
+    { const w=okSets(setsOf(i)).filter(x=>!x.daDrop), y=w[w.length-1], x=w[w.length-2]; if(x&&y&&Math.abs(x.kg-y.kg)<0.01&&x.t&&y.t){ const m=(y.t-x.t)/6e4, d=1-y.reps/x.reps, lo=it[2], sotto=y.reps<lo&&x.reps>=lo, breve=list0Rest(i)<=90, poco=m<(breve?1.9:list0Rest(i)/60+0.5);
       if(sotto||d>=0.25&&m<3){ const rec=`recupera ${breve?"2 minuti":"1 minuto in più"}`;
         bot(`⏱ Da ${x.reps} a ${y.reps} rep${sotto?`, sotto le ${lo} del range`:""}. La prossima volta ${!poco?"scala di un gradino nell'ultima serie: il recupero era già sufficiente":sotto?`${rec} o, se non basta, scala di un gradino`:rec}.`); } } }
     const nt=nextTime(it,setsOf(i),(perfsOf(id)[0]||{}).sets);
@@ -1873,7 +1875,12 @@ $("#sheet").onclick=e=>{ if(e.target.id==="sheet") closeSheet(); };
 const gymF = id => ((st.gymRatio||{})[id])||1;
 function adjOf(k){ const id=st.cur&&curList()[k]?curList()[k][0]:null; return {r:((st.cur&&st.cur.rat)||{})[k]||1, cw:((st.cur&&st.cur.cw)||{})[k]||0, gf:id?gymF(id):1}; }
 const adjOn = a => a.r>1||!!a.cw||a.gf!==1;
-function adjustSet(x,r,cw,gf){ if(x.kg==null||x.sec!=null) return; const u=unitOf(x), pv=x.pv!=null?x.pv:valOf(x); if(gf==null) gf=x.gf||1;
+function adjustSet(x,r,cw,gf){ if(x.kg==null||x.sec!=null) return;
+  /* drop set: carrucola, bilanciere e palestra valgono per ogni scalino */
+  if(x.drop&&x.drop.length){ const lb=x.u==="lb", g=gf==null?(x.gf||1):gf, on=r>1||!!cw||g!==1; if(on){ if(r>1) x.rp=r; else delete x.rp; if(cw) x.cw=cw; else delete x.cw; if(g!==1) x.gf=g; else delete x.gf; } else ["rp","cw","gf"].forEach(k=>delete x[k]);
+    x.drop.forEach(d=>{ const o={kg:d.kg,sec:null,...(lb?{u:"lb",v:d.v}:{}),...(d.pv!=null?{pv:d.pv}:{})}; adjustSet(o,r,cw,g); d.kg=o.kg; if(lb) d.v=o.v; if(o.pv!=null) d.pv=o.pv; else delete d.pv; });
+    x.kg=x.drop[0].kg; if(lb) x.v=x.drop[0].v; if(x.drop[0].pv!=null) x.pv=x.drop[0].pv; else delete x.pv; return; }
+  const u=unitOf(x), pv=x.pv!=null?x.pv:valOf(x); if(gf==null) gf=x.gf||1;
   if(!(r>1)&&!cw&&gf===1){ x.kg=toKg(pv,u); if(u==="lb") x.v=pv; delete x.pv; delete x.rp; delete x.cw; delete x.gf; return; }
   x.pv=pv; if(r>1) x.rp=r; else delete x.rp; if(cw) x.cw=cw; else delete x.cw; if(gf!==1) x.gf=gf; else delete x.gf;
   const k=Math.max(0,(toKg(pv,u)-(cw||0))/(r||1)*gf); x.kg=Math.round(k*100)/100; if(u==="lb") x.v=Math.round(fromKg(k,"lb")*100)/100; delete x.raw; }
@@ -3624,3 +3631,6 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
 (function braccia3(){ if(st.ui.braccia3) return; st.ui.braccia3=true; if(st.program&&st.program.quando){ let n=0; Object.values(st.program.sessions).flat().forEach(x=>{ if(["lat_raise","rope_pd","hammer","cable_lat","rev_pec","oh_ext","db_curl"].includes(x[0])&&x[1]===2){ x[1]=3; n++; } }); if(n){ applyProgram(st.program); render(); } } save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); })();
 /* 29/12/2026: note di stacco rumeno e leg extension della split in prova */
 (function note216(){ if(st.ui.note216) return; st.ui.note216=true; if(st.program&&st.program.quando){ (st.program.sessions.LEGS||[]).forEach(x=>{ if(x[0]==="db_rdl"&&x[5]==="RIR 2, straps") x[5]="RIR 2, straps. Resta tra 8 e 12, non vicino a 20"; if(x[0]==="leg_ext"&&x[5]==="Discesa lenta") x[5]="Discesa lenta. Punta a 10–15, fino a 20 va bene"; }); applyProgram(st.program); } save(); })();
+/* 31/12/2026: drop set registrati col numero sul pacco (o per lato) mentre le altre serie dello stesso giorno hanno carrucola, bilanciere o palestra: applico la stessa conversione */
+(function dropReali(){ try{ if(st.ui.dropReali) return; st.ui.dropReali=true; const fix=sets=>{ const a=sets.find(x=>!x.drop&&x.pv!=null&&(x.rp>1||x.cw||x.gf)); if(a) sets.forEach(x=>{ if(x.drop&&x.drop.length&&x.drop[0].pv==null) adjustSet(x,a.rp||1,a.cw||0,a.gf||1); }); };
+  st.history.forEach(h=>h.ex.forEach(e=>fix(e.sets))); if(st.cur) curList().forEach((_,k)=>fix(setsOf(k))); save(); render(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); }catch(e){ console.warn("dropReali",e); } })();
