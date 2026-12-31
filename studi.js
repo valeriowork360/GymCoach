@@ -1,4 +1,4 @@
-/* Enciclopedia dell'allenamento: solo voci controllate sulla fonte (27/12/2026).
+/* Enciclopedia dell'allenamento: solo voci controllate sulla fonte (27/12/2026; voce «presa» il 31/12/2026).
    fare = cosa fare · dati = cosa è stato misurato · limiti = cosa NON dimostra · regola = scelta pratica dell'app, non uno studio */
 const STUDI=[
 {id:"scelta",t:"Come scegliere il peso",k:"carico iniziale primo peso nuovo esercizio percentuale autoregolazione",
@@ -84,6 +84,12 @@ const STUDI=[
  limiti:"Uno studio solo, sulle gambe, con stop completo: non dice nulla di uno scarico leggero in chi è davvero affaticato.",
  regola:"Usarla in base ai segnali è una scelta pratica, non un risultato di questo studio.",
  l:[["Coleman 2024","https://pubmed.ncbi.nlm.nih.gov/38274324/"]]},
+{id:"presa",t:"Rematore seduto: barra larga o triangolo",k:"presa seated row pulley barra larga triangolo stretta maniglia dorsale trapezio schiena",
+ fare:"Barra larga per dare più lavoro al trapezio, triangolo per darne di più al gran dorsale. I kg non si confrontano: con la barra larga se ne usano meno.",
+ dati:["14 uomini allenati, stesso rematore al cavo: col triangolo più attivazione del gran dorsale, con la barra larga di trapezio (alto, medio, basso) e deltoide laterale. Nessuna differenza riportata su deltoide posteriore e bicipite.","Carico per 8 ripetizioni massime: 50,2 kg col triangolo, 41,4 kg con la barra larga."],
+ limiti:"È attività elettrica misurata in una seduta, non crescita muscolare. Campione piccolo, solo uomini.",
+ regola:"L'app tiene un solo esercizio, ma confronta consigli e record solo tra serie fatte con la stessa maniglia.",
+ l:[["Padovan 2025","https://pmc.ncbi.nlm.nih.gov/articles/PMC13795292/"]]},
 {id:"ordine",t:"Ordine degli esercizi e periodizzazione",k:"ordine prima ultimo periodizzazione programma",
  fare:"Metti per primo l'esercizio in cui vuoi più forza. Per la massa l'ordine conta poco.",
  dati:["ACSM 2026: l'esercizio fatto a inizio seduta migliora di più in forza; nessun effetto dell'ordine sulla massa.","ACSM 2026: periodizzare non è risultato chiaramente superiore a un programma normale con progressione; nessun effetto sulla massa."],

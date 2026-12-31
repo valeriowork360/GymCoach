@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "227";
+const APP_VERSION = "228";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -179,7 +179,7 @@ function rmLine(s,id){ const v=e1(s); if(!v) return "";
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
 /* maniglia/attacco usato in una serie quando non è quello solito dell'esercizio ("barra dritta" sul pushdown alla corda).
    È un'impostazione della serie, non un altro esercizio; con un attacco diverso i kg non si confrontano, quindi consigli e record restano separati */
-const attOf=k=>((st.cur&&st.cur.att)||{})[k]||"", attS=x=>x&&x.att||"", ATT_SOLITO={rope_pd:/cord|rope|fune/,cs_row:/larg|wide/};
+const attOf=k=>((st.cur&&st.cur.att)||{})[k]||"", attS=x=>x&&x.att||"", ATT_SOLITO={rope_pd:/cord|rope|fune/,cx_seated_row:/^(?:presa )?(?:a |con )?(?:la )?barra(?: dritta| larga| lunga)?$|larg|wide/};
 const attNorm=(id,v)=>{ const t=String(v||"").trim().toLowerCase().replace(/^(?:con|col|la|il|lo|una?)\s+/,"").slice(0,40); return !t||/^(?:normale|solit[oa]|standard|quell[oa] solit[oa])$/.test(t)||(ATT_SOLITO[id]&&ATT_SOLITO[id].test(t))?"":t; };
 function setTxt0(s){ const a=s.att?" · "+s.att:""; if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})${a}`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})${a}`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
@@ -284,10 +284,11 @@ function plan(id,it,curSets){
   const same=q=>win.flatMap(x=>x.sets).filter(x=>Math.abs(x.kg/kg(q)-1)<0.01).map(F), /* rep possibili con quel peso secondo le ultime 3 sedute, contando anche le serie fatte con pesi maggiori */
     puo=q=>Math.max(0,...win.flatMap(x=>x.sets).filter(x=>x.kg>=kg(q)*0.99).map(x=>30*((e1(x)||0)/kg(q)-1))), capR=q=>{ const z=same(q); return z.length?Math.max(Math.max(...z)+2,Math.floor((Math.max(...z)+2+puo(q))/2+0.01)):99; }, from=ref, top=win[0].sets.reduce((a,b)=>b.kg>a.kg?b:a);
   if(p&&mode!=="rientro"&&mode!=="few"&&base!==win[0]){
-    if(kg(p)>top.kg*1.005){ const m=kg(p); ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); const q=R2(p+loadStep(id,u,p)); if(kg(q)<=m*1.005) p=q; mode="torna"; }
+    if(T.k==="calo"&&kg(p)>top.kg*1.005){ ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); mode="resta"; }   // in calo non si propone più peso dell'ultima volta
+    else if(kg(p)>top.kg*1.005){ const m=kg(p); ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); const q=R2(p+loadStep(id,u,p)); if(kg(q)<=m*1.005) p=q; mode="torna"; }
     for(let z=0;z<2&&same(p).length&&puo(p)<lo-0.01;z++){ const q=R2(p-loadStep(id,u,p)); if(!(q>0)||kg(q)<from.kg*0.7) break; p=q; mode="torna"; } }
   /* a parità di peso conta la seduta in cui hai fatto più ripetizioni */
-  if(p){ const eq=win.map(x=>x.sets.filter(y=>Math.abs(y.kg/kg(p)-1)<0.01)).filter(x=>x.length); if(eq.length&&(mode==="ok"||mode==="more"||mode==="few")) at=eq.reduce((a,b)=>b[0].reps>a[0].reps?b:a); }
+  if(p){ const eq=win.map(x=>x.sets.filter(y=>Math.abs(y.kg/kg(p)-1)<0.01)).filter(x=>x.length); if(eq.length&&(mode==="ok"||mode==="more"||mode==="few"||mode==="resta")) at=eq.reduce((a,b)=>b[0].reps>a[0].reps?b:a); }
   const cima=win[0].sets.filter(x=>x.kg>=kg(p)*0.995).length>=n&&win[0].sets.every(x=>x.reps>=hi);
   if(mode==="up"&&base!==win[0]&&p&&30*(e/kg(p)-1)<lo-0.5){ p=ref.pv!=null?ref.pv:valOf(ref); mode="more"; }   // la migliore dice di salire, l'insieme no
   const step=p?loadStep(id,u,p):0, up=R2(p+step), pct=p&&kg(p)?kg(up)/kg(p)-1:0;
@@ -303,6 +304,7 @@ function plan(id,it,curSets){
   let leva, perche;
   if(mode==="rientro"){ leva="riparti"; perche=`Sono passati ${gap} giorni: riparti un po' più leggero, poi torni su in fretta.`; }
   else if(mode==="torna"){ leva="peso"; perche=`Il ${dateTxt(base.date)} hai fatto ${wTxt(from.pv!=null?from.pv:valOf(from),unitOf(from))} × ${from.reps}, la migliore delle ultime 3 sedute. ${kg(p)>top.kg*1.005?"L'ultima volta eri più leggero: risali un gradino alla volta.":"Con il peso di oggi punta a più ripetizioni, poi risali."}`; }
+  else if(mode==="resta"){ leva="ripetizioni"; perche=`Nelle ultime sedute sei in calo: resta sul peso dell'ultima volta, riprendi le ripetizioni e poi sali (regola pratica).`; }
   else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rep) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
   else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rep: un gradino in meno e ricostruisci.`; }
   else if(!p){ leva="ripetizioni"; perche="A corpo libero: aggiungi ripetizioni."; }
@@ -311,7 +313,7 @@ function plan(id,it,curSets){
   else if(mode==="all"){ leva="ripetizioni"; perche=`Una serie è già in cima: porta anche le altre a ${hi}, poi sali.`; }
   else { leva="ripetizioni"; perche=`Sei dentro il range ${lo}–${hi}: aggiungi ripetizioni, il peso sale dopo.`; }
   let avviso="";
-  if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · ${causes[0]}`:""}.`;
+  if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · possibile causa: ${causes[0]}`:""}.`;
   else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${W.n<10?`aggiungi 1 serie (${W.g}: ${W.n} in 7 giorni)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
   if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
   const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rep`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rep in tutte le serie`;
@@ -1640,7 +1642,7 @@ function render(){
 const PRESETS = [
  {k:"due", n:"Due sedute al giorno (4 giorni)", d:"G1 Push + Pull, G2 riposo, G3 Gambe + Spalle e braccia, G4 riposo", p:()=>({sessions:{
    "PUSH":[["db_flat",2,6,10,180],["db_incl",2,8,12,150],["cable_fly",2,12,15,90],["lat_raise",3,12,20,90],["rope_pd",3,10,15,90]],
-   "PULL":[["lat_pd",2,8,12,150],["cs_row",2,8,12,150,"Presa larga"],["sa_pd",2,10,15,90],["hammer",3,10,15,90]],
+   "PULL":[["lat_pd",2,8,12,150],["cx_seated_row",2,8,12,150,"Presa a barra"],["sa_pd",2,10,15,90],["hammer",3,10,15,90]],
    "LEGS":[["leg_press",2,9,12,180,"Piedi larghi e bassi, bacino incollato"],["db_rdl",2,8,12,180,"RIR 2, straps. Resta tra 8 e 12, non vicino a 20","bil"],["leg_curl",2,10,15,150,"Controlla la discesa"],["leg_ext",2,10,15,90,"Discesa lenta. Punta a 10–15, fino a 20 va bene"],["seat_calf",3,10,20,90,"Pausa di 1–2 s in basso. In alternativa calf alla leg press"]],
    "SPALLE E BRACCIA":[["cable_lat",3,12,20,90],["rev_pec",3,12,20,90],["oh_ext",3,10,15,90],["db_curl",3,10,15,90,"Poi addome, se vuoi: + Esercizio"]]},
    cycle:["PUSH","PULL","REST","LEGS","SPALLE E BRACCIA","REST"],
@@ -3663,3 +3665,14 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
   else { const h=st.history.find(x=>x.id===SID), e=h&&h.ex.find(x=>x.ex==="rope_pd"); if(e) S=e.sets; }
   const T=S&&S.filter(x=>x.reps===20&&x.kg===17.5); if(!T||!T.length) return; T.forEach(x=>{ x.att="barra dritta"; delete x.pr; }); st.ui.barra3112=true; save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000);
  }catch(e){} })();
+/* 31/12/2026: nella PULL il rematore è la Seated row con presa a barra, non la Cybex row (anche nella seduta di oggi, serie comprese) */
+(function rowBarra(){ try{ if(st.ui.rowBarra) return; st.ui.rowBarra=true; const DA="cs_row", A="cx_seated_row", SID="mybk9i0qv06q";
+  const fix=L=>L.forEach(x=>{ delete x.m; delete x.pr; if(x.kg!=null&&x.sec==null) adjustSet(x,x.rp||1,x.cw||0,gymF(A)); });
+  const c=st.cur&&st.cur.session==="PULL"?st.cur:null, L0=c?curList():[], era=L0.findIndex(x=>x[0]===DA);   // prima di cambiare la scheda
+  const P=st.program&&st.program.quando&&st.program.sessions.PULL, i=P?P.findIndex(x=>x[0]===DA):-1;
+  if(i>=0&&!P.some(x=>x[0]===A)){ P[i]=[A,...P[i].slice(1,5),"Presa a barra"]; applyProgram(st.program);
+    if(c){ if((c.subs||{})[i]===A) delete c.subs[i];
+      if(era===i){ fix(setsOf(i)); if(c.exIdx===i&&!setsOf(i).length){ c.pending=null; setTimeout(()=>{ try{ introExercise(); }catch(e){} },900); } } } }
+  const h=st.history.find(x=>x.id===SID), e=h&&h.ex.find(x=>x.ex===DA); if(e&&!h.ex.some(x=>x.ex===A)){ e.ex=A; if(e.al_posto_di===A) delete e.al_posto_di; fix(e.sets); }
+  save(); render(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000);
+ }catch(e){ console.warn("rowBarra",e); } })();
