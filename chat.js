@@ -257,8 +257,8 @@ function esegui(az,text,es){ const c=st.cur, snap={cur:JSON.stringify({...c,chat
     else if(a.tipo==="elimina"||a.tipo==="sposta"){ da.push({k,x:setsOf(k)[a.n-1],a}); }
     else if(a.tipo==="attrezzo"){ const id=curList()[k][0], on=a.valore==="bilanciere"; if(!BAR_OK.has(id)){ msg.push(`Su ${esc(EX[id].n)} non si può scegliere tra manubri e bilanciere.`); continue; }
       setBar(k,on); if(a.anche_fatte) setsOf(k).forEach(x=>{ if(x.kg!=null&&!x.drop&&!!x.cw!==on) adjustSet(x,1,on?barCw():0); }); toc.add(k); msg.push(`${esc(EX[id].n)}: <b>${on?"bilanciere (kg per lato)":"manubri"}</b>${a.anche_fatte&&setsOf(k).length?" · corrette anche le serie fatte":""}`); }
-    else if(a.tipo==="attacco"){ const id=curList()[k][0], v=attNorm(id,a.valore), nome=v||"attacco solito"; toc.add(k);
-      if(a.serie){ a.serie.forEach(n=>{ const x=setsOf(k)[n-1]; if(!x) return; if(v) x.att=v; else delete x.att; delete x.pr; try{ prCheck(id,x,k); }catch(e){} }); msg.push(`${esc(EX[id].n)}, serie ${a.serie.join(" e ")}: <b>${esc(nome)}</b>${v?`<br><span class="muted">Confrontate solo con altre serie fatte così.</span>`:""}`); }
+    else if(a.tipo==="attacco"){ const id=curList()[k][0], v=attNorm(id,a.valore), nome=v||attBase(id)||"presa solita"; toc.add(k);
+      if(a.serie){ a.serie.forEach(n=>{ const x=setsOf(k)[n-1]; if(!x) return; attSet(x,id,v); delete x.pr; try{ prCheck(id,x,k); }catch(e){} }); msg.push(`${esc(EX[id].n)}, serie ${a.serie.join(" e ")}: <b>${esc(nome)}</b>${v?`<br><span class="muted">Confrontate solo con altre serie fatte così.</span>`:""}`); }
       else { (c.att ||= {})[k]=v; if(!v) delete c.att[k]; msg.push(`${esc(EX[id].n)}, prossime serie: <b>${esc(nome)}</b>`); } }
     else if(a.tipo==="carrucola"&&c.pending&&c.pending.need==="unit"&&k===c.exIdx){ const P=c.pending; setAdj(k,a.rapporto,adjOf(k).cw); return logSet({...P,unitOk:true}); }
     else if(a.tipo==="carrucola"){ setAdj(k,a.rapporto,adjOf(k).cw); toc.add(k); msg.push(`${esc(EX[curList()[k][0]].n)}: <b>${a.rapporto===2?"carrucola 2:1, il carico reale è metà del pacco":"senza carrucola"}</b>`); }
