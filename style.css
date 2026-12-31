@@ -704,3 +704,6 @@ body.tophid .player.collapsed{min-height:48px}
 .prs{padding:10px 0;border-bottom:1px solid var(--line)}
 .prc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .prc .vchip{min-height:44px;padding:0 14px;font-size:15px}
+/* numero che non torna: domanda subito */
+.dubq{margin-top:8px;padding:10px 12px;border:1px solid #e3c62b;border-radius:12px;background:rgba(227,198,43,.08)}
+.dubq .qact{margin-top:8px}
