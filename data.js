@@ -224,7 +224,7 @@ kickback:"kickback; triceps kickback; kick back manubrio; estensioni tricipiti b
 bench_dip:"dip su panca; bench dip; bench dips; tuffi su panca; dip tra le panche",
 lat_pd:"lat machine; lat pulldown; pulldown; pull down; tirate al petto; lat machine avanti; trazioni alla lat machine; tirate verticali",
 cs_row:"cybex row; chest supported row; rematore macchina; rematore petto appoggiato; row machine; machine row; rematore cybex; rowing macchina",
-cx_seated_row:"seated row; seated row con presa a barra; seated row con barra; seated row presa larga; row con barra; row presa larga; pulley con barra; rematore seduto con barra; rematore seduto; pulley; pulley basso; low row; cable row; seated cable row; vogatore; rematore al cavo; tirate orizzontali; row machine; rematore macchina",
+cx_seated_row:"seated row; seated row con presa a barra; seated row con barra; seated row con sbarra; seated row presa larga; row con barra; row presa larga; pulley con barra; rematore seduto con barra; rematore seduto; pulley; pulley basso; low row; cable row; seated cable row; vogatore; rematore al cavo; tirate orizzontali; row machine; rematore macchina",
 sa_pd:"straight arm pulldown; pulldown braccia tese; pullover al cavo; pullover ai cavi; pull over cavo; pushdown braccia tese; cable pullover",
 pullup:"trazioni; trazioni alla sbarra; pull up; pullup; pull ups; chin up; chinup; sbarra",
 bb_row:"rematore bilanciere; barbell row; bent over row; rematore busto flesso; pendlay row",

@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "228";
+const APP_VERSION = "229";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -179,7 +179,7 @@ function rmLine(s,id){ const v=e1(s); if(!v) return "";
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
 /* maniglia/attacco usato in una serie quando non è quello solito dell'esercizio ("barra dritta" sul pushdown alla corda).
    È un'impostazione della serie, non un altro esercizio; con un attacco diverso i kg non si confrontano, quindi consigli e record restano separati */
-const attOf=k=>((st.cur&&st.cur.att)||{})[k]||"", attS=x=>x&&x.att||"", ATT_SOLITO={rope_pd:/cord|rope|fune/,cx_seated_row:/^(?:presa )?(?:a |con )?(?:la )?barra(?: dritta| larga| lunga)?$|larg|wide/};
+const attOf=k=>((st.cur&&st.cur.att)||{})[k]||"", attS=x=>x&&x.att||"", ATT_SOLITO={rope_pd:/cord|rope|fune/,cx_seated_row:/^(?:presa )?(?:a |con )?(?:la )?s?barra(?: dritta| larga| lunga)?$|larg|wide/};
 const attNorm=(id,v)=>{ const t=String(v||"").trim().toLowerCase().replace(/^(?:con|col|la|il|lo|una?)\s+/,"").slice(0,40); return !t||/^(?:normale|solit[oa]|standard|quell[oa] solit[oa])$/.test(t)||(ATT_SOLITO[id]&&ATT_SOLITO[id].test(t))?"":t; };
 function setTxt0(s){ const a=s.att?" · "+s.att:""; if(s.drop&&s.drop.length) return `${s.tipo==="serie continua"?"🔁 Continua":"⬇ Drop"} ${dropTxt(s)} (RIR ${s.rt||(s.rir??"?")})${a}`; return s.sec!=null ? `${s.sec} s ✓` : `${setWB(s)} × ${s.rr||(s.reps??"?")} (RIR ${s.rt||(s.rir??"?")})${a}`; }
 /* riga di dettaglio con tipo di serie, macchina e note (per archivio e storico) */
