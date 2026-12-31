@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "221";
+const APP_VERSION = "222";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -440,14 +440,16 @@ function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); le
   return t;
 }
 /* seduta migliore di un esercizio: quella con il massimale stimato (e1RM) più alto tra le serie allenanti */
+/* sessione migliore = 1RM stimato più alto; tra sessioni pari (entro l'1%) la più recente */
 function bestPerf(exId){
-  let best=null;
-  st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
-    const b=pickBest(e.sets.filter(s=>!s.extra&&s.sec==null&&s.kg!=null&&s.reps),s=>e1(s)); if(!b) return;
-    const q=setRep1(b.x)>=BEST_MIN_REPS?1:0;
-    if(!best || q>best.q || (q===best.q&&(b.v>best.e*1.02||(b.v>=best.e*0.98&&setVol(b.x)>setVol(best.top))))) best={date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q}; });
-  return best;
+  const L=[]; st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
+    const b=pickBest(e.sets.filter(s=>!s.extra&&s.sec==null&&s.kg!=null&&s.reps),s=>e1(s)); if(b) L.push({date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}); });
+  if(!L.length) return null; const q=Math.max(...L.map(x=>x.q)), P=L.filter(x=>x.q===q), m=Math.max(...P.map(x=>x.e));
+  return P.filter(x=>x.e>=m*0.99).pop();
 }
+/* le due sessioni prima dell'ultima, una riga ciascuna */
+function altrePerf(id,n=2){ const out=[]; let salta=true; for(let i=st.history.length-1;i>=0&&out.length<n;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id&&x.sets.length); if(!e) continue; if(salta){ salta=false; continue; } const w=e.sets.filter(x=>!x.extra&&x.sec==null&&x.kg!=null); if(w.length) out.push({date:h.start,sets:w}); } return out; }
+const breveTxt=x=>x.drop&&x.drop.length?`⬇ ${x.drop.map(d=>kgTxt(d.v!=null?d.v:d.kg)).join("→")} ${unitOf(x)} × ${x.drop.map(d=>d.reps).join("+")}`:`${wTxt(x.pv!=null?x.pv:valOf(x),unitOf(x))}${isBar(x)?"/lato":""} × ${x.reps}`;
 function introExercise(){
   if(isTimeIt(item())) return introTimed();
   const it=item(), e=exOf(it), [id,n,lo,hi,rest]=it, list=curList();
@@ -463,6 +465,7 @@ function introExercise(){
   else t+=`<div class="muted" style="margin-top:4px">Prima volta: scegli un peso che pensi di fare ${hi+3} volte e fermati a ${hi}. Dopo la prima serie ti dico di quanto spostarlo.</div>`;
   if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
     t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
+    const al=altrePerf(id); if(al.length) t+=`<div class="prec"><span class="muted">${al.length>1?"Le due prima":"Quella prima"}</span>${al.map(z=>`<div><b>${dateTxt(z.date)}</b> ${z.sets.map(y=>esc(breveTxt(y))).join(" · ")}${b&&b.date===z.date?" 🏆":""}</div>`).join("")}</div>`;
     if(b && !same) t+=perfTableHtml(b,`🏆 Sessione migliore — ${dateTxt(b.date)}`);
   }
   const qw=quickWeights(id);

@@ -689,3 +689,5 @@ body:not(.mixon) .music:not(:has(#mPanel:not([hidden]))){display:none}
 .vchip.mixb{padding-left:10px;padding-right:10px}
 /* la riga dei video resta alta quanto i tasti ☰ e ⟳: la barra dell'esercizio sotto non finisce coperta */
 body.tophid .player.collapsed{min-height:48px}
+.prec{margin-top:8px;line-height:1.55}
+.prec b{color:var(--mut);font-weight:600;margin-right:4px}
