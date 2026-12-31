@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "220";
+const APP_VERSION = "221";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -273,10 +273,11 @@ function plan(id,it,curSets){
   const gap=cur.length?0:Math.floor((Date.now()-L[0].date)/864e5); let p=a.p, mode=a.v;
   if(gap>21&&p){ const st0=loadStep(id,u,p), q=Math.floor(p*0.9/st0+1e-6)*st0; if(q>0&&kg(q)>=kg(p)*0.8) p=q; mode="rientro"; }
   /* limiti presi dai dati: al massimo un gradino sopra l'ultima seduta (con i pesi usati lì), e un peso su cui nelle ultime 3 sedute non sei mai arrivato al minimo si abbassa */
-  const same=q=>win.flatMap(x=>x.sets).filter(x=>Math.abs(x.kg/kg(q)-1)<0.01).map(F), capR=q=>{ const z=same(q); return z.length?Math.max(...z)+2:99; }, from=ref, top=win[0].sets.reduce((a,b)=>b.kg>a.kg?b:a);
+  const same=q=>win.flatMap(x=>x.sets).filter(x=>Math.abs(x.kg/kg(q)-1)<0.01).map(F), /* rep possibili con quel peso secondo le ultime 3 sedute, contando anche le serie fatte con pesi maggiori */
+    puo=q=>Math.max(0,...win.flatMap(x=>x.sets).filter(x=>x.kg>=kg(q)*0.99).map(x=>30*((e1(x)||0)/kg(q)-1))), capR=q=>{ const z=same(q); return z.length?Math.max(...z)+2:99; }, from=ref, top=win[0].sets.reduce((a,b)=>b.kg>a.kg?b:a);
   if(p&&mode!=="rientro"&&mode!=="few"&&base!==win[0]){
     if(kg(p)>top.kg*1.005){ const m=kg(p); ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); const q=R2(p+loadStep(id,u,p)); if(kg(q)<=m*1.005) p=q; mode="torna"; }
-    for(let z=0;z<2&&same(p).length&&Math.max(...same(p))<lo;z++){ const q=R2(p-loadStep(id,u,p)); if(!(q>0)||kg(q)<from.kg*0.7) break; p=q; mode="torna"; } }
+    for(let z=0;z<2&&same(p).length&&puo(p)<lo-0.01;z++){ const q=R2(p-loadStep(id,u,p)); if(!(q>0)||kg(q)<from.kg*0.7) break; p=q; mode="torna"; } }
   /* a parità di peso conta la seduta in cui hai fatto più ripetizioni */
   if(p){ const eq=win.map(x=>x.sets.filter(y=>Math.abs(y.kg/kg(p)-1)<0.01)).filter(x=>x.length); if(eq.length&&(mode==="ok"||mode==="more"||mode==="few")) at=eq.reduce((a,b)=>b[0].reps>a[0].reps?b:a); }
   const cima=win[0].sets.filter(x=>x.kg>=kg(p)*0.995).length>=n&&win[0].sets.every(x=>x.reps>=hi);
