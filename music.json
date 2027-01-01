@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T02:52:27+00:00",
+ "updated": "2027-01-01T11:26:04+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1299,6 +1299,12 @@
    "id": "UCrebGs3b-Z7JLKQM2YOpUKA",
    "videos": [
     {
+     "id": "6-pK1wnUy10",
+     "title": "AI: riepiloghiamo il 2026 e parliamo del 2027 [Pasquale Viscanti]",
+     "dur": 3447,
+     "date": "2027-01-01T07:00:05+00:00"
+    },
+    {
      "id": "ik1Fdaj3iHg",
      "title": "Anthropic ha spiato di nascosto i suoi utenti? [caso umber finch]",
      "dur": 821,
@@ -1363,12 +1369,6 @@
      "title": "L'IA sta per stravolgere team e organizzazioni?",
      "dur": 871,
      "date": "2026-12-14T07:00:15+00:00"
-    },
-    {
-     "id": "QSxOBIuLHC0",
-     "title": "Se usi l'AI come scorciatoia, pagherai il prezzo [Vincenzo Cosenza]",
-     "dur": 3609,
-     "date": "2026-12-11T07:00:33+00:00"
     }
    ]
   },
