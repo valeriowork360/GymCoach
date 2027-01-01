@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T11:26:04+00:00",
+ "updated": "2027-01-01T20:03:03+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1143,6 +1143,12 @@
    "id": "UCNg4RDHGls-HpbV10kWPlsw",
    "videos": [
     {
+     "id": "PstwVJ887_w",
+     "title": "Lo Scandalo Di Anthropic",
+     "dur": 298,
+     "date": "2027-01-01T16:02:17+00:00"
+    },
+    {
      "id": "PNhrYBVfGe8",
      "title": "Andiamoci A Prendere Il 2027",
      "dur": 1385,
@@ -1207,12 +1213,6 @@
      "title": "Hanno Umiliato Il CEO Di Nvidia Jensen Huang In Diretta",
      "dur": 1229,
      "date": "2026-12-04T14:55:29+00:00"
-    },
-    {
-     "id": "Thp3I6GEQlY",
-     "title": "L’Era Dei Social Sta Finendo",
-     "dur": 1132,
-     "date": "2026-12-03T12:00:04+00:00"
     }
    ]
   },
@@ -1300,7 +1300,7 @@
    "videos": [
     {
      "id": "6-pK1wnUy10",
-     "title": "AI: riepiloghiamo il 2026 e parliamo del 2027 [Pasquale Viscanti]",
+     "title": "AI: cosa dobbiamo aspettarci dal 2027 [Pasquale Viscanti]",
      "dur": 3447,
      "date": "2027-01-01T07:00:05+00:00"
     },
@@ -2235,6 +2235,12 @@
    "id": "UCBahpZUV9wGy0ZdiVL2rqCA",
    "videos": [
     {
+     "id": "_nvgpoSDCZc",
+     "title": "Il piano della CINA per conquistare il MONDO: la NUOVA via della SETA",
+     "dur": 1229,
+     "date": "2027-01-01T17:00:20+00:00"
+    },
+    {
      "id": "S2-W7iqyVp4",
      "title": "FINE del PNRR: L’economia italiana CROLLERÀ?",
      "dur": 1088,
@@ -2299,12 +2305,6 @@
      "title": "Come MICHAEL JACKSON ha COMPRATO i BEATLES (e battuto WALL STREET)",
      "dur": 1121,
      "date": "2026-10-27T17:00:14+00:00"
-    },
-    {
-     "id": "D82UeN8mX_U",
-     "title": "La FOLLE ASCESA di CLAUDIO LOTITO: l’imprenditore più controverso D’ITALIA",
-     "dur": 1548,
-     "date": "2026-10-23T16:00:14+00:00"
     }
    ]
   },
