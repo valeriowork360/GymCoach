@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T20:03:03+00:00",
+ "updated": "2027-01-02T01:18:48+00:00",
  "playlists": [
   {
    "title": "⭐ Preferiti",
@@ -1221,6 +1221,12 @@
    "id": "UCPGrgwfbkjTIgPoOh2q1BAg",
    "videos": [
     {
+     "id": "oIVAH29Vmdk",
+     "title": "AI goes vertical in 2027, get ready",
+     "dur": 3161,
+     "date": "2027-01-01T20:10:38+00:00"
+    },
+    {
      "id": "Pk8Ix_4xUWI",
      "title": "Ex-YC partner reveals what to build in 2027",
      "dur": 3542,
@@ -1285,12 +1291,6 @@
      "title": "More skills = worse agents (do this instead)",
      "dur": 2545,
      "date": "2026-11-09T20:43:12+00:00"
-    },
-    {
-     "id": "us6SRuWuqWc",
-     "title": "The Ultimate Linux Tutorial for AI Agents (watch before 2027)",
-     "dur": 1528,
-     "date": "2026-11-07T23:03:41+00:00"
     }
    ]
   },
