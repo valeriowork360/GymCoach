@@ -40,12 +40,13 @@ function leggiRiga(line){
     else if((z=at(/^NX(?:RN|NR|N),?/))) put(z,n=>{ o.kg=n[0]; o.reps=n[1]; o.mk=true; });                                                      // 40x10
     else if((z=at(/^(?:NR|RN)X?,?(?:N[KL]|[KL]N),?/))) put(z,n=>{ o.reps=n[0]; o.kg=n[1]; o.unit=U(z); o.mk=true; });                            // 12 rip 40 kg
     else if((z=at(/^NRN$/))&&!sets.length&&A[i+2].v<=5) put(z,n=>{ o.reps=n[0]; o.rir=n[1]; });                                                  // 10 rep 0
-    else if((z=at(/^N(?:NR|RN),?/))) put(z,n=>{ o.kg=n[0]; o.reps=n[1]; o.mk=true; });                                                         // 40 10 rip
+    else if((z=at(/^N(?:NR|RN(?!I)),?/))) put(z,n=>{ o.kg=n[0]; o.reps=n[1]; o.mk=true; });                                                         // 40 10 rip
     else if((z=at(/^N,?N[KL](?!N?[XR])/))&&!sets.length) put(z,n=>{ o.reps=n[0]; o.kg=n[1]; o.unit=U(z); });                                                // 10 40kg
     else if((z=at(/^(?:NI|IN|QI|IQ|Q)/))&&!sets.length){ put(z,n=>{ o.rir=n[0]; }); if(i<S.length) return null; o.solo="rir"; sets.push(o); break; }
     else if((z=at(/^(?:NR|RN),?/))) put(z,n=>{ o.reps=n[0]; });
     else if((z=at(/^(?:N[KL]|[KL]N),?/))) put(z,n=>{ o.kg=n[0]; o.unit=U(z); });
-    else if((z=at(/^NN(?![KLXR])/))&&!sets.length) put(z,n=>{ o.kg=n[0]; o.reps=n[1]; });                                                      // 18 8 2
+    else if((z=at(/^NN(?![KLXRI])/))&&!sets.length) put(z,n=>{ o.kg=n[0]; o.reps=n[1]; });                                                      // 18 8 2
+    else if((z=at(/^N(?=,?(?:NI|IN|QI|IQ)$)/))&&!sets.length){ put(z,n=>{ o.bare=n[0]; }); if((z=at(/^,?(?:NI|IN|QI|IQ)$/))) put(z,n=>{ o.rir=n[0]; }); }   // 15 0rir
     else if((z=at(/^N$/))&&!sets.length) put(z,n=>{ o.bare=n[0]; });
     else if(sets.length&&(z=at(/^[KL]$/))){ if(sets.some(s=>s.unit)) return null; sets.forEach(s=>s.unit=U(z)); i++; continue; }                 // 165x3 154x4 lb
     else return null;
@@ -67,6 +68,11 @@ function leggiConNota(text){ if(/\n|\?/.test(text)||NON_NOTA.test(text)||findExS
   const m=text.match(/^\s*((?:kg\s*)?\d+(?:[.,]\d+)?\s*(?:kg|lbs?|x|×)[^a-z]*(?:(?:kg|lbs?|x|rip\w*|reps?|con|da)\b[^a-z]*)*(?:\brir\s*\d(?:\s*[-\/]\s*\d)?|\d\s*rir\b))[\s,.;:\-–(]+([^\d]+)$/i); if(!m) return null;
   const r=leggiRiga(m[1]); if(!r||r.sets.length!==1) return null; const s=r.sets[0]; if(s.kg==null||s.reps==null||s.rir==null) return null;
   if(!EXTRA_OK(m[2])) return null; return {...s,note:m[2].replace(/[()]/g,"").replace(/\s+/g," ").trim().slice(0,120)}; }
+/* la serie dentro un messaggio con altre parole: kg, rep e RIR detti chiaramente, una volta sola. {s: serie, resto: parole in più} */
+function serieDentro(text){ if(/\?/.test(text)) return null; const resto=[], t=norm(text).replace(/\b(?:(?:sul|del|di|al)\s+)?pacco\b/g," ").replace(/[a-zà-ù]+/g,w=>{ const ok=/^(kg|lbs?|rep|rip|rir|x)(x|kg|lbs?|rep|rip|rir)$/.test(w)||["kg","lb","rep","rir","x"].some(k=>RD[k].test(w)); if(!ok&&!RD.skip.test(w)) resto.push(w); return ok?w:" "; }).replace(/[^\da-zà-ù.,×*\/\-\s]/g," ");
+  const r=leggiRiga(t); if(!r||r.sets.length!==1) return null; const s=r.sets[0]; if(s.kg==null||s.reps==null||s.rir==null||!/rir|tir|canna/i.test(text)||!(s.unit||s.mk)) return null; return {s,resto:resto.join(" ")}; }
+/* le parole in più sono una presa dell'esercizio ("35kg corda 15 0rir"), un "sul pacco" o una nota: si registra subito */
+function conParole(text){ const z=serieDentro(text); if(!z) return null; const id=item()[0], pr=z.resto&&PRESE[id]&&PRESE[id].find(o=>z.resto===o||attNorm(id,z.resto)===o||attNorm(id,z.resto)===""&&attBase(id)===o); if(pr) return {...z.s,presa:pr}; if(!z.resto) return CARR.test(text)?null:z.s; return !NON_NOTA.test(text)&&!findExStrict(text)&&EXTRA_OK(z.resto)?{...z.s,note:z.resto.slice(0,120)}:null; }
 const EXTRA_OK=t=>!exSameId(t)&&!/\b(?:row|press|curl|squat|machine|macchina|panca|cavi|lat)\b/i.test(t);
 
 /* ---------- invio di un messaggio ---------- */
@@ -105,8 +111,12 @@ async function onSend(text){
   if(!r){ const id=!/\?/.test(text)&&findExStrict(text); if(id){ let z=null; [EX[id].n,EX[id].n0,EX[id].n.replace(/\s*\(.*?\)\s*/g," ").trim(),(EX[id].n.match(/\(([^)]+)\)/)||[])[1]].filter(Boolean).some(n=>{ const p=t.indexOf(n.toLowerCase()); if(p<0) return false; z=leggi(t.slice(0,p)+" "+t.slice(p+n.length)); return true; });
       const s=z&&z.sets.length===1&&!z.drop&&z.sets[0]; if(s&&s.kg!=null&&s.reps!=null&&s.rir!=null){ st.cur.pending=null; ricorda(text); return esegui([{tipo:"cambia_esercizio",nome:EX[id].n,id},{tipo:"serie",kg:s.kg,unita:s.unit,rip:s.reps,rir:s.rir}],text,i); } } }
   if(!r){ const s=leggiConNota(text); if(s){ st.cur.pending=null; ricorda(text); return logSet(s); } }
+  if(!r){ const s=conParole(text); if(s){ st.cur.pending=null; ricorda(text); const {presa,...q}=s, k=i; if(presa){ const id=item()[0], v=attNorm(id,presa); (st.cur.att ||= {})[k]=v; } return logSet(q); } }
   return interpreta(text);
 }
+/* il messaggio aveva una serie ma non è stata registrata: la ripropongo con un tocco, mai in silenzio */
+function salvaSerie(text){ const z=serieDentro(text); if(!z||isTimeIt(item())) return false; const s=z.s, es=st.cur.exIdx; st.cur.pending={need:"conferma",az:[{tipo:"serie",kg:s.kg,unita:s.unit||prefUnit(),rip:s.reps,rir:s.rir}],text,es}; save();
+  bot(`⚠ <b>Non ancora registrata.</b> Aggiungo ${wTxt(s.kg,s.unit||prefUnit())} × ${s.reps}, RIR ${kgTxt(s.rir)}?`); drawChips(); return true; }
 /* risposta diretta alla domanda in sospeso (RIR, ripetizioni, carico, unità) */
 function rispostaPend(text,t){ const P=st.cur.pending; if(!P) return false; const i=st.cur.exIdx;
   if(P.need==="unit"){ let u=null;
@@ -116,7 +126,11 @@ function rispostaPend(text,t){ const P=st.cur.pending; if(!P) return false; cons
     if(t==="pacco diverso"){ logSet({...P,unit:P.unit,unitOk:true,noPr:true}); openList(); const g=$(`#sheetBody [data-gym="${i}"]`); if(g) g.click(); return true; }
     return false; }
   if(P.need==="conferma"){ if(/^(?:s[iì]|ok|esatto|giusto|conferma|yes)$/.test(t)){ const a=P.az,x=P.text; st.cur.pending=null; esegui(a,x,P.es); return true; } if(/^(?:no|annulla)$/.test(t)){ st.cur.pending=null; save(); drawChips(); bot("Ok, non ho cambiato niente. Riscrivimelo come preferisci."); return true; } return false; }
+  { const m=P.need==="reps"&&P.kg!=null&&t.match(/^(\d{1,2})\s*[ ,;x]\s*([0-6](?:[.,]5)?)$/); if(m&&+m[1]>0){ ricorda(text); logSet({...P,reps:+m[1],rir:+m[2].replace(",",".")}); return true; } }   // 15 0
   const r=leggi(text); if(!r||r.sets.length!==1||P.need==="ai") return false; const s=r.sets[0];
+  /* peso già detto ("35 kg"), poi "15 0rir", "15rep 0rir", "15 0": la serie è completa */
+  if(P.kg!=null&&(P.need==="reps"||P.need==="rir")&&s.solo!=="rir"){ let reps=null, rir=null; if(s.kg==null&&s.rir!=null){ reps=s.reps??s.bare; rir=s.rir; } else if(P.need==="reps"&&s.kg!=null&&s.reps!=null&&s.rir==null&&!s.unit&&!s.mk&&s.reps<=6){ reps=s.kg; rir=s.reps; }
+    if(reps&&reps%1===0&&reps<=60&&rir!=null){ ricorda(text); logSet({...P,reps,rir}); return true; } }
   if(P.need==="rir"){ const v=s.rir!=null&&s.kg==null&&s.reps==null?s.rir:s.bare; if(v!=null&&v<=10&&s.kg==null&&s.reps==null){ logSet({...P,rir:v}); return true; } }
   if(P.need==="reps"&&s.kg==null){ const v=s.reps??s.bare; if(v&&v%1===0&&v<=60){ logSet({...P,reps:v,rir:s.rir??P.rir}); return true; } }
   if(P.need==="kg"&&s.reps==null&&(s.kg??s.bare)!=null){ logSet({...P,kg:s.kg??s.bare,unit:s.unit??null}); return true; }
@@ -217,6 +231,7 @@ async function interpreta1(text,es,img){ fotoRiprova=null; const dt=(img?"📷 "
   if(j.domanda&&!/\?/.test(text)){
     if(aMeta()&&SBAGL.test(text)){ diario(dt,"ok",{azioni:"serie a metà tolta"},meta); return lasciaMeta(); }
     if(MACCH.test(text)&&!isTimeIt(item())&&!VARI[item()[0]]){ const n=setsOf(es).filter(x=>x.sec==null).length, v="altra macchina", az=[...(n?[{tipo:"attacco",es:es+1,serie:setsOf(es).map((_,k)=>k+1),valore:v}]:[]),{tipo:"attacco",es:es+1,valore:v}]; diario(dt,"ok",{azioni:az},meta); esegui(az,text,es); setsOf(es).forEach(x=>{ if(!x.note) x.note=text.replace(/\s+/g," ").slice(0,120); }); save(); return; } }
+  if(j.domanda&&salvaSerie(text)){ diario(dt,"chiesto: serie non registrata",null,meta); return; }
   if(j.domanda){ diario(dt,"domanda",null,meta); return askAI(text,img); }
   diario(dt,"chiesto: "+j.chiedi,null,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(esc(j.chiedi)); drawChips(); }
 
@@ -313,7 +328,7 @@ function annullaAI(){ const c=st.cur, a=c&&c.ann; if(!a||a.dopo!==JSON.stringify
 /* ---------- 3. senza AI ---------- */
 function senzaAI(text,perche,img){ if(img){ diario("📷 "+text,"✗ AI: "+perche); st.cur.riprova=text; fotoRiprova=img; save();
     bot(`Non ho cambiato niente: ${/offline|connessione/.test(perche)?"il telefono è offline":"ora nessun servizio gratuito che legge le foto risponde"}. Riprova, oppure scrivimi a parole che cosa si vede.<div class="qact"><button type="button" class="qa acc" data-act="riprova|0">↻ Riprova</button></div>`); return drawChips(); }
-  const t=text.toLowerCase().trim(), i=st.cur.exIdx, tm=isTimeIt(item()); diario(text,"✗ AI: "+perche);
+  const t=text.toLowerCase().trim(), i=st.cur.exIdx, tm=isTimeIt(item()); diario(text,"✗ AI: "+perche); if(salvaSerie(text)) return;
   if(!tm){ const f=fixUnits(text);
     if(addPart(f)) return; if(isFix(t)&&/\d/.test(t)&&!CARR.test(t)) return fixSet(f.replace(/\b(?:un|una|uno)\b/gi," "));
     if(/^(sposta|metti|muovi)\b/.test(t)&&/(precedente|prima|successiv|dopo)/.test(t)) return moveLastSet(t);

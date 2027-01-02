@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "237";
+const APP_VERSION = "238";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -2948,7 +2948,7 @@ async function syncNow(quiet,solo){
       if(!SP.remotoOk) await controllaGitHub();   // mai sopra un backup che contiene sedute che qui mancano
       const m=buildMaster(), when=new Date().toLocaleString("it-IT");
       await ghPut("master.json",JSON.stringify(m,null,1),`Backup ${when}`);
-      if(solo){ st.sync={pending:false,last:Date.now(),err:""}; save(); return; }
+      if(solo){ if(st.cur&&st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`); st.sync={pending:false,last:Date.now(),err:""}; save(); return; }
       await ghPut("master.md",masterMd(m),`Backup ${when}`);
       if(st.cur && st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`);
       if(st.interpNew){ st.interpNew=false; try{ await ghPut("chat/_interpretazioni.md",interpMd(),`Interpretazioni ${when}`); }catch(e){ st.interpNew=true; throw e; } }
