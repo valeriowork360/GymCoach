@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "238";
+const APP_VERSION = "239";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -470,7 +470,7 @@ $("#chat").addEventListener("click",ev=>{
   const [v,u,k,id]=b.dataset.qw.split("|");
   const okEx = (+k===st.cur.exIdx && item()[0]===id) || (extraIdx()===+k && curList()[+k] && curList()[+k][0]===id);
   if(!okEx){ sys("Quei tasti erano per un altro esercizio: usa quelli dell'ultimo messaggio."); return; }
-  unlockAudio(); user(`${kgTxt(+v)} ${u}`); st.cur.pending=null;
+  unlockAudio(); user(`${kgTxt(+v)} ${u}`); nuovoPeso(+v); st.cur.pending=null;
   logSet({kg:+v,unit:u,unitOk:true,reps:null,rir:null});
 });
 /* tabella di una seduta passata (tutte le serie, extra/riscaldamento in grigio) */
@@ -741,7 +741,7 @@ function logSet(p){
     }
   }
   if(p.reps==null){ st.cur.pending={need:"reps",kg:val,unit:u,unitOk:true,rir:p.rir}; save(); bot(`Quante ripetizioni con ${wTxt(val,u)}?`); return drawChips(); }
-  if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
+  if(p.rir==null){ st.cur.pending={need:"rir",kg:val,unit:u,unitOk:true,reps:p.reps,t:Date.now()}; save(); bot(`${wTxt(val,u)} × ${p.reps}: quante <b>RIR</b> ti sentivi (ripetizioni rimaste in canna)?`); return drawChips(); }
   st.cur.pending=null;
   const extra = ws.length>=n; st.cur.nextExtra=false;
   const set={kg:toKg(val,u),...(u==="lb"?{u:"lb",v:val}:{}),reps:p.reps,rir:p.rir,...(p.rir%1?{rt:`${Math.floor(p.rir)}–${Math.ceil(p.rir)}`}:{}),t:Date.now(),...(extra?{extra:true}:{}),...(p.note?{note:p.note}:{}),...(EX[id]&&EX[id].dm?{m:EX[id].dm}:{}),...attCampi(id,attOf(i))};
@@ -860,7 +860,7 @@ $("#chat").addEventListener("click",ev=>{
   else if(a==="riprova"){ const x=st.cur.riprova; if(x){ st.cur.riprova=null; interpreta(x,fotoRiprova); } }
   else if(a==="go"){ st.cur.nextExtra=false; save(); if(k===st.cur.exIdx){ introExercise(); drawChips(); } else goEx(k); }
   else if(a==="end") finishSession();
-  else if(a==="extra"){ const it=curList()[k]; if(!it) return; st.cur.nextExtra={i:k}; st.cur.pending=null; save();
+  else if(a==="extra"){ const it=curList()[k]; if(!it) return; salvaMeta(); st.cur.nextExtra={i:k}; st.cur.pending=null; save();
     bot(`<b>Un'altra serie extra su ${esc(EX[it[0]].n)}.</b> ${isTimeIt(it)?"Scrivi «fatto» quando hai finito.":"Tocca il carico usato, poi ripetizioni e RIR:"}${isTimeIt(it)?"":withEx(k,()=>quickWeights(it[0]))}`); drawChips(); }
 });
 /* dopo "Annulla": cosa è stato tolto, cosa resta registrato e cosa fare adesso */
@@ -886,7 +886,7 @@ function goEx(k,auto){
   const list=curList();
   if(k<0) return bot("Sei già al primo esercizio.");
   if(k>=list.length) return bot("Era l'ultimo esercizio. Tocca <b>Fine sessione</b> per archiviare.");
-  st.cur.exIdx=k; st.cur.vid=0; st.cur.pending=null; autoAdj(k); save(); if(pickW) setPickW(false);
+  salvaMeta(); st.cur.exIdx=k; st.cur.vid=0; st.cur.pending=null; autoAdj(k); save(); if(pickW) setPickW(false);
   drawVideo(); drawExbar(); drawTop(); introExercise(); drawChips();
   showVideosTop();
 }
@@ -1586,7 +1586,7 @@ function drawChips(){
   if(pickW && st.cur && !isTimeIt(item()) && !(pend0&&pend0.need)){
     const ei=extraIdx()??st.cur.exIdx, id=curList()[ei][0], {u,c,arr}=withEx(ei,()=>quickWeights(id,"__vals")), ch=$("#chips");
     ch.innerHTML=`<button class="chip unitsw" data-wu="${u==="lb"?"kg":"lb"}" title="Passa a ${u==="lb"?"chili":"libbre"}">${u} ⇄</button>`+arr.map(v=>`<button class="chip ${v===c?"acc":""}" data-w="${v}">${kgTxt(v)}</button>`).join("");
-    ch.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ setPickW(false); unlockAudio(); user(`${kgTxt(+b.dataset.w)} ${u}`); st.cur.pending=null; logSet({kg:+b.dataset.w,unit:u,unitOk:true,reps:null,rir:null}); });
+    ch.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{ setPickW(false); unlockAudio(); user(`${kgTxt(+b.dataset.w)} ${u}`); nuovoPeso(+b.dataset.w); st.cur.pending=null; logSet({kg:+b.dataset.w,unit:u,unitOk:true,reps:null,rir:null}); });
     ch.querySelector("[data-wu]").onclick=()=>{ (st.cur.unitPref ||= {})[ei]=ch.querySelector("[data-wu]").dataset.wu; save(); drawExbar(); drawChips(); };
     const a=ch.querySelector(".acc"); if(a) ch.scrollLeft=a.offsetLeft-ch.offsetLeft-ch.clientWidth/2+a.offsetWidth/2;
     return;
@@ -1874,7 +1874,7 @@ function slideConfirm(btn,label,onDone,danger){
 }
 /* lo stesso esercizio comparso due volte nella seduta diventa uno solo, altrimenti storico e consigli vedrebbero soltanto il primo */
 const unisciEx=(L,e)=>{ const o=L.find(x=>x.ex===e.ex); if(o) o.sets.push(...e.sets); else L.push(e); return L; };
-function finishSession(){
+function finishSession(){ if(st.cur&&!finishSession.salta) salvaMeta();
   if(!st.cur) return;
   const list=curList();
   const ex=list.map((x,k)=>({ex:x[0],...(x[0]!==origId(k)?{al_posto_di:origId(k)}:{}),sets:(st.cur.log[k]||[]).map(cleanSet)})).filter(e=>e.sets.length).reduce(unisciEx,[]);
@@ -2188,7 +2188,7 @@ $("#msg").addEventListener("blur",()=>setTimeout(()=>document.body.classList.rem
 function setComposer(open){ st.ui.composer=!!open; save(); $("#composer").hidden=!open; $("#btnKbd").classList.toggle("on",!!open); $("#btnKbd").textContent=open?"✕":"⌨"; }
 $("#btnKbd").onclick=()=>setComposer(!st.ui.composer);
 function setPickW(on){ pickW=!!on; const b=$("#btnW"); b.classList.toggle("on",pickW); b.textContent=pickW?"✕":"🏋"; b.setAttribute("aria-label",pickW?"Chiudi i pesi e torna ai comandi":"Registra una serie: carico, ripetizioni, RIR"); }
-$("#btnW").onclick=()=>{ if(!st.cur) return; if(st.cur.pending&&st.cur.pending.need){ st.cur.pending=null; save(); } if(pickW) landOff=landKey(); else landOff=null; setPickW(!pickW); drawChips(); };
+$("#btnW").onclick=()=>{ if(!st.cur) return; if(st.cur.pending&&st.cur.pending.need){ nuovoPeso(null); st.cur.pending=null; save(); } if(pickW) landOff=landKey(); else landOff=null; setPickW(!pickW); drawChips(); };
 matchMedia("(orientation: landscape)").addEventListener("change",()=>{ landOff=null; if(!isLand()&&pickW) setPickW(false); if(st.cur) drawChips(); });
 setComposer(!!st.ui.composer);
 /* banda verticale tra musica e video: sceglie la larghezza del riquadro musica */
@@ -2401,6 +2401,20 @@ function swapTo(id){ id=EX_ALIAS[id]&&EX[EX_ALIAS[id]]?EX_ALIAS[id]:id;
   if(moved) bot(`Le ${moved} serie già registrate restano in questo slot e verranno salvate come <b>${esc(EX[id].n)}</b>. Se non va bene, usa <b>Annulla</b>.`);
   drawVideo(); drawExbar(); introExercise(); drawChips();
 }
+
+/* ---------------- serie rimasta senza RIR ----------------
+   Regola sua (2/1/2027): RIR non detto = RIR 0. Se passa alla serie dopo, cambia esercizio o chiude, la serie si registra da sola con RIR 0 (ra:1) e i tasti servono solo per cambiarlo.
+   Solo se cambia peso subito dopo (1 minuto, 2 e mezzo con lo stesso peso) è una correzione: la lascio fuori, lo dico, e un tasto la rimette */
+function salvaMeta(Q){ const P=Q||(st.cur&&st.cur.pending); if(!P||P.need!=="rir"||P.kg==null||P.reps==null) return false; if(!Q) st.cur.pending=null; const k=P.k??extraIdx()??st.cur.exIdx, it=curList()[k]; if(!it||isTimeIt(it)) return false;
+  const sets=setsOf(k), x={kg:toKg(P.kg,P.unit),...(P.unit==="lb"?{u:"lb",v:P.kg}:{}),reps:P.reps,rir:0,ra:1,t:P.t||Date.now(),...(workSets(k).length>=it[1]?{extra:true}:{}),...attCampi(it[0],attOf(k))}, a=adjOf(k); if(adjOn(a)) adjustSet(x,a.r,a.cw,a.gf);
+  sets.push(x); st.cur.undone=[]; save(); bot(`✓ <b>${esc(EX[it[0]].n)}</b>: registrata ${esc(setWB(x))} × ${x.reps}, <b>RIR 0</b> in automatico.${rirBtn(x)}`); try{ prCheck(it[0],x,k); }catch(e){} save(); drawExbar(); drawTop(); return true; }
+const rirBtn=x=>`<div class="qact"><span class="muted">Era diverso?</span>${[1,1.5,2,2.5,3,4].map(v=>`<button type="button" class="qa" data-rirs="${x.t}|${v}">${rirTxt(v)}</button>`).join("")}</div>`;
+function nuovoPeso(kg){ const P=st.cur&&st.cur.pending; if(!P||P.need!=="rir"||P.kg==null||P.reps==null) return; const dt=Date.now()-(P.t||0);
+  if(dt>(kg===P.kg?15e4:6e4)) return salvaMeta(); st.cur.meta={...P,k:extraIdx()??st.cur.exIdx}; st.cur.pending=null; save();
+  bot(`<span class="muted">${wTxt(P.kg,P.unit)} × ${P.reps} non è registrata: l'hai cambiata prima di dirmi il RIR.</span><div class="qact"><button type="button" class="qa" data-metasi="1">Era una serie vera: registrala</button></div>`); }
+const senzaRir=()=>curList().flatMap((y,k)=>isTimeIt(y)?[]:setsOf(k).filter(x=>x.reps&&x.ra).map(x=>({k,x})));
+function mettiRir(t,v){ const z=senzaRir().find(o=>String(o.x.t)===String(t)); if(!z) return bot("Il RIR di quella serie è già stato scelto."); const {k,x}=z, id=curList()[k][0]; x.rir=v; delete x.ra; delete x.pr; if(v%1) x.rt=`${Math.floor(v)}–${Math.ceil(v)}`; let pr=""; try{ pr=prCheck(id,x,k)||""; }catch(e){} fixSugg(k); save(); drawExbar(); drawTop(); drawChips(); fixSync(); bot(`${pr}✓ ${esc(EX[id].n)}: ${esc(setTxt0(x))}`); }
+document.addEventListener("click",ev=>{ const a=ev.target.closest("[data-rirs]"), m=ev.target.closest("[data-metasi]"); if(!st.cur||!a&&!m) return; ev.preventDefault(); if(a){ const [t,v]=a.dataset.rirs.split("|"); return mettiRir(t,+v); } const Q=st.cur.meta; if(!Q) return bot("Quella serie è già a posto."); st.cur.meta=null; salvaMeta(Q); });
 
 /* ---------------- ❓ dubbi: un numero che non torna con la volta prima si chiarisce subito, con un tocco ----------------
    Soglie provate sulle sue 62 sedute: 1RM stimato oltre +35% o sotto −40%  (sotto: solo alla prima serie) → 14 domande su 346 esercizi. La serie è già registrata; finché non risponde resta fuori da consigli e record */
@@ -2943,12 +2957,13 @@ let syncing=null, syncAgain=false;
 async function syncNow(quiet,solo){
   if(!st.settings.ghToken||!st.settings.ghRepo) return;
   if(syncing){ syncAgain=true; return syncing; }
+  if(!solo&&!st.sync.daFare){ st.sync.daFare=true; save(); }   // resta segnato finché il backup completo non è finito: se l'app viene chiusa a metà, riparte alla riapertura
   syncing=(async()=>{
     try{
       if(!SP.remotoOk) await controllaGitHub();   // mai sopra un backup che contiene sedute che qui mancano
       const m=buildMaster(), when=new Date().toLocaleString("it-IT");
       await ghPut("master.json",JSON.stringify(m,null,1),`Backup ${when}`);
-      if(solo){ if(st.cur&&st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`); st.sync={pending:false,last:Date.now(),err:""}; save(); return; }
+      if(solo){ if(st.cur&&st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`); st.sync={pending:false,last:Date.now(),err:"",...(st.sync.daFare?{daFare:true}:{})}; save(); return; }
       await ghPut("master.md",masterMd(m),`Backup ${when}`);
       if(st.cur && st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`);
       if(st.interpNew){ st.interpNew=false; try{ await ghPut("chat/_interpretazioni.md",interpMd(),`Interpretazioni ${when}`); }catch(e){ st.interpNew=true; throw e; } }
@@ -3001,7 +3016,9 @@ async function controlloAvvio(){ try{ navigator.storage&&navigator.storage.persi
   if(SP.chiavi) Object.entries(SP.chiavi).forEach(([k,v])=>{ if(!st.settings[k]) st.settings[k]=v; });   // nessuna seconda copia: con il token rimetto tutto da GitHub
   if(u) try{ SP.ids=new Set(JSON.parse(u.stato).history.map(h=>h.id)); }catch(e){} SP.pronto=true; save();
   const z=(st.recuperi||[]).filter(x=>x.mostra); if(z.length){ z.forEach(x=>delete x.mostra); save(); const T=`🛟 <b>Mancavano dei dati: recuperati dalla ${esc(z[0].fonte)}.</b><br>${z[0].cosa.map(esc).join("<br>")}`; if(st.cur) bot(T); else openSheet("Dati recuperati",`<p>${T}</p>`); }
-  setTimeout(async()=>{ try{ if(!SP.remotoOk) await controllaGitHub(); await controllaPasti(); const A=gcAvvii(); if(A.some(x=>x.nuovo)){ localStorage.setItem("gc_avvii",JSON.stringify(A.map(({nuovo,...x})=>x))); syncNow(true); } }catch(e){} },2500); }
+  setTimeout(async()=>{ try{ const m=await controllaGitHub(), ids=new Set(((m&&m.sessioni)||[]).filter(h=>!h.inCorso).map(h=>h.id));
+      if(m&&st.history.some(h=>!ids.has(h.id)||h.chat&&!h.chatSynced)) syncNow(true);   // su GitHub manca la chiusura o la chat di una seduta
+      await controllaPasti(); const A=gcAvvii(); if(A.some(x=>x.nuovo)){ localStorage.setItem("gc_avvii",JSON.stringify(A.map(({nuovo,...x})=>x))); syncNow(true); } }catch(e){} },2500); }
 /* pasti: un giorno che è sul telefono ma non su GitHub viene rimandato da solo */
 async function controllaPasti(){ if(!st.settings.ghToken) return []; await loadFood(true); if(!food||food.err||food.none) return null; const G=new Set(food.alimenti.map(r=>r.data)), lim=ymdLocal(Date.now()-40*864e5), out=[];
   Object.entries(st.mealDays||{}).forEach(([d,x])=>{ if(d<lim||!x.meals||!x.meals.length||G.has(d)||(st.foodQ||[]).some(j=>j.date===d)) return; mdQueueSave(d); out.push(d); });
@@ -3019,8 +3036,9 @@ async function openControllo(){ openSheet("Controllo dei dati","<p class='muted'
     <p>Pasti: ${inv?`${inv} da inviare, riprovo da solo`:ge?"non controllati":"tutti su GitHub"}${pa&&pa.length?` · rimandati ${pa.length} giorni`:""}.</p>
     ${R.length?`<h3>Recuperi</h3><p class="muted">${R.map(x=>`${gg(x.t)} · da ${esc(x.fonte)}: ${x.cosa.map(esc).join(", ")}`).join("<br>")}</p>`:""}${A.length?`<h3>Problemi all'avvio</h3><p class="muted">${A.map(x=>`${gg(x.t)} · ${esc(x.tipo)}${x.msg?": "+esc(x.msg):""}`).join("<br>")}</p>`:""}`);
   if(noG.length) syncNow(true); }
-window.addEventListener("online",()=>{ if(st.sync.pending) syncNow(true); });
-if(st.sync.pending) setTimeout(()=>syncNow(true),1500);
+const riprovaSync=()=>{ if((st.sync.pending||st.sync.daFare)&&!syncing&&navigator.onLine!==false) syncNow(true); };
+window.addEventListener("online",riprovaSync); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(riprovaSync,1200); });
+if(st.sync.pending||st.sync.daFare) setTimeout(riprovaSync,1500);
 
 /* coefficienti nuova palestra (dal 16/12) calcolati dalle serie (massimale stimato là ÷ qui) e arrotondati per difetto: meglio sottostimare che gonfiare i carichi. Si applicano una volta, anche alle serie di oggi. */
 const GYM_FROM=Date.parse("2026-12-16T00:00:00+07:00"), GYM_SET={lat_pd:1.25,cx_seated_row:1.28,sa_pd:0.58};

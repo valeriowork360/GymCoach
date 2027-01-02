@@ -100,6 +100,7 @@ async function onSend(text){
   if(BAR_OK.has(item()[0])&&/^(?:con (?:il |i )?)?(bilanciere|manubri)$/.test(t)) return setBar(i,/bil/.test(t));
   { const m=BAR_OK.has(item()[0])&&t.match(/^(?:no,? )?(?:l'ultima |la serie |le serie )?(?:era|erano|fatt[ae])(?: fatt[ae])? (?:con |col |su |sul )?(?:il |i )?(bilanciere|manubri)$/); if(m&&setsOf(i).length){ esegui([{tipo:"attrezzo",valore:m[1],anche_fatte:true}],text,i); return; } }
   if(rispostaPend(text,t)) return;
+  if(!st.cur.pending&&!isTimeIt(item())){ const q=leggi(text), L=senzaRir(); if(q&&q.sets.length===1&&q.sets[0].solo==="rir"&&L.length) return mettiRir(L[L.length-1].x.t,q.sets[0].rir); }   // "rir 1" per la serie rimasta senza
   /* serie */
   let r=leggi(text);
   if(!r&&/bilanciere|barbell|manubri|dumbbell|\blato\b|\bside\b/i.test(t)){ const c=t.replace(/\(?\s*\b(?:(?:per|a|ogni|each|per ogni)\s+)?(?:lato|side)\b\s*\)?/g," ").replace(/\(?\s*\b(?:(?:su|sul|sui|col|coi|con|con il|con i|al|per)\s+)?(?:bilanciere|barbell|manubri|manubrio|dumbbells?)\b\s*\)?/g," ");
@@ -110,8 +111,8 @@ async function onSend(text){
   /* serie completa + nome esatto di un esercizio: "60kg 10 rep 1 rir seated row" */
   if(!r){ const id=!/\?/.test(text)&&findExStrict(text); if(id){ let z=null; [EX[id].n,EX[id].n0,EX[id].n.replace(/\s*\(.*?\)\s*/g," ").trim(),(EX[id].n.match(/\(([^)]+)\)/)||[])[1]].filter(Boolean).some(n=>{ const p=t.indexOf(n.toLowerCase()); if(p<0) return false; z=leggi(t.slice(0,p)+" "+t.slice(p+n.length)); return true; });
       const s=z&&z.sets.length===1&&!z.drop&&z.sets[0]; if(s&&s.kg!=null&&s.reps!=null&&s.rir!=null){ st.cur.pending=null; ricorda(text); return esegui([{tipo:"cambia_esercizio",nome:EX[id].n,id},{tipo:"serie",kg:s.kg,unita:s.unit,rip:s.reps,rir:s.rir}],text,i); } } }
-  if(!r){ const s=leggiConNota(text); if(s){ st.cur.pending=null; ricorda(text); return logSet(s); } }
-  if(!r){ const s=conParole(text); if(s){ st.cur.pending=null; ricorda(text); const {presa,...q}=s, k=i; if(presa){ const id=item()[0], v=attNorm(id,presa); (st.cur.att ||= {})[k]=v; } return logSet(q); } }
+  if(!r){ const s=leggiConNota(text); if(s){ nuovoPeso(s.kg); st.cur.pending=null; ricorda(text); return logSet(s); } }
+  if(!r){ const s=conParole(text); if(s){ nuovoPeso(s.kg); st.cur.pending=null; ricorda(text); const {presa,...q}=s, k=i; if(presa){ const id=item()[0], v=attNorm(id,presa); (st.cur.att ||= {})[k]=v; } return logSet(q); } }
   return interpreta(text);
 }
 /* il messaggio aveva una serie ma non è stata registrata: la ripropongo con un tocco, mai in silenzio */
@@ -148,10 +149,10 @@ function registra(r,text){ const S=r.sets, P=st.cur.pending;
     if(r.drop||st.cur.dropMode) return false;
     if(s.kg!=null&&s.reps!=null&&s.unit==null&&!s.mk){ const ref=refKg(item()[0]); if(ref){ const q=v=>{ const d=Math.min(Math.abs(Math.log(toKg(v,"kg")/ref)),Math.abs(Math.log(toKg(v,"lb")/ref))); return d; }; if(q(s.kg)>1.1&&q(s.reps)<0.4) return false; } }   // "10 40": numeri scambiati?
     if(P&&P.kg!=null&&P.reps!=null&&s.kg!=null&&s.reps!=null&&!(P.kg===s.kg&&P.reps===s.reps)){
-      if(s.rir!=null||(st.cur.lineQ||[]).some(q=>q.kg===s.kg&&q.reps===s.reps)){ st.cur.pending=null; st.cur.lineQ=[]; ricorda(text); logSet(s); sys(`${metaTxt(P).replace(/<[^>]+>/g,"")} non è registrata: mancava il RIR. Se era vera, riscrivila.`); return true; }   // serie completa, o ripetuta: si registra subito
+      if(s.rir!=null||(st.cur.lineQ||[]).some(q=>q.kg===s.kg&&q.reps===s.reps)){ nuovoPeso(s.kg); st.cur.pending=null; st.cur.lineQ=[]; ricorda(text); logSet(s); return true; }   // serie completa, o ripetuta: si registra subito
       (st.cur.lineQ ||= []).push(s); save(); bot(`Ho letto anche <b>${kgTxt(s.kg)} × ${s.reps}</b>. ${P.need==="rir"?"Prima dimmi il RIR di":"Prima rispondi per la serie"} <b>${wTxt(P.kg,P.unit||prefUnit())} × ${P.reps}</b>.`); drawChips(); return true; }
     if(P&&P.need!=="ai"&&s.kg==null&&s.reps!=null&&P.need==="rir") return false;
-    st.cur.pending=null; ricorda(text); logSet(s); return true; }
+    if(s.kg!=null) nuovoPeso(s.kg); st.cur.pending=null; ricorda(text); logSet(s); return true; }
   const giu=S.every((x,k)=>!k||x.kg<S[k-1].kg), una=r.righe.length===1, rir=S.map(x=>x.rir).filter(x=>x!=null), kw=r.drop||st.cur.dropMode;
   const pairs=S.map(x=>({kg:x.kg,unit:x.unit,reps:x.reps}));
   if(kw||una&&(S.length>=3&&giu||S.length>=4)&&rir.length<2){ if(rir.length>1) return false; st.cur.dropMode=false; st.cur.pending=null; ricorda(text); logDrop(pairs,rir.length?`rir ${rir[0]}`:""); return true; }
