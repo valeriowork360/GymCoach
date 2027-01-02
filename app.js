@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "232";
+const APP_VERSION = "233";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -19,7 +19,7 @@ function defState(){
 }
 function loadState(){
   try{
-    const s = JSON.parse(localStorage.getItem(LS));
+    const s = leggiStato();
     if(s){ const d=defState(); return {...d,...s,sync:{...d.sync,...s.sync},settings:{...d.settings,...s.settings,inc:{...d.settings.inc,...(s.settings||{}).inc},incLb:{...d.settings.incLb,...(s.settings||{}).incLb}},ui:{...d.ui,...s.ui}}; }
   }catch(e){}
   return defState();
@@ -31,7 +31,8 @@ function loadState(){
 let st = loadState();
 if(!st.settings.perSideMigrated){ if(st.settings.inc.bb===2.5) st.settings.inc.bb=1.25; if(st.settings.incLb.bb===5) st.settings.incLb.bb=2.5; st.settings.perSideMigrated=true; }
 if(st.settings.model==="gemini-flash-latest") st.settings.model="gemini-3.8-flash";   // modello Flash più capace del livello gratuito
-function save(){ try{ localStorage.setItem(LS, JSON.stringify(st)); }catch(e){ sys("Attenzione: impossibile salvare sul dispositivo."); } }
+function save(){ const ok=scriviStato(st); if(!ok&&!save.avv){ save.avv=true; if(st.cur) sys("⚠ Memoria del telefono piena: salvo nella seconda copia e su GitHub."); syncNow(true); } else if(ok) save.avv=false;
+  if(st.cur){ const n=Object.values(st.cur.log||{}).reduce((a,x)=>a+(x||[]).length,0); if(n!==SP.serieCur){ SP.serieCur=n; clearTimeout(save.t); save.t=setTimeout(()=>syncNow(true,true),15000); } } }   // in seduta: backup 15 s dopo ogni serie, senza scriverlo in chat
 
 /* ---------------- utilità ---------------- */
 const esc = t => String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2074,12 +2075,12 @@ function openSettings(){
     <div class="card"><h3>Ciclo</h3><p class="muted" style="margin:0 0 8px">Ultimo passaggio completato: <b>${st.cyclePos>=0?CYCLE[st.cyclePos]:"nessuno"}</b>. Correggilo se serve:</p>
       <select class="inp" id="sCycle"><option value="-1">Nessuno (si riparte da ${CYCLE[0]})</option>${CYCLE.map((c,k)=>`<option value="${k}" ${k===st.cyclePos?"selected":""}>${k+1}. ${c}</option>`).join("")}</select></div>
     <div class="card"><h3>Backup automatico su GitHub</h3>
-      <p class="muted" style="margin:0 0 6px">A fine di ogni esercizio aggiorno <b>master.json</b> e <b>master.md</b> (dati organizzati per esercizio) nel tuo repository privato.</p>
+      <p class="muted" style="margin:0 0 6px">15 secondi dopo ogni serie e a fine esercizio aggiorno <b>master.json</b> e <b>master.md</b> (dati organizzati per esercizio) nel tuo repository privato.</p>
       <label class="f" for="sGhRepo">Repository (utente/nome)</label>
       <input class="inp" id="sGhRepo" value="${esc(s.ghRepo)}" autocomplete="off">
       <label class="f" for="sGhTok">Token GitHub (Contents: read and write)</label>
       <input class="inp" id="sGhTok" type="password" value="${esc(s.ghToken)}" placeholder="github_pat_…" autocomplete="off">
-      <div class="row" style="margin-top:10px"><button class="btn" id="sGhNow">☁ Backup ora</button><button class="btn" id="sGhRestore">⬇ Ripristina da GitHub</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="sGhNow">☁ Backup ora</button><button class="btn" id="sCtrl">🔎 Controlla i dati</button></div>
       <p class="muted" id="sGhMsg">${syncStatus()}</p></div>
     <div class="card"><h3>Aggiornamenti</h3><p class="muted" style="margin:0 0 10px">Versione dell'app: <b>${APP_VERSION}</b>. Se non vedi le ultime novità, tocca qui: i tuoi dati e le chiavi restano salvati.</p><button class="btn" id="sUpdate">⟳ Aggiorna l'app</button></div>
     <details class="adv"><summary>Opzioni avanzate</summary>
@@ -2095,7 +2096,7 @@ function openSettings(){
   $("#sSave").onclick=()=>{ collect(); closeSheet(); render(); if(st.settings.ghToken) syncNow(); };
   $("#sProg").onclick=()=>{ collect(); openProgram(); };
   $("#sGhNow").onclick=async()=>{ collect(); $("#sGhMsg").textContent="Backup in corso…"; await syncNow(); $("#sGhMsg").textContent=syncStatus(); };
-  $("#sGhRestore").onclick=async()=>{ collect(); $("#sGhMsg").textContent="Scarico master.json…"; $("#sGhMsg").textContent=await restoreFromGitHub(); };
+  $("#sCtrl").onclick=()=>{ collect(); openControllo(); };
   $("#sTest").onclick=async()=>{ collect(); $("#sTestMsg").textContent="Provo…";
     const k=s.apiKey;
     if(k.length<20){ $("#sTestMsg").textContent=`La chiave sembra incompleta (${k.length} caratteri): copiala di nuovo da AI Studio con il pulsante di copia.`; return; }
@@ -2117,7 +2118,7 @@ function openSettings(){
   $("#sGroqTest").onclick=async()=>{ collect(); $("#sGroqMsg").textContent="Provo…"; const r=await callGroq("Rispondi solo con: ok","test"); $("#sGroqMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sOrTest").onclick=async()=>{ collect(); $("#sOrMsg").textContent="Provo…"; const r=await callOpenRouter("Rispondi in JSON {\"ok\":true}","test"); $("#sOrMsg").textContent=r.out?`✓ Funziona (${r.by})`:r.err; };
   $("#sWipeTxt").oninput=e=>{ $("#sWipe").disabled = e.target.value.trim().toUpperCase()!=="CANCELLA"; };
-  $("#sWipe").onclick=()=>{ if($("#sWipeTxt").value.trim().toUpperCase()!=="CANCELLA") return; localStorage.removeItem(LS); st=defState(); closeSheet(); render(); };
+  $("#sWipe").onclick=()=>{ if($("#sWipeTxt").value.trim().toUpperCase()!=="CANCELLA") return; localStorage.removeItem(LS); localStorage.removeItem(GC_ROTTO); COPIE.svuota().catch(()=>{}); SP.ids=new Set(); SP.testo=null; SP.remotoOk=false; st=defState(); closeSheet(); render(); };
 }
 $("#btnSettings").onclick=openSettings;
 
@@ -2439,7 +2440,7 @@ async function ghDelete(path){
 }
 function discardSession(){
   if(!st.cur) return;
-  const h={id:st.cur.id,session:st.cur.session,start:st.cur.start};
+  const h={id:st.cur.id,session:st.cur.session,start:st.cur.start}; eliminata(h.id);
   const ps=st.cur.prevSugg||{}; Object.keys(ps).forEach(id=>{ if(ps[id]==null) delete st.sugg[id]; else st.sugg[id]=ps[id]; });
   st.cur=null; stopTimer(); save();
   try{ wake && wake.release(); }catch(e){}
@@ -2447,7 +2448,7 @@ function discardSession(){
 }
 function deleteSession(id){
   const h=st.history.find(x=>x.id===id); if(!h) return;
-  st.history=st.history.filter(x=>x.id!==id);
+  eliminata(id); st.history=st.history.filter(x=>x.id!==id);
   h.ex.forEach(e=>recomputeSugg(e.ex));
   recomputeCycle(); save();
   ghDelete(chatPath(h)).then(()=>syncNow(true));
@@ -2876,7 +2877,7 @@ function buildMaster(){
     esercizi[id]={nome:EX[id].n,attrezzo:EX[id].kind==="time"?"a tempo (mobilità/stretching)":`${EQ_LABEL[EX[id].eq]||"macchina"} · carico ${modeOf(id)}`,nelle_schede:sch,...(g=>({prossimo_carico:g?g.kg:null,prossimo_carico_testo:g?wTxt(g.v,g.u):null}))(EX[id].kind==="time"?null:nextSugg(id)),miglior_serie_stimata:best,...((st.exNotes||{})[id]?{note_storico:st.exNotes[id]}:{}),storico};
   }
   const sessioni=sessions.map(({chat,chatSynced,...h})=>({...h,chat_file:chatPath(h)}));
-  return {app:"gym-coach",version:1,aggiornato:new Date().toISOString(),ciclo_ultimo_passaggio:st.cyclePos>=0?CYCLE[st.cyclePos]:null,cyclePos:st.cyclePos,...(st.program?{programma:st.program}:{}),...(Object.keys(st.myVid).length?{video_personali:st.myVid}:{}),sugg:st.sugg,esercizi_personalizzati:st.custom,note_esercizi:st.exNotes||{},esercizi,sessioni};
+  return {app:"gym-coach",version:1,aggiornato:new Date().toISOString(),ciclo_ultimo_passaggio:st.cyclePos>=0?CYCLE[st.cyclePos]:null,cyclePos:st.cyclePos,...(st.program?{programma:st.program}:{}),...(Object.keys(st.myVid).length?{video_personali:st.myVid}:{}),sugg:st.sugg,esercizi_personalizzati:st.custom,note_esercizi:st.exNotes||{},telefono:datiTelefono(),controllo:{versione:APP_VERSION,rev:st.rev,avvii:gcAvvii().slice(-15),recuperi:(st.recuperi||[]).slice(-15),note_pasti_da_inviare:(st.inbox||[]).filter(x=>!x.saved).length,giorni_pasti_da_inviare:(st.foodQ||[]).length},esercizi,sessioni};
 }
 function masterMd(m){
   let t=`# Gym Coach — master per esercizio\n\nAggiornato: ${new Date(m.aggiornato).toLocaleString("it-IT")}  \nUltimo passaggio del ciclo: ${m.ciclo_ultimo_passaggio||"—"}  \nLe conversazioni di ogni sessione sono nella cartella [chat](chat/).\n`;
@@ -2905,13 +2906,15 @@ function syncStatus(){
   return st.sync.last?`✓ Ultimo backup: ${new Date(st.sync.last).toLocaleString("it-IT")}.`:"Nessun backup ancora eseguito.";
 }
 let syncing=null, syncAgain=false;
-async function syncNow(quiet){
+async function syncNow(quiet,solo){
   if(!st.settings.ghToken||!st.settings.ghRepo) return;
   if(syncing){ syncAgain=true; return syncing; }
   syncing=(async()=>{
     try{
+      if(!SP.remotoOk) await controllaGitHub();   // mai sopra un backup che contiene sedute che qui mancano
       const m=buildMaster(), when=new Date().toLocaleString("it-IT");
       await ghPut("master.json",JSON.stringify(m,null,1),`Backup ${when}`);
+      if(solo){ st.sync={pending:false,last:Date.now(),err:""}; save(); return; }
       await ghPut("master.md",masterMd(m),`Backup ${when}`);
       if(st.cur && st.cur.chat.length) await ghPut(chatPath(st.cur),chatMd({...st.cur,chat:chatPlain(st.cur.chat)}),`Chat ${when}`);
       if(st.interpNew){ st.interpNew=false; try{ await ghPut("chat/_interpretazioni.md",interpMd(),`Interpretazioni ${when}`); }catch(e){ st.interpNew=true; throw e; } }
@@ -2920,30 +2923,68 @@ async function syncNow(quiet){
       if(st.cur && !quiet) sys("☁ Backup salvato su GitHub");
       else if(st.cur) sys("☁ Backup salvato");
     }catch(e){
-      const code=typeof e==="number"?e:0;
+      const code=typeof e==="number"?e:0, gia=st.sync.pending;
       st.sync.pending=true; st.sync.err= code===401?"token non valido o scaduto": code===403?"il token non ha il permesso Contents: read and write": code===404?"repository non trovato o non accessibile al token": "nessuna connessione"; save();
-      if(st.cur) sys("⚠ Backup non riuscito: "+st.sync.err+". Riprovo più tardi.");
+      if(st.cur&&!(solo&&gia)) sys("⚠ Backup non riuscito: "+st.sync.err+". Riprovo più tardi.");
     }
   })();
   await syncing; syncing=null;
   if(syncAgain){ syncAgain=false; return syncNow(true); }
 }
-async function restoreFromGitHub(){
-  if(!st.settings.ghToken) return "Inserisci prima token e repository.";
-  try{
-    const r=await gh("master.json"); if(r.status===404) return "Nel repository non c'è ancora master.json."; if(!r.ok) return "Errore "+r.status+": controlla token e repository.";
-    const j=JSON.parse(unb64((await r.json()).content));
-    const ids=new Set(st.history.map(h=>h.id)); let added=0;
-    (j.sessioni||[]).filter(h=>!h.inCorso).forEach(h=>{ if(!ids.has(h.id)){ st.history.push(h); added++; } });
-    st.history.sort((a,b)=>a.start-b.start);
-    mergeSugg(j.sugg);
-    mergeCustom(j.esercizi_personalizzati); mergeNotes(j.note_esercizi);
-    if(j.programma && !st.program && !st.cur){ st.program=j.programma; applyProgram(st.program); }
-    if(j.video_personali) Object.entries(j.video_personali).forEach(([k,v])=>{ if(!st.myVid[k]){ st.myVid[k]=v; applyMyVid(k); } });
-    if(typeof j.cyclePos==="number" && st.cyclePos<0) st.cyclePos=j.cyclePos;
-    save(); return `✓ Ripristinate ${added} sessioni da GitHub.`;
-  }catch(e){ return "Ripristino non riuscito: nessuna connessione o file non valido."; }
-}
+/* impostazioni e dati che prima stavano solo sul telefono. Mai chiavi o token */
+function datiTelefono(){ const set=Object.fromEntries(Object.entries(st.settings).filter(([k])=>!/key|token/i.test(k))), ui=Object.fromEntries(Object.entries(st.ui).filter(([k])=>!/^music2?$/.test(k)));
+  return {settings:set,ui,...Object.fromEntries(["gymDone","gymRatio","progDal","exNames","foodCards","preps","eliminate"].filter(k=>st[k]!=null).map(k=>[k,st[k]]))}; }
+const eliminata=id=>{ (st.eliminate ||= {})[id]=Date.now(); const K=Object.keys(st.eliminate); if(K.length>80) delete st.eliminate[K[0]]; };
+const sedutaTxt=h=>`${h.session} del ${dateTxt(h.start)} (${nSerieEx(h.ex)} serie)`;
+/* scrive cosa mancava e da dove è tornato: resta nel backup e si vede in ⚙ → Controlla i dati */
+function segnaRecupero(fonte,cosa){ (st.recuperi ||= []).push({t:Date.now(),fonte,cosa}); st.recuperi=st.recuperi.slice(-20); save(); setTimeout(()=>{ const T=`🛟 <b>Mancavano dei dati: recuperati da ${esc(fonte)}.</b><br>${cosa.map(esc).join("<br>")}`; try{ if(st.cur) bot(T); else { render(); openSheet("Dati recuperati",`<p>${T}</p>`); } }catch(e){} },400); }
+/* unisce un backup al telefono: aggiunge solo ciò che manca, non toglie e non sovrascrive */
+function unisciMaster(m){ const vuoto=!st.history.length&&!st.cur, via=st.eliminate||{}, ids=new Set(st.history.map(h=>h.id)), out=[];
+  if(vuoto&&m.telefono){ const t=m.telefono, pr=/key|token/i; st.settings={...st.settings,...Object.fromEntries(Object.entries(t.settings||{}).filter(([k])=>!pr.test(k)))}; st.ui={...t.ui,...st.ui}; ["gymDone","gymRatio","progDal","exNames","foodCards","preps","eliminate"].forEach(k=>{ if(t[k]!=null&&(st[k]==null||!Object.keys(st[k]).length)) st[k]=t[k]; }); }
+  mergeCustom(m.esercizi_personalizzati); mergeNotes(m.note_esercizi);
+  (m.sessioni||[]).forEach(h=>{ if(!h||!h.id||ids.has(h.id)||via[h.id]||(st.cur&&st.cur.id===h.id)) return; const {inCorso,chat_file,...x}=h; if(inCorso) x.end=Date.parse(m.aggiornato)||h.start; st.history.push({...x,chatSynced:true}); out.push(h); });
+  if(out.length) st.history.sort((a,b)=>a.start-b.start);
+  mergeSugg(m.sugg);
+  if(m.programma&&!st.cur&&(vuoto||!st.program)){ st.program=m.programma; applyProgram(st.program); }
+  if(m.video_personali) Object.entries(m.video_personali).forEach(([k,v])=>{ if(!st.myVid[k]){ st.myVid[k]=v; applyMyVid(k); } });
+  if(vuoto&&typeof m.cyclePos==="number") st.cyclePos=m.cyclePos; else if(out.length) recomputeCycle();
+  return out; }
+async function leggiMaster(){ const r=await fetch(`https://api.github.com/repos/${st.settings.ghRepo}/contents/master.json`,{headers:{"Authorization":"Bearer "+st.settings.ghToken,"Accept":"application/vnd.github.raw","X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"}); if(r.status===404) return null; if(!r.ok) throw r.status; return JSON.parse(await r.text()); }
+/* una volta a ogni avvio, e sempre prima del primo backup */
+async function controllaGitHub(){ if(!st.settings.ghToken||!st.settings.ghRepo) return null; let m; try{ m=await leggiMaster(); }catch(e){ if(e instanceof SyntaxError){ gcLog({tipo:"backup illeggibile",msg:"master.json"}); SP.remotoOk=true; return null; } throw e; }
+  if(m){ const out=unisciMaster(m); if(out.length){ save(); segnaRecupero("GitHub",out.length>6?[`${out.length} sedute, dal ${dateTxt(out[0].start)} al ${dateTxt(out[out.length-1].start)}`]:out.map(sedutaTxt)); } }
+  SP.remotoOk=true; return m; }
+/* il telefono ha perso i dati, li ha rovinati o è tornato indietro: rimetto lo specchio intero */
+async function recuperaDaCopia(){ const u=await COPIE.get("ultimo").catch(()=>null); if(!u) return false; if(sessionStorage.getItem("gc_recupero")===String(u.rev)) return false; sessionStorage.setItem("gc_recupero",String(u.rev));
+  const s=JSON.parse(u.stato), qui=new Set(st.history.map(h=>h.id)), via=st.eliminate||{}, M=s.history.filter(h=>!qui.has(h.id)&&!via[h.id]);
+  (s.recuperi ||= []).push({t:Date.now(),fonte:"copia sul telefono",cosa:[SP.rotto?"memoria rovinata":!st.history.length?"memoria vuota":"ultime modifiche mancanti",...(M.length>6?[M.length+" sedute"]:M.map(sedutaTxt)),...(s.cur?["seduta in corso: "+s.cur.session]:[])],mostra:true});
+  s.rev=Math.max(s.rev||0,st.rev||0)+1; if(!s.settings.ghToken&&st.settings.ghToken) s.settings=st.settings; 
+  try{ localStorage.setItem(LS,JSON.stringify(s)); }catch(e){ ["gc_food","gc_duetto",GC_ROTTO].forEach(k=>localStorage.removeItem(k)); s.history.slice(0,-3).forEach(h=>{ if(h.chatSynced) delete h.chat; }); try{ localStorage.setItem(LS,JSON.stringify(s)); }catch(_){ return false; } }
+  location.reload(); return true; }
+async function controlloAvvio(){ try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{}); }catch(e){}
+  let u=null; try{ u=await COPIE.get("ultimo"); }catch(e){}
+  if(u&&(SP.rotto||(u.rev||0)>SP.revAvvio)&&await recuperaDaCopia()) return;
+  if(SP.chiavi) Object.entries(SP.chiavi).forEach(([k,v])=>{ if(!st.settings[k]) st.settings[k]=v; });   // nessuna seconda copia: con il token rimetto tutto da GitHub
+  if(u) try{ SP.ids=new Set(JSON.parse(u.stato).history.map(h=>h.id)); }catch(e){} SP.pronto=true; save();
+  const z=(st.recuperi||[]).filter(x=>x.mostra); if(z.length){ z.forEach(x=>delete x.mostra); save(); const T=`🛟 <b>Mancavano dei dati: recuperati dalla ${esc(z[0].fonte)}.</b><br>${z[0].cosa.map(esc).join("<br>")}`; if(st.cur) bot(T); else openSheet("Dati recuperati",`<p>${T}</p>`); }
+  setTimeout(async()=>{ try{ if(!SP.remotoOk) await controllaGitHub(); await controllaPasti(); const A=gcAvvii(); if(A.some(x=>x.nuovo)){ localStorage.setItem("gc_avvii",JSON.stringify(A.map(({nuovo,...x})=>x))); syncNow(true); } }catch(e){} },2500); }
+/* pasti: un giorno che è sul telefono ma non su GitHub viene rimandato da solo */
+async function controllaPasti(){ if(!st.settings.ghToken) return []; await loadFood(true); if(!food||food.err||food.none) return null; const G=new Set(food.alimenti.map(r=>r.data)), lim=ymdLocal(Date.now()-40*864e5), out=[];
+  Object.entries(st.mealDays||{}).forEach(([d,x])=>{ if(d<lim||!x.meals||!x.meals.length||G.has(d)||(st.foodQ||[]).some(j=>j.date===d)) return; mdQueueSave(d); out.push(d); });
+  if(out.length) segnaRecupero("telefono",out.map(d=>"pasti del "+d.split("-").reverse().join("/")+" rimandati a GitHub")); return out; }
+/* ⚙ → Controlla i dati: confronto tra le tre copie */
+async function openControllo(){ openSheet("Controllo dei dati","<p class='muted'>Confronto telefono, seconda copia e GitHub…</p>"); let u=null,m=null,ge="",pa=null; const riga=(n,H,q)=>`<tr><td>${n}</td><td>${H?H.length:"—"}</td><td>${H?H.reduce((a,h)=>a+nSerieEx(h.ex),0):"—"}</td><td>${q||"—"}</td></tr>`;
+  try{ u=await COPIE.get("ultimo"); }catch(e){} const prima=st.history.length; try{ m=await controllaGitHub(); pa=await controllaPasti(); }catch(e){ ge=typeof e==="number"?"GitHub "+e:"nessuna connessione"; }
+  const L=st.history, fin=h=>!h.inCorso, mU=u?JSON.parse(u.stato).history:null, mG=m?(m.sessioni||[]).filter(fin):null, gg=t=>new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  const giu=mG?L.filter(h=>{ const g=mG.find(x=>x.id===h.id); return g&&nSerieEx(g.ex)!==nSerieEx(h.ex); }):[], noG=mG?L.filter(h=>!mG.some(x=>x.id===h.id)):[], inv=(st.inbox||[]).filter(x=>!x.saved).length+(st.foodQ||[]).length, A=gcAvvii().slice(-5).reverse(), R=(st.recuperi||[]).slice(-5).reverse();
+  const ok=mG&&!giu.length&&!noG.length&&!inv&&L.length===prima;
+  openSheet("Controllo dei dati",`<p><b>${ok?"✓ Non manca niente: le copie coincidono.":ge?"⚠ GitHub non raggiungibile ("+esc(ge)+"): confronto solo le copie sul telefono.":"⚠ Le copie non coincidono ancora."}</b></p>
+    <table class="stt"><thead><tr><th>Copia</th><th>Sedute</th><th>Serie</th><th>Aggiornata</th></tr></thead><tbody>${riga("Telefono",L,"adesso")}${riga("Seconda copia",mU,u&&gg(u.at))}${riga("GitHub",mG,m&&gg(Date.parse(m.aggiornato)))}</tbody></table>
+    ${L.length>prima?`<p>🛟 Recuperate ora ${L.length-prima} sedute.</p>`:""}${noG.length?`<p>Non ancora su GitHub: ${noG.map(h=>esc(sedutaTxt(h))).join(", ")}. Le mando adesso.</p>`:""}
+    ${giu.length?`<p>Numero di serie diverso:<br>${giu.map(h=>`${esc(sedutaTxt(h))}, su GitHub ${nSerieEx(mG.find(x=>x.id===h.id).ex)}`).join("<br>")}</p>`:""}
+    <p>Pasti: ${inv?`${inv} da inviare, riprovo da solo`:ge?"non controllati":"tutti su GitHub"}${pa&&pa.length?` · rimandati ${pa.length} giorni`:""}.</p>
+    ${R.length?`<h3>Recuperi</h3><p class="muted">${R.map(x=>`${gg(x.t)} · da ${esc(x.fonte)}: ${x.cosa.map(esc).join(", ")}`).join("<br>")}</p>`:""}${A.length?`<h3>Problemi all'avvio</h3><p class="muted">${A.map(x=>`${gg(x.t)} · ${esc(x.tipo)}${x.msg?": "+esc(x.msg):""}`).join("<br>")}</p>`:""}`);
+  if(noG.length) syncNow(true); }
 window.addEventListener("online",()=>{ if(st.sync.pending) syncNow(true); });
 if(st.sync.pending) setTimeout(()=>syncNow(true),1500);
 
@@ -2987,7 +3028,7 @@ render();
   window.showChatFull=()=>{ W.scrollTo({top:top.offsetHeight,behavior:"smooth"}); };
   $("#msg").addEventListener("focus",()=>setTimeout(()=>showChatFull(),60));
 })();
-window.__appOk=true;
+window.__appOk=true; window.gcPartita&&gcPartita();
 
 /* grafici: trascina il dito per leggere i valori (punto o colonna più vicini), con una linea guida verticale */
 (function chartScrub(){
@@ -3778,3 +3819,4 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
   if(C){ const L=curList().map((y,k)=>[y[0],setsOf(k)]); st.cur=null; try{ L.forEach(([id,s])=>EX[id]&&giro(id,s,true)); } finally { st.cur=C; } }
   st.ui.recTolti=(st.ui.recTolti||0)+tolti; save(); if(via.length) setTimeout(()=>{ try{ bot(`🔧 Corretto, non era un record:<br>${via.join("<br>")}`); drawExbar(); }catch(e){} },1000); if(tolti) setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3500);
  }catch(e){ console.warn("recordVeri",e); } })();
+controlloAvvio();

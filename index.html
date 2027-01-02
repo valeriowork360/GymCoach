@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Allenamento</title>
 <meta name="theme-color" content="#0e0f11">
-<meta name="app-version" content="232">
+<meta name="app-version" content="233">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=232">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css?v=233">
 </head>
 <body>
 <div id="app">
@@ -110,31 +110,45 @@
   </div>
 </div>
 
-<div id="bootErr" hidden style="position:fixed;inset:0;z-index:99;background:#0e0f11;color:#f2f3f5;font:15px/1.5 system-ui,sans-serif;padding:24px;display:flex;flex-direction:column;justify-content:center;gap:14px">
-  <b style="font-size:20px">L'app non è partita correttamente</b>
-  <span>Di solito succede quando il telefono ha tenuto in memoria una versione vecchia. I tuoi dati non vengono toccati.</span>
-  <button id="bootFix" style="padding:14px;border-radius:12px;border:0;background:#d7ff3a;color:#121400;font-weight:700;font-size:16px">Ripara e ricarica</button>
+<div id="bootErr" hidden style="position:fixed;inset:0;z-index:99;background:#0e0f11;color:#f2f3f5;font:15px/1.5 system-ui,sans-serif;padding:24px;display:none;flex-direction:column;justify-content:center;gap:14px">
+  <b style="font-size:20px" id="bootT"></b>
+  <span id="bootP"></span>
+  <button id="bootFix" style="padding:14px;border-radius:12px;border:0;background:#d7ff3a;color:#121400;font-weight:700;font-size:16px"></button>
   <small id="bootMsg" style="color:#9aa1ab;word-break:break-word"></small>
 </div>
 <script>
-/* paracadute: se l'app non parte, mostra un pulsante che pulisce la cache e ricarica */
+/* paracadute all'avvio: distingue "rete lenta" (aspetta, e sparisce da solo) da "errore vero" (propone la riparazione). Ogni caso resta scritto in gc_avvii e va nel backup */
 (function(){
-  var shown=false;
-  function show(msg){ if(window.__appOk||shown) return; shown=true; var b=document.getElementById("bootErr"); b.hidden=false; if(msg) document.getElementById("bootMsg").textContent="Dettaglio: "+msg; }
-  window.addEventListener("error",function(e){ if(!window.__appOk && e && e.message) show(e.message+(e.filename?" ("+e.filename.split("/").pop()+":"+e.lineno+")":"")); });
-  setTimeout(function(){ show(""); },6000);
-  document.getElementById("bootFix").onclick=async function(){
-    this.textContent="Riparo…";
+  var t0=Date.now(), stato="", $=function(i){ return document.getElementById(i); };
+  window.gcLog=function(o){ try{ var L=JSON.parse(localStorage.getItem("gc_avvii")||"[]"); o.t=Date.now(); o.v="233"; o.rete=navigator.onLine; o.nuovo=true; L.push(o); localStorage.setItem("gc_avvii",JSON.stringify(L.slice(-30))); }catch(e){} };
+  function show(s,msg){ if(window.__appOk||stato==="errore"||stato===s) return; stato=s; var e=s==="errore", b=$("bootErr");
+    $("bootT").textContent=e?"L'app non è partita":"Connessione lenta"; $("bootP").textContent=e?"I tuoi dati sono sul telefono e non vengono toccati.":"Sto ancora caricando: questa schermata sparisce da sola. I tuoi dati non vengono toccati.";
+    $("bootFix").textContent=e?"Ripara e ricarica":"Ricarica"; $("bootMsg").textContent=msg?"Dettaglio: "+msg:""; b.hidden=false; b.style.display="flex"; if(e) gcLog({tipo:"errore all'avvio",msg:msg}); }
+  window.gcPartita=function(){ var b=$("bootErr"); b.hidden=true; b.style.display="none"; if(stato==="lento") gcLog({tipo:"avvio lento",msg:Math.round((Date.now()-t0)/1000)+" secondi"}); };
+  var visti=0;
+  window.addEventListener("error",function(e){ var T=e.target;
+    if(T&&T.tagName==="SCRIPT"){ if(T.src.indexOf(location.origin)===0) show("errore","file non scaricato: "+T.src.split("/").pop()); return; }
+    if(!e.message||!e.filename||e.filename.indexOf(location.origin)!==0) return; var m=e.message+" ("+e.filename.split("/").pop().split("?")[0]+":"+e.lineno+")";
+    if(window.__appOk){ if(visti++<3) gcLog({tipo:"errore durante l'uso",msg:m}); } else show("errore",m); },true);
+  window.addEventListener("unhandledrejection",function(e){ var r=e.reason; if(r&&r.stack&&r.stack.indexOf(location.origin)>=0&&visti++<3) gcLog({tipo:"errore durante l'uso",msg:String(r.message||r)}); });
+  setTimeout(function(){ show("lento",""); },8000);
+  $("bootFix").onclick=async function(){ var b=this;
+    if(stato==="lento"){ location.reload(); return; }
+    b.textContent="Controllo la rete…";
+    try{ var c=new AbortController(); setTimeout(function(){ c.abort(); },8000); var r=await fetch("sw.js?prova="+Date.now(),{cache:"no-store",signal:c.signal}); if(!r.ok) throw 0; }
+    catch(e){ b.textContent="Riprova"; $("bootMsg").textContent="Senza rete non posso riscaricare l'app, quindi non cancello la copia che hai. Riprova quando c'è linea."; return; }
+    b.textContent="Riparo…"; gcLog({tipo:"riparata",msg:"copia dell'app riscaricata"});
     try{ var rs=await (navigator.serviceWorker&&navigator.serviceWorker.getRegistrations?navigator.serviceWorker.getRegistrations():[]); await Promise.all(rs.map(function(r){return r.unregister();})); }catch(e){}
     try{ var ks=await caches.keys(); await Promise.all(ks.map(function(k){return caches.delete(k);})); }catch(e){}
     location.replace(location.pathname+"?r="+Date.now());
   };
 })();
 </script>
-<script src="data.js?v=232"></script>
-<script src="foods_base.js?v=232"></script>
-<script src="studi.js?v=232"></script>
-<script src="chat.js?v=232"></script>
-<script src="app.js?v=232"></script>
+<script src="data.js?v=233"></script>
+<script src="foods_base.js?v=233"></script>
+<script src="studi.js?v=233"></script>
+<script src="chat.js?v=233"></script>
+<script src="salva.js?v=233"></script>
+<script src="app.js?v=233"></script>
 </body>
 </html>
