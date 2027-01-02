@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "233";
+const APP_VERSION = "234";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -173,10 +173,10 @@ function rmLine(s,id){ const v=e1(s); if(!v||s.dub) return "";
   const num=x=>{ const k=Math.round(x*10)/10; return `<b>${kgTxt(k)} kg</b>${s.u==="lb"?` <span class="muted">(≈${kgTxt(Math.round(x/LB))} lb)</span>`:""}`; };
   const top=sets=>pickBest(sets.filter(x=>countsInStats(x)&&attS(x)===attS(s)&&x.kg&&x.reps),x=>e1(x));
   /* stessa "migliore" mostrata nella scheda dell'esercizio; vale "oggi" se una serie di adesso la supera */
-  const bp=bestPerf(id,attS(s)); let last=null, best=bp?{v:bp.max,date:bp.date,q:bp.q}:null;
+  const bp=bestPerf(id,attS(s)); let last=null, best=bp;
   for(let i=st.history.length-1;i>=0&&!last;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id), b=e&&top(e.sets); if(b) last={v:b.v,date:h.start}; }
-  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id){ setsOf(k).filter(x=>countsInStats(x)&&attS(x)===attS(s)&&x.kg&&x.reps).forEach(x=>{ const v=e1(x)||0, q=setRep1(x)>=BEST_MIN_REPS?1:0; if(!best||q>(best.q||0)||q===(best.q||0)&&v>best.v+0.05) best={v,date:null,q}; }); } });
-  return `<div style="margin-top:4px">1RM questa serie: ${num(v)}${isBar(s)?` <span class="muted">(equivalente a manubrio)</span>`:""}${setRep1(s)<BEST_MIN_REPS&&best&&best.q?` <span class="muted">(meno di ${BEST_MIN_REPS} rep: non conta per la migliore)</span>`:""}<br>Scorsa volta${attS(s)?` con ${esc(attS(s))}`:""}${last?` (${dateTxt(last.date)}): ${num(last.v)}`:": —"}${best?`<br>Migliore (${best.date?dateTxt(best.date):"oggi"}): ${num(best.v)}`:""}</div>`; }
+  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id){ setsOf(k).filter(x=>countsInStats(x)&&attS(x)===attS(s)&&x.kg&&x.reps).forEach(x=>{ best=aggiungi(x,best); }); } });
+  return `<div style="margin-top:4px">1RM questa serie: ${num(v)}${isBar(s)?` <span class="muted">(equivalente a manubrio)</span>`:""}${setRep1(s)<BEST_MIN_REPS&&best&&best.q?` <span class="muted">(meno di ${BEST_MIN_REPS} rep: non conta per la migliore)</span>`:""}<br>Scorsa volta${attS(s)?` con ${esc(attS(s))}`:""}${last?` (${dateTxt(last.date)}): ${num(last.v)}`:": —"}${best?`<br>Migliore (${best.date?dateTxt(best.date):"oggi"}): ${num(best.v)}${v>best.v+0.05&&!(setRep1(s)<BEST_MIN_REPS&&best.q)?` <span class="muted">(alla pari: differenza entro il 3%, con meno rep fatte davvero)</span>`:""}`:""}</div>`; }
 function setTxt(s){ return setTxt0(s)+(s.pr&&s.pr.length?(s.pr.includes("e1rm")?" 🏆":" 🏅"):""); }
 /* maniglia/attacco usato in una serie quando non è quello solito dell'esercizio ("barra dritta" sul pushdown alla corda).
    È un'impostazione della serie, non un altro esercizio; con un attacco diverso i kg non si confrontano, quindi consigli e record restano separati */
@@ -310,6 +310,9 @@ function plan(id,it,curSets){
     : Math.max(ult.length?Math.min(cima?upAt:hi,ult[0].reps+piu):1, Math.min(cima?upAt:hi, at[0]?at[0].reps+2:99, lr(p)+((bs.rir||0)>=1?0:1))));
   const goals=[Math.max(1,Math.floor(g1+0.01))]; for(let k=1;k<n;k++) goals.push(Math.floor(0.01+Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1)))));
   if(mode==="resta") goals.forEach((g,k)=>{ if(ult[k]) goals[k]=Math.min(g,Math.max(lo,ult[k].reps+2)); if(k) goals[k]=Math.min(goals[k],goals[k-1]); });   // al massimo 2 rep in più di quelle fatte davvero
+  /* una serie finita sotto il minimo del range con questo peso: lo dico, e non chiedo più di 2 rep in più (minimo del range) */
+  const sotto=p&&["ok","more","few","all"].includes(mode)?ult.findIndex((x,k)=>k>0&&x.reps<lo&&ult[0].reps>=lo):-1;
+  if(sotto>0) for(let k=sotto;k<n;k++) goals[k]=Math.min(goals[k],goals[k-1],ult[k]?Math.max(lo,ult[k].reps+2):99);
   const W=weekSets(id), causes=T.k==="calo"||T.k==="stallo"?causesOf(id,it,T):[];
   const lt=x=>wTxt(x,u)+(isBar(ref)?" per lato (bilanciere)":pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
   let leva, perche;
@@ -323,7 +326,8 @@ function plan(id,it,curSets){
   else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rep, così a ${lt(up)} resti nel range.`; }
   else if(mode==="all"){ leva="ripetizioni"; perche=`Una serie è già in cima: porta anche le altre a ${hi}, poi sali.`; }
   else { leva="ripetizioni"; perche=`Sei dentro il range ${lo}–${hi}: aggiungi ripetizioni, il peso sale dopo.`; }
-  let avviso="";
+  if(sotto>0) perche=`L'ultima volta la prima serie era nel range, la ${sotto+1}ª è scesa a ${ult[sotto].reps} rep, sotto il minimo di ${lo}: stesso peso finché tutte restano tra ${lo} e ${hi} (regola pratica).`;
+  let avviso=sotto>0?`La ${sotto+1}ª serie è scesa a ${ult[sotto].reps} rep, sotto il minimo di ${lo}: recupera ${it[4]<120?"2 minuti":"1 minuto in più"}; se non basta, falla un gradino più leggera.`:"";
   if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · possibile causa: ${causes[0]}`:""}.`;
   else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${kg(p)>Math.max(...win[0].sets.map(x=>x.kg))*1.005?"cambio leva, un gradino di peso in più":W.n<10?`aggiungi 1 serie (${W.g}: ${kgTxt(W.n)} a settimana)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
   if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
@@ -452,10 +456,10 @@ $("#chat").addEventListener("click",ev=>{
   logSet({kg:+v,unit:u,unitOk:true,reps:null,rir:null});
 });
 /* tabella di una seduta passata (tutte le serie, extra/riscaldamento in grigio) */
-function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;
+function perfTableHtml(p,title,foot,top){ const ws=p.sets.filter(x=>x.sec==null); let nn=0;
   let t=`<div class="is warn">${title}</div>`;
   t+=`<table class="mt it"><tr><th>Serie</th><th>Carico</th><th>Reps</th><th>RIR</th></tr>${ws.map(x=>{ const ex=!!x.extra, c="wv";
-    return `<tr><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}${x.att?`<br><span class="muted">${esc(x.att)}</span>`:""}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}</td></tr>`; }).join("")}</table>`;
+    return `<tr><td>${ex?esc(x.tipo&&x.tipo!=="extra"?x.tipo.slice(0,6)+".":"extra"):++nn}</td><td class="${c}">${esc(setWB(x))}${x.att?`<br><span class="muted">${esc(x.att)}</span>`:""}</td><td class="${c}">${x.rr?esc(x.rr):repsTxt(x)}</td><td class="${c}">${x.rt?esc(x.rt):rirTxt(x.rir)}${top&&x===top?" 🏆":""}</td></tr>`; }).join("")}</table>`;
   const ms=[...new Set(ws.map(x=>x.m).filter(Boolean))]; if(ms.length) t+=`<div class="muted">${esc(ms.join(" · "))}</div>`;
   if(foot) t+=`<div class="muted">${foot}</div>`;
   return t;
@@ -463,12 +467,19 @@ function perfTableHtml(p,title,foot){ const ws=p.sets.filter(x=>x.sec==null); le
 /* seduta migliore di un esercizio: quella con il massimale stimato (e1RM) più alto tra le serie allenanti */
 /* su cavi e macchine un 1RM oltre il 35% sopra l'ultima sessione = altra macchina (altra palestra): non è un record confrontabile */
 const altraMacchina=(id,e,ultimo)=>!["db","bb","bw","smith","plate"].includes((EX[id]||{}).eq||"machine")&&ultimo>0&&e>ultimo*1.35;
-/* sessione migliore = 1RM stimato più alto; tra sessioni pari (entro l'1%) la più recente */
+/* SERIE MIGLIORE, definizione unica (scheda, 1RM dopo la serie, record, grafici, backup).
+   v = 1RM stimato col RIR, z = lo stesso con le sole rep fatte. Una differenza entro il 3% è dentro l'errore della stima:
+   lì vince chi ha fatto di più davvero (z), non il RIR dichiarato né la seduta più recente. */
+const MARG=1.03, reale=x=>{ const d=x.drop&&x.drop.length, r=d?x.drop[0].reps:x.reps, i=x.rir||0; return (1+Math.min(REP_MAX,r)/30)/(1+Math.min(REP_MAX,r+i)/30); };
+function miglioreDi(L){ if(!L.length) return null; const m=Math.max(...L.map(o=>o.v)); return {...L.filter(o=>o.v>=m/MARG).reduce((a,b)=>b.z>=a.z*0.995?(b.z>a.z*1.005||b.v>=a.v*0.995?b:a):a),m}; }
+/* una serie nuova supera la migliore solo se è oltre il margine o se ha più rep fatte davvero */
+const batte=(x,B)=>{ const v=e1(x)||0, q=setRep1(x)>=BEST_MIN_REPS?1:0; return !B||q>(B.q||0)||q===(B.q||0)&&v>B.v+0.05&&(v>B.m*MARG||v*reale(x)>B.z+0.05); };
+const aggiungi=(x,B)=>{ const v=e1(x)||0, q=setRep1(x)>=BEST_MIN_REPS?1:0; return batte(x,B)?{v,z:v*reale(x),m:B&&q===(B.q||0)?Math.max(B.m,v):v,q,date:null,top:x}:{...B,m:q===(B.q||0)?Math.max(B.m,v):B.m}; };
 function bestPerf(exId,att=""){
   const L=[]; st.history.forEach(h=>{ const e=h.ex.find(x=>x.ex===exId && x.sets.length); if(!e) return;
-    const V=e.sets.filter(s=>countsInStats(s)&&attS(s)===att&&s.kg!=null&&s.reps), b=pickBest(V,s=>e1(s)); if(b) L.push({mx:Math.max(...V.filter(s=>setRep1(s)>=Math.min(BEST_MIN_REPS,setRep1(b.x))).map(s=>e1(s)||0)),date:h.start,session:h.session,sets:e.sets,e:b.v,top:b.x,q:setRep1(b.x)>=BEST_MIN_REPS?1:0}); });
-  if(!L.length) return null; const ul=L[L.length-1].e, C=L.filter(x=>!altraMacchina(exId,x.e,ul)), q=Math.max(...C.map(x=>x.q)), P=C.filter(x=>x.q===q), m=Math.max(...P.map(x=>x.e));
-  return {...P.filter(x=>x.e>=m*0.99).pop(),max:Math.max(...P.map(x=>x.mx))};
+    const S=e.sets.filter(s=>countsInStats(s)&&attS(s)===att&&s.kg!=null&&s.reps).map(x=>({v:e1(x)||0,x})).filter(o=>o.v>0).map(o=>({...o,top:o.x,z:o.v*reale(o.x),q:setRep1(o.x)>=BEST_MIN_REPS?1:0,date:h.start,session:h.session,sets:e.sets})); if(S.length) L.push({S,e:Math.max(...(S.some(o=>o.q)?S.filter(o=>o.q):S).map(o=>o.v))}); });
+  if(!L.length) return null; const ul=L[L.length-1].e, P=L.filter(x=>!altraMacchina(exId,x.e,ul)).flatMap(x=>x.S), q=Math.max(...P.map(o=>o.q));
+  return miglioreDi(P.filter(o=>o.q===q));
 }
 /* le due sessioni prima dell'ultima, una riga ciascuna */
 function altrePerf(id,n=2){ const out=[]; let salta=true; for(let i=st.history.length-1;i>=0&&out.length<n;i--){ const h=st.history[i], e=h.ex.find(x=>x.ex===id&&x.sets.length); if(!e) continue; if(salta){ salta=false; continue; } const w=e.sets.filter(x=>!x.extra&&x.sec==null&&x.kg!=null); if(w.length) out.push({date:h.start,sets:w}); } return out; }
@@ -487,9 +498,9 @@ function introExercise(){
   if(pl) t+=`<div style="margin-top:4px"><b>Obiettivo: ${pl.goals.join(" · ")} rep</b>${pl.quando?` <span class="muted">· ${esc(pl.quando)}</span>`:""}</div>${pl.avviso?`<div class="warn">${esc(pl.avviso)}</div>`:""}<div>${whyBtn(id)}</div>`;
   else t+=`<div class="muted" style="margin-top:4px">Prima volta: scegli un peso che pensi di fare ${hi+3} volte e fermati a ${hi}. Dopo la prima serie ti dico di quanto spostarlo.</div>`;
   if(p){ const b=bestPerf(id), same=b&&b.date===p.date;
-    t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}${same?" · 🏆 migliore":""}`);
-    const al=altrePerf(id); if(al.length) t+=`<div class="prec"><span class="muted">${al.length>1?"Le due prima":"Quella prima"}</span>${al.map(z=>`<div><b>${dateTxt(z.date)}</b> ${z.sets.map(y=>esc(breveTxt(y))).join(" · ")}${b&&b.date===z.date?" 🏆":""}</div>`).join("")}</div>`;
-    if(b && !same) t+=perfTableHtml(b,`🏆 Sessione migliore — ${dateTxt(b.date)}`);
+    t+=perfTableHtml(p,`Scorsa sessione — ${dateTxt(p.date)}`,null,b&&b.top);
+    const al=altrePerf(id); if(al.length) t+=`<div class="prec"><span class="muted">${al.length>1?"Le due prima":"Quella prima"}</span>${al.map(z=>`<div><b>${dateTxt(z.date)}</b> ${z.sets.map(y=>esc(breveTxt(y))+(b&&b.top===y?" 🏆":"")).join(" · ")}</div>`).join("")}</div>`;
+    if(b && !same) t+=perfTableHtml(b,`🏆 Serie migliore — ${dateTxt(b.date)}`,null,b.top);
   }
   const qw=quickWeights(id);
   if(setsOf(st.cur.exIdx).length) t+=`<div style="margin-top:6px"><b>${done.length>=n?"✓ Fatto":`Serie ${done.length+1}/${n}`}</b></div>`;
@@ -523,15 +534,15 @@ function prBest(id,exclude){
   st.history.forEach(h=>h.ex.forEach(z=>{ if(z.ex===id) z.sets.forEach(add); }));
   if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x!==exclude) add(x); }); });
   /* il massimale da battere è lo stesso mostrato come "Migliore" (almeno 5 rep, stessa macchina), più le serie già fatte oggi */
-  const bp=bestPerf(id,attS(exclude)); let e=bp?bp.max:0, q=bp?bp.q:0;
-  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x===exclude||!countsInStats(x)||attS(x)!==attS(exclude)||!x.kg||!x.reps) return; const v=e1(x)||0, z=setRep1(x)>=BEST_MIN_REPS?1:0; if(z>q||z===q&&v>e){ e=v; q=z; } }); });
-  return {...R,e,q,any:R.e>0};
+  let B=bestPerf(id,attS(exclude));
+  if(st.cur) curList().forEach((y,k)=>{ if(y[0]===id) setsOf(k).forEach(x=>{ if(x===exclude||!countsInStats(x)||attS(x)!==attS(exclude)||!x.kg||!x.reps) return; B=aggiungi(x,B); }); });
+  return {...R,B,any:R.e>0};
 }
 function prCheck(id,set,i){
   if(set.drop||set.sec!=null||set.kg==null||!set.reps) return "";
   const b=prBest(id,set); if(!b.any) return "";            // prima volta: niente record da battere
   const v=e1(set)||0, k=Math.round(set.kg*10)/10, out=[];
-  if(v>b.e+0.05&&(set.reps>=BEST_MIN_REPS||!b.q)) out.push(`🏆 <b>Nuovo record!</b> Massimale stimato ${kgTxt(Math.round(v*10)/10)} kg (prima ${kgTxt(Math.round(b.e*10)/10)} kg).`);
+  if(b.B&&batte(set,b.B)) out.push(`🏆 <b>Nuovo record!</b> Massimale stimato ${kgTxt(Math.round(v*10)/10)} kg (prima ${kgTxt(Math.round(b.B.v*10)/10)} kg).`);
   if(set.kg>b.kg+0.05) out.push(`🏅 <b>Carico più alto di sempre</b> su questo esercizio: ${setW(set)}.`);
   else if(b.repsAt[k]!=null && set.reps>b.repsAt[k] && !b.all.some(([w,r])=>w>=set.kg-0.05 && r>=set.reps)) out.push(`🏅 <b>Più ripetizioni di sempre</b> con ${setW(set)}: ${set.reps} (prima ${b.repsAt[k]}).`);
   if(!out.length) return "";
@@ -2838,7 +2849,7 @@ function drawExStats(id){
     <p class="muted xs" style="margin:4px 0">Serie migliore di ogni seduta confrontata con la seduta precedente: carico (kg, ${modeTxt}), ripetizioni e forza stimata (e1RM). Più carico con meno ripetizioni può comunque essere un progresso: guarda l'e1RM.</p>
     <table class="stt"><thead><tr><th>Data</th><th>Serie migliore</th><th>Carico</th><th>Rep</th><th>e1RM</th></tr></thead><tbody>${progRows.join("")}</tbody></table></details>`;
   const legend=`<div class="legend">${machines.slice(0,3).map(m=>`<span><i style="background:${colOf(m)}"></i>${esc(labOf(m))}</span>`).join("")}${machines.length>3?`<span><i style="background:${OTHER_COL}"></i>Altre ${machines.length-3} macchine</span>`:""}</div>`;
-  const best={}; pts.forEach(p=>{ if(!best[p.m]||p.v>best[p.m].v) best[p.m]=p; });
+  const best={}; [...new Set(pts.map(p=>p.m))].forEach(k=>{ best[k]=miglioreDi(pts.filter(p=>p.m===k).sort((a,b)=>a.t-b.t).map(p=>({...p,z:p.v*reale(p.s)}))); });
   const lastP=pts.slice().sort((a,b)=>b.t-a.t)[0];
   const expl = `Forza stimata (e1RM, kg, ${modeTxt}) della serie migliore di ogni seduta (extra comprese).`
     + (hasBar ? ` Bilanciere: (barra ${kgTxt(st.settings.barKg??18)} kg + dischi dei due lati)${mode==="tot"?"":" ÷ 2, per confrontarlo coi manubri"}${id==="smith_sq"||hs.some(h=>{const e=h.ex.find(x=>x.ex===id);return e&&e.sets.some(s=>eqOfSet(id,s)==="smith");})?`; Smith con barra ${kgTxt(st.settings.smithKg??15)} kg`:""} (modificabile in ⚙).` : "")
@@ -2873,7 +2884,7 @@ function buildMaster(){
     for(const h of sessions){ const e=h.ex.find(x=>x.ex===id&&x.sets.length);
       if(e) storico.push({data:ymdLocal(h.start),sessione:h.session,...(h.inCorso?{in_corso:true}:{}),...(e.al_posto_di?{al_posto_di:EX[e.al_posto_di]?EX[e.al_posto_di].n:e.al_posto_di}:{}),serie:e.sets.map(s=>s.sec!=null?{sec:s.sec,...(s.extra?{extra:true}:{})}:{kg:s.kg,...(s.u==="lb"?{lb:s.v}:{}),rip:s.reps,rir:s.rir,...(s.raw?{carico:s.raw}:{}),...(s.rt?{rir_testo:s.rt}:{}),...(s.rr?{rip_testo:s.rr}:{}),...(isBar(s)?{attrezzo:"bilanciere",kg_per_lato:s.pv,barra_kg:-2*s.cw}:s.pv!=null?{pacco:s.pv,...(s.rp>1?{carrucola:`${s.rp}:1`}:{}),...(s.cw?{attacco_kg:s.cw}:{}),...(s.gf&&s.gf!==1?{coeff_palestra:s.gf}:{})}:{}),...(s.m?{macchina:s.m}:{}),...(s.att?{attacco:s.att,...(s.as?{attacco_solito:true}:{})}:{}),...(s.dub?{da_chiarire:true}:{}),...(s.note?{nota:s.note}:{}),...(s.tipo?{tipo:s.tipo}:{}),...(s.drop?{passaggi:s.drop.map(d=>({kg:d.kg,...(d.v!=null?{lb:d.v}:{}),rip:d.reps}))}:{}),...(s.extra?{extra:true}:{})})}); }
     const sch=Object.keys(SESSIONS).filter(k=>SESSIONS[k].some(x=>x[0]===id)).map(k=>{const x=SESSIONS[k].find(y=>y[0]===id);return isTimeIt(x)?{sessione:k,giri:x[1],durata:holdTxt(x),pausa_s:x[4]}:{sessione:k,serie:x[1],range:`${x[2]}-${x[3]}`,recupero_s:x[4]};});
-    let best=null; storico.forEach(r=>r.serie.forEach(s=>{ if(s.kg && s.rip && !isProva(s) && !s.da_chiarire && (!s.attacco||s.attacco_solito)){ const d1=s.passaggi&&s.passaggi[0], e=e1rm(d1?d1.kg:s.kg,d1?d1.rip:s.rip,s.rir||0); if((d1?d1.rip:s.rip)<BEST_MIN_REPS) return; if(!best||e>best.e1rm) best={e1rm:Math.round(e*10)/10,kg:s.kg,rip:d1?d1.rip:s.rip,...(d1?{da_drop_set:true}:{}),rir:s.rir,data:r.data,...(s.carico?{carico:s.carico}:{}),...(s.macchina?{macchina:s.macchina}:{})}; } }));
+    let best=null; const cand=[]; storico.forEach(r=>r.serie.forEach(s=>{ if(s.kg && s.rip && !isProva(s) && !s.da_chiarire && (!s.attacco||s.attacco_solito)){ const d1=s.passaggi&&s.passaggi[0], e=e1rm(d1?d1.kg:s.kg,d1?d1.rip:s.rip,s.rir||0); if((d1?d1.rip:s.rip)<BEST_MIN_REPS) return; const f=(1+Math.min(REP_MAX,d1?d1.rip:s.rip)/30)/(1+Math.min(REP_MAX,(d1?d1.rip:s.rip)+(s.rir||0))/30); cand.push({g:r,v:e,z:e*f,o:{e1rm:Math.round(e*10)/10,kg:s.kg,rip:d1?d1.rip:s.rip,...(d1?{da_drop_set:true}:{}),rir:s.rir,data:r.data,...(s.carico?{carico:s.carico}:{}),...(s.macchina?{macchina:s.macchina}:{})}}); } })); if(cand.length){ const mx=g=>Math.max(...cand.filter(c=>c.g===g).map(c=>c.v)), ul=mx(cand[cand.length-1].g); best=miglioreDi(cand.filter(c=>!altraMacchina(id,mx(c.g),ul))).o; }
     esercizi[id]={nome:EX[id].n,attrezzo:EX[id].kind==="time"?"a tempo (mobilità/stretching)":`${EQ_LABEL[EX[id].eq]||"macchina"} · carico ${modeOf(id)}`,nelle_schede:sch,...(g=>({prossimo_carico:g?g.kg:null,prossimo_carico_testo:g?wTxt(g.v,g.u):null}))(EX[id].kind==="time"?null:nextSugg(id)),miglior_serie_stimata:best,...((st.exNotes||{})[id]?{note_storico:st.exNotes[id]}:{}),storico};
   }
   const sessioni=sessions.map(({chat,chatSynced,...h})=>({...h,chat_file:chatPath(h)}));
@@ -3809,9 +3820,9 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
   if(n){ ["rev_pec","leg_curl","cx_seated_row"].forEach(id=>{ try{ recomputeSugg(id); }catch(e){} }); st.ui.recordVeri=false; save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3500); }
  }catch(e){ console.warn("dedotti",e); } })();
 /* 31/12/2026: ricontrollo tutti i record già segnati con la definizione unica di "Migliore" (drop set compresi, almeno 5 rep) e tolgo quelli falsi */
-(function recordVeri(){ try{ if(st.ui.recordVeri) return; st.ui.recordVeri=true; const H=st.history, C=st.cur, via=[]; let tolti=0;
-  const giusti=(id,x,altre)=>{ const b=prBest(id,x), R={e:0,kg:b.kg,repsAt:b.repsAt,all:b.all}; let e=b.e, q=b.q; altre.forEach(y=>{ if(attS(y)!==attS(x)||y.sec!=null||y.kg==null||!y.reps) return; recAdd(R,y); if(!countsInStats(y)) return; const v=e1(y)||0, z=setRep1(y)>=BEST_MIN_REPS?1:0; if(z>q||z===q&&v>e){ e=v; q=z; } });
-    return {e,ok:{e1rm:(e1(x)||0)>e+0.05&&(x.reps>=BEST_MIN_REPS||!q),kg:x.kg>R.kg+0.05,reps:!R.all.some(([w,n])=>w>=x.kg-0.05&&n>=x.reps)}}; };
+(function recordVeri(){ try{ if(st.ui.recordVeri===234) return; st.ui.recordVeri=234; const H=st.history, C=st.cur, via=[]; let tolti=0;
+  const giusti=(id,x,altre)=>{ const b=prBest(id,x), R={e:0,kg:b.kg,repsAt:b.repsAt,all:b.all}; let B=b.B; altre.forEach(y=>{ if(attS(y)!==attS(x)||y.sec!=null||y.kg==null||!y.reps) return; recAdd(R,y); if(countsInStats(y)) B=aggiungi(y,B); });
+    return {e:B?B.v:0,ok:{e1rm:!!B&&batte(x,B),kg:x.kg>R.kg+0.05,reps:!R.all.some(([w,n])=>w>=x.kg-0.05&&n>=x.reps)}}; };
   const giro=(id,sets,oggi)=>sets.forEach((x,j)=>{ if(!x.pr||!x.pr.length||x.drop) return; const g=giusti(id,x,sets.slice(0,j)), p=x.pr.filter(z=>g.ok[z]!==false); if(p.length===x.pr.length) return;
     tolti+=x.pr.length-p.length; if(oggi&&x.pr.includes("e1rm")&&!p.includes("e1rm")) via.push(`${esc(EX[id].n)} ${setW(x)} × ${x.reps}: massimale stimato ${kgTxt(Math.round((e1(x)||0)*10)/10)} kg, avevi già ${kgTxt(Math.round(g.e*10)/10)} kg.`); if(p.length) x.pr=p; else delete x.pr; });
   const O=H.slice().sort((a,b)=>a.start-b.start); st.cur=null;

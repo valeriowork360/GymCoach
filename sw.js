@@ -1,5 +1,5 @@
 // Copia dell'app sul telefono. I file con la versione (?v=N) non cambiano mai: si usano subito dalla copia. La pagina si chiede alla rete per 3,5 secondi, poi vale la copia: l'app parte anche con linea lenta o assente.
-const V = "233", CACHE = "gymcoach-v" + V;
+const V = "234", CACHE = "gymcoach-v" + V;
 const FILES = ["style.css","data.js","foods_base.js","studi.js","chat.js","salva.js","app.js"].map(f => f + "?v=" + V);
 const fresca = u => fetch(new Request(u, {cache: "reload"})).then(r => { if (!r.ok) throw r.status; return r; });
 async function prendi() {   // tutto o niente, e solo se pagina e script sono davvero di questa versione

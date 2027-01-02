@@ -97,7 +97,9 @@ async function onSend(text){
   /* serie */
   let r=leggi(text);
   if(!r&&/bilanciere|barbell|manubri|dumbbell|\blato\b|\bside\b/i.test(t)){ const c=t.replace(/\(?\s*\b(?:(?:per|a|ogni|each|per ogni)\s+)?(?:lato|side)\b\s*\)?/g," ").replace(/\(?\s*\b(?:(?:su|sul|sui|col|coi|con|con il|con i|al|per)\s+)?(?:bilanciere|barbell|manubri|manubrio|dumbbells?)\b\s*\)?/g," ");
-    const q=leggi(c); if(q&&q.sets.every(s=>s.kg!=null&&s.reps!=null)&&eqText(text)!==text) r=q; }
+    const q=leggi(c); if(q&&q.sets.every(s=>s.kg!=null&&s.reps!=null)&&eqText(text)!==text) r=q;
+    /* solo peso e attrezzo ("30kg bilanciere"): imposto l'attrezzo se serve e chiedo le rep, senza passare dall'AI */
+    else if(q&&q.sets.length===1&&q.sets[0].kg!=null&&q.sets[0].reps==null&&q.sets[0].rir==null&&BAR_OK.has(item()[0])&&/bilanciere|barbell|manubri|dumbbell/i.test(t)){ const bil=/bilanciere|barbell/i.test(t); if(barMode(i)!==bil) setBar(i,bil); r=q; } }
   if(r&&registra(r,text)) return;
   /* serie completa + nome esatto di un esercizio: "60kg 10 rep 1 rir seated row" */
   if(!r){ const id=!/\?/.test(text)&&findExStrict(text); if(id){ let z=null; [EX[id].n,EX[id].n0,EX[id].n.replace(/\s*\(.*?\)\s*/g," ").trim(),(EX[id].n.match(/\(([^)]+)\)/)||[])[1]].filter(Boolean).some(n=>{ const p=t.indexOf(n.toLowerCase()); if(p<0) return false; z=leggi(t.slice(0,p)+" "+t.slice(p+n.length)); return true; });
