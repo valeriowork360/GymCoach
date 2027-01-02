@@ -161,7 +161,7 @@ AZIONI (es = numero dell'esercizio, n = numero della serie in quell'esercizio; s
 {"tipo":"sposta","es":2,"n":1,"a_es":1}
 {"tipo":"attrezzo","es":1,"valore":"bilanciere","anche_fatte":false} valore bilanciere o manubri; anche_fatte=true se parla di serie già registrate.
 {"tipo":"carrucola","es":1,"rapporto":2} rapporto 2 = il carico reale è metà del pacco, 1 = senza carrucola. Vale anche per le serie già fatte.
-{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"} maniglia, attacco o impugnatura diversa dalla solita su serie GIÀ registrate (elenco dei numeri n). Senza "serie" vale per le prossime. valore breve in italiano: corda, barra dritta, barra a V, barra EZ, maniglia singola, triangolo, presa neutra… Non è un cambio di esercizio. Vale anche per una MACCHINA diversa dalla solita (leva, fulcro, pacco diversi): valore "altra macchina", con due azioni, una per le serie già fatte e una senza "serie" per le prossime.
+{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"} maniglia, attacco o impugnatura diversa dalla solita su serie GIÀ registrate (elenco dei numeri n). Senza "serie" vale per le prossime. valore breve in italiano: corda, barra dritta, barra a V, barra EZ, maniglia singola, triangolo, presa neutra… Non è un cambio di esercizio. Nel Calf raise è la posizione: valore "seduto" o "in piedi". Vale anche per una MACCHINA diversa dalla solita (leva, fulcro, pacco diversi): valore "altra macchina", con due azioni, una per le serie già fatte e una senza "serie" per le prossime.
 {"tipo":"vai","es":3} passa a un esercizio di oggi.
 {"tipo":"cambia_esercizio","nome":"..."} sostituisce quello corrente (macchina occupata, ne fa un altro al suo posto).
 {"tipo":"aggiungi_esercizio","nome":"..."} esercizio in più, non in elenco.
@@ -216,7 +216,7 @@ async function interpreta1(text,es,img){ fotoRiprova=null; const dt=(img?"📷 "
     diario(dt,"ok",j,meta); esegui(j.azioni,text,es); if(j.domanda&&/\?/.test(text)) return askAI(text,img); return; }
   if(j.domanda&&!/\?/.test(text)){
     if(aMeta()&&SBAGL.test(text)){ diario(dt,"ok",{azioni:"serie a metà tolta"},meta); return lasciaMeta(); }
-    if(MACCH.test(text)&&!isTimeIt(item())){ const n=setsOf(es).filter(x=>x.sec==null).length, v="altra macchina", az=[...(n?[{tipo:"attacco",es:es+1,serie:setsOf(es).map((_,k)=>k+1),valore:v}]:[]),{tipo:"attacco",es:es+1,valore:v}]; diario(dt,"ok",{azioni:az},meta); esegui(az,text,es); setsOf(es).forEach(x=>{ if(!x.note) x.note=text.replace(/\s+/g," ").slice(0,120); }); save(); return; } }
+    if(MACCH.test(text)&&!isTimeIt(item())&&!VARI[item()[0]]){ const n=setsOf(es).filter(x=>x.sec==null).length, v="altra macchina", az=[...(n?[{tipo:"attacco",es:es+1,serie:setsOf(es).map((_,k)=>k+1),valore:v}]:[]),{tipo:"attacco",es:es+1,valore:v}]; diario(dt,"ok",{azioni:az},meta); esegui(az,text,es); setsOf(es).forEach(x=>{ if(!x.note) x.note=text.replace(/\s+/g," ").slice(0,120); }); save(); return; } }
   if(j.domanda){ diario(dt,"domanda",null,meta); return askAI(text,img); }
   diario(dt,"chiesto: "+j.chiedi,null,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(esc(j.chiedi)); drawChips(); }
 
@@ -277,8 +277,8 @@ function esegui(az,text,es){ const c=st.cur, snap={cur:JSON.stringify({...c,chat
     else if(a.tipo==="elimina"||a.tipo==="sposta"){ da.push({k,x:setsOf(k)[a.n-1],a}); }
     else if(a.tipo==="attrezzo"){ const id=curList()[k][0], on=a.valore==="bilanciere"; if(!BAR_OK.has(id)){ msg.push(`Su ${esc(EX[id].n)} non si può scegliere tra manubri e bilanciere.`); continue; }
       setBar(k,on); if(a.anche_fatte) setsOf(k).forEach(x=>{ if(x.kg!=null&&!x.drop&&!!x.cw!==on) adjustSet(x,1,on?barCw():0); }); toc.add(k); msg.push(`${esc(EX[id].n)}: <b>${on?"bilanciere (kg per lato)":"manubri"}</b>${a.anche_fatte&&setsOf(k).length?" · corrette anche le serie fatte":""}`); }
-    else if(a.tipo==="attacco"){ const id=curList()[k][0], v=attNorm(id,a.valore), nome=v||attBase(id)||"presa solita"; toc.add(k);
-      if(a.serie){ a.serie.forEach(n=>{ const x=setsOf(k)[n-1]; if(!x) return; attSet(x,id,v); delete x.pr; try{ prCheck(id,x,k); }catch(e){} }); msg.push(`${esc(EX[id].n)}, serie ${a.serie.join(" e ")}: <b>${esc(nome)}</b>${v?`<br><span class="muted">Confrontate solo con altre serie fatte così.</span>`:""}`); }
+    else if(a.tipo==="attacco"){ const id=curList()[k][0], v=attNorm(id,a.valore), nome=v||attBase(id)||"presa solita"; if(VARI[id]&&v&&!PRESE[id].includes(v)){ msg.push(`${esc(EX[id].n)}: la posizione è ${PRESE[id].join(" o ")}. Le serie restano come sono.`); continue; } toc.add(k);
+      if(a.serie){ a.serie.forEach(n=>{ const x=setsOf(k)[n-1]; if(!x) return; attSet(x,id,v,!!(c.unico||{})[k]); delete x.pr; try{ prCheck(id,x,k); }catch(e){} }); msg.push(`${esc(EX[id].n)}, serie ${a.serie.join(" e ")}: <b>${esc(nome)}</b>${v?`<br><span class="muted">Confrontate solo con altre serie fatte così.</span>`:""}`); }
       else { (c.att ||= {})[k]=v; if(!v) delete c.att[k]; msg.push(`${esc(EX[id].n)}, prossime serie: <b>${esc(nome)}</b>`); } }
     else if(a.tipo==="carrucola"&&c.pending&&c.pending.need==="unit"&&k===c.exIdx){ const P=c.pending; setAdj(k,a.rapporto,adjOf(k).cw); return logSet({...P,unitOk:true}); }
     else if(a.tipo==="carrucola"){ setAdj(k,a.rapporto,adjOf(k).cw); toc.add(k); msg.push(`${esc(EX[curList()[k][0]].n)}: <b>${a.rapporto===2?"carrucola 2:1, il carico reale è metà del pacco":"senza carrucola"}</b>`); }
