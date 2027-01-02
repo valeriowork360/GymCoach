@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "235";
+const APP_VERSION = "236";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -295,6 +295,7 @@ function plan(id,it,curSets){
   if(p&&mode!=="rientro"&&mode!=="few"&&base!==win[0]){
     const crollo=win[0].sets.length>1&&win[0].sets[win[0].sets.length-1].reps<lo&&Math.abs(win[0].sets[win[0].sets.length-1].kg/top.kg-1)<0.01;
     if((T.k==="calo"||crollo)&&kg(p)>top.kg*1.005){ ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); mode="resta"; }   // in calo, o con l'ultima serie sotto il range, non si propone più peso dell'ultima volta
+    else if(kg(p)>top.kg*1.005&&Math.max(...base.sets.map(x=>x.kg))<=top.kg*1.005&&top.reps<hi){ ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); mode="ok"; }   // stesso peso della migliore ma range non chiuso: si resta
     else if(kg(p)>top.kg*1.005){ const m=kg(p); ref=top; u=unitOf(top); pack=top.pv!=null; p=top.pv!=null?top.pv:valOf(top); const q=R2(p+loadStep(id,u,p)); if(kg(q)<=m*1.005) p=q; mode="torna"; }
     for(let z=0;z<2&&same(p).length&&puo(p)<lo-0.01;z++){ const q=R2(p-loadStep(id,u,p)); if(!(q>0)||kg(q)<from.kg*0.7) break; p=q; mode="torna"; } }
   /* a parità di peso conta la seduta in cui hai fatto più ripetizioni */
@@ -313,7 +314,7 @@ function plan(id,it,curSets){
   const g1 = Math.min(p&&mode!=="few"?capR(p):99, mode==="up"||mode==="down"||mode==="rientro"||mode==="torna" ? clamp(lr(p),Math.min(lo,Math.max(1,lr(p))),hi) : mode==="all" ? hi
     : Math.max(ult.length?Math.min(cima?upAt:hi,ult[0].reps+piu):1, Math.min(cima?upAt:hi, at[0]?at[0].reps+2:99, lr(p)+((bs.rir||0)>=1?0:1))));
   const goals=[Math.max(1,Math.floor(g1+0.01))]; for(let k=1;k<n;k++) goals.push(Math.floor(0.01+Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1)))));
-  if(ult.length&&mode!=="resta"&&!cur.length){ const mx=Math.max(...ult.map(F)); goals.forEach((g,k)=>{ goals[k]=Math.min(g,Math.max(Math.min(lo,g),Math.floor(mx+2)),k?goals[k-1]:99); }); }   // con lo stesso peso, al massimo 2 rep oltre la serie migliore dell'ultima volta
+  if(p&&mode!=="resta"&&mode!=="few"){ const mx=ult.length?Math.max(...ult.map(x=>x.reps+Math.max(2,x.rir||0))):Math.round(30*(bE(win[0])/kg(p)-1))+2; goals.forEach((g,k)=>{ goals[k]=Math.min(g,Math.max(Math.min(lo,g),Math.floor(mx)),k?goals[k-1]:99); }); }   // al massimo 2 rep oltre l'ultima volta: con lo stesso peso le rep fatte, con un altro peso quelle che valeva la forza di quel giorno
   if(mode==="resta") goals.forEach((g,k)=>{ if(ult[k]) goals[k]=Math.min(g,Math.max(lo,ult[k].reps+2)); if(k) goals[k]=Math.min(goals[k],goals[k-1]); });   // al massimo 2 rep in più di quelle fatte davvero
   /* una serie finita sotto il minimo del range con questo peso: lo dico, e non chiedo più di 2 rep in più (minimo del range) */
   const sotto=p&&["ok","more","few","all"].includes(mode)?ult.findIndex((x,k)=>k>0&&x.reps<lo&&ult[0].reps>=lo):-1;
@@ -3827,11 +3828,22 @@ if((st.cardQ||[]).length) setTimeout(flushCards,5000);
   if(n){ ["rev_pec","leg_curl","cx_seated_row"].forEach(id=>{ try{ recomputeSugg(id); }catch(e){} }); st.ui.recordVeri=false; save(); setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3500); }
  }catch(e){ console.warn("dedotti",e); } })();
 /* 31/12/2026: ricontrollo tutti i record già segnati con la definizione unica di "Migliore" (drop set compresi, almeno 5 rep) e tolgo quelli falsi */
+const recTxt=(v,e)=>{ const n=z=>kgTxt(Math.round(z*10)/10); return v>e+0.05?`alla pari con la tua migliore (${n(v)} contro ${n(e)} kg stimati, differenza entro il 3%: la stima non è così precisa).`:`massimale stimato ${n(v)} kg, avevi già ${n(e)} kg.`; };
+/* 02/01/2027, calf seduto: la chat ha tolto 25×15 RIR 2 e non ha registrato 25×15 RIR 0 (scritta due volte). Rimetto solo ciò che manca, su "altra macchina" come ha scritto lui */
+(function calf0201(){ try{ if(st.ui.calf0201) return; const SID="mydyfd8ji6lz", ID="seat_calf", C=st.cur&&st.cur.id===SID?st.cur:null, h=C?null:st.history.find(x=>x.id===SID); if(!C&&!h) return; st.ui.calf0201=true;
+  let S, k=-1; if(C){ k=curList().findIndex(y=>y[0]===ID); if(k<0) return; S=setsOf(k); } else { let e=h.ex.find(y=>y.ex===ID); if(!e){ e={ex:ID,sets:[]}; h.ex.push(e); } S=e.sets; }
+  const c=r=>S.some(x=>x.kg===25&&x.reps===15&&x.rir===r), N="fulcro più vicino alla seduta · 25 kg per lato", add=[]; [[2,1798868820000],[0,1798869060000]].forEach(([r,t])=>{ if(!c(r)) add.push({kg:25,reps:15,rir:r,t}); });
+  S.unshift(...add); S.forEach(x=>{ if(x.sec==null&&!x.att&&x.kg===25){ attSet(x,ID,"altra macchina"); x.note ||= N; delete x.pr; } });
+  if(C){ (C.att ||= {})[k]="altra macchina"; C.undone=[]; C.lineQ=[]; if(C.pending&&C.pending.need!=="conferma") C.pending=null; renumExtra(k); } save(); if(C) render();
+  if(C&&add.length) setTimeout(()=>{ try{ bot(`🔧 <b>Calf seduto</b>: rimesse le serie che avevo perso.<br>${S.map((x,j)=>`${j+1}) ${esc(setTxt0(x))}`).join("<br>")}<br><span class="muted">Segnate su un'altra macchina: non si confrontano con quelle del 29/12.</span>`); drawExbar(); drawChips(); }catch(e){} },900);
+  setTimeout(()=>{ try{ syncNow(true); }catch(e){} },3000); }catch(e){ console.warn("calf0201",e); } })();
+/* v236: riscrive il messaggio della v234-235 che diceva "51,9 kg, avevi già 50,7 kg" */
+(function msgRecord(){ try{ if(st.ui.msg236) return; st.ui.msg236=true; const N=s=>+s.replace(",","."); let n=0; [st.cur,...st.history.slice(-3)].forEach(h=>h&&(h.chat||[]).forEach(x=>{ if(!/non era un record/.test(x.text||"")) return; x.text=x.text.replace(/massimale stimato ([\d,]+) kg, avevi già ([\d,]+) kg\./g,(t,a,b)=>N(a)>N(b)+0.05?(n++,recTxt(N(a),N(b))):t); })); if(n){ save(); if(st.cur) render(); } }catch(e){ console.warn("msg236",e); } })();
 (function recordVeri(){ try{ if(st.ui.recordVeri===234) return; st.ui.recordVeri=234; const H=st.history, C=st.cur, via=[]; let tolti=0;
   const giusti=(id,x,altre)=>{ const b=prBest(id,x), R={e:0,kg:b.kg,repsAt:b.repsAt,all:b.all}; let B=b.B; altre.forEach(y=>{ if(attS(y)!==attS(x)||y.sec!=null||y.kg==null||!y.reps) return; recAdd(R,y); if(countsInStats(y)) B=aggiungi(y,B); });
     return {e:B?B.v:0,ok:{e1rm:!!B&&batte(x,B),kg:x.kg>R.kg+0.05,reps:!R.all.some(([w,n])=>w>=x.kg-0.05&&n>=x.reps)}}; };
   const giro=(id,sets,oggi)=>sets.forEach((x,j)=>{ if(!x.pr||!x.pr.length||x.drop) return; const g=giusti(id,x,sets.slice(0,j)), p=x.pr.filter(z=>g.ok[z]!==false); if(p.length===x.pr.length) return;
-    tolti+=x.pr.length-p.length; if(oggi&&x.pr.includes("e1rm")&&!p.includes("e1rm")) via.push(`${esc(EX[id].n)} ${setW(x)} × ${x.reps}: massimale stimato ${kgTxt(Math.round((e1(x)||0)*10)/10)} kg, avevi già ${kgTxt(Math.round(g.e*10)/10)} kg.`); if(p.length) x.pr=p; else delete x.pr; });
+    tolti+=x.pr.length-p.length; if(oggi&&x.pr.includes("e1rm")&&!p.includes("e1rm")) via.push(`${esc(EX[id].n)} ${setW(x)} × ${x.reps}: ${recTxt(e1(x)||0,g.e)}`); if(p.length) x.pr=p; else delete x.pr; });
   const O=H.slice().sort((a,b)=>a.start-b.start); st.cur=null;
   try{ O.forEach((h,i)=>{ st.history=O.slice(0,i); h.ex.forEach(e=>EX[e.ex]&&giro(e.ex,e.sets)); }); } finally { st.history=H; st.cur=C; }
   if(C){ const L=curList().map((y,k)=>[y[0],setsOf(k)]); st.cur=null; try{ L.forEach(([id,s])=>EX[id]&&giro(id,s,true)); } finally { st.cur=C; } }

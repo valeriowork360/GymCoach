@@ -77,7 +77,7 @@ async function onSend(text){
   const t=text.toLowerCase().trim(), i=st.cur.exIdx;
   /* comandi: solo se il messaggio è esattamente quello */
   if(/^annulla( la| l'ultima)? (correzione|modifica)$/.test(t)) return annullaAI()||unFix();
-  if(/^(annulla|cancella)( ultima)?( serie)?$/.test(t)) return annullaAI()||undoSet();
+  if(/^(annulla|cancella)( ultima)?( serie)?$/.test(t)) return lasciaMeta()||annullaAI()||undoSet();
   if(/^(salta|prossimo|successivo|avanti|next)( esercizio)?$/.test(t)) return goEx(i+1);
   if(/^(indietro|precedente)( esercizio)?$/.test(t)) return goEx(i-1);
   if(/^(fine|termina|finito|chiudi)( la)?( sessione| allenamento)?$/.test(t)&&!(isTimeIt(item())&&t==="finito")) return finishSession();
@@ -121,14 +121,21 @@ function rispostaPend(text,t){ const P=st.cur.pending; if(!P) return false; cons
   if(P.need==="reps"&&s.kg==null){ const v=s.reps??s.bare; if(v&&v%1===0&&v<=60){ logSet({...P,reps:v,rir:s.rir??P.rir}); return true; } }
   if(P.need==="kg"&&s.reps==null&&(s.kg??s.bare)!=null){ logSet({...P,kg:s.kg??s.bare,unit:s.unit??null}); return true; }
   return false; }
+/* "25" da solo dopo una serie a 25 kg è il peso della serie dopo, non 25 ripetizioni: vale il peso appena usato o quello consigliato */
+function pesoNoto(v){ const l=setsOf(st.cur.exIdx).filter(x=>x.kg!=null&&x.sec==null).pop(), g=isTimeIt(item())?null:suggested(item()[0]), p=l&&l.reps?coachSet(item(),l).p:null; return [l&&(l.pv!=null?l.pv:valOf(l)),p,l?null:g&&g.v].some(z=>z!=null&&Math.abs(z-v)<0.05); }
+/* serie scritta a metà (manca il RIR o altro): si lascia perdere, senza toccare quelle registrate */
+const aMeta=()=>{ const P=st.cur.pending; return P&&P.need!=="conferma"&&P.kg!=null&&(P.reps!=null||P.need==="reps")?P:null; }, metaTxt=P=>`${wTxt(P.kg,P.unit||prefUnit())}${P.reps!=null?" × "+P.reps:""}`;
+function lasciaMeta(){ const P=aMeta(); if(!P) return false; st.cur.pending=null; st.cur.lineQ=[]; save(); bot(`Tolta <b>${metaTxt(P)}</b>: era a metà, non era ancora registrata. Le serie registrate non cambiano${setsOf(st.cur.exIdx).length?`: ${setsOf(st.cur.exIdx).map((x,j)=>`${j+1}) ${esc(setTxt0(x))}`).join(" · ")}`:""}.`); drawExbar(); drawChips(); return true; }
 /* esegue quello che il lettore ha capito; false = non basta, decide l'LLM */
 function registra(r,text){ const S=r.sets, P=st.cur.pending;
   if(S.length===1){ const s={...S[0]};
     if(s.solo==="rir"||s.kg==null&&s.reps==null&&s.bare==null) return false;      // un RIR da solo senza domanda aperta
-    if(s.bare!=null){ const hi=item()[3]; if(P) return false; if(s.bare%1===0&&s.bare<=hi+8&&s.bare<=60) s.reps=s.bare; else s.kg=s.bare; delete s.bare; }
+    if(s.bare!=null){ const hi=item()[3]; if(P) return false; if(!pesoNoto(s.bare)&&s.bare%1===0&&s.bare<=hi+8&&s.bare<=60) s.reps=s.bare; else s.kg=s.bare; delete s.bare; }
     if(r.drop||st.cur.dropMode) return false;
     if(s.kg!=null&&s.reps!=null&&s.unit==null&&!s.mk){ const ref=refKg(item()[0]); if(ref){ const q=v=>{ const d=Math.min(Math.abs(Math.log(toKg(v,"kg")/ref)),Math.abs(Math.log(toKg(v,"lb")/ref))); return d; }; if(q(s.kg)>1.1&&q(s.reps)<0.4) return false; } }   // "10 40": numeri scambiati?
-    if(P&&P.kg!=null&&P.reps!=null&&s.kg!=null&&s.reps!=null&&!(P.kg===s.kg&&P.reps===s.reps)){ (st.cur.lineQ ||= []).push(s); save(); bot(`Ho letto anche <b>${kgTxt(s.kg)} × ${s.reps}</b>. ${P.need==="rir"?"Prima dimmi il RIR di":"Prima rispondi per la serie"} <b>${wTxt(P.kg,P.unit||prefUnit())} × ${P.reps}</b>.`); drawChips(); return true; }
+    if(P&&P.kg!=null&&P.reps!=null&&s.kg!=null&&s.reps!=null&&!(P.kg===s.kg&&P.reps===s.reps)){
+      if(s.rir!=null||(st.cur.lineQ||[]).some(q=>q.kg===s.kg&&q.reps===s.reps)){ st.cur.pending=null; st.cur.lineQ=[]; ricorda(text); logSet(s); sys(`${metaTxt(P).replace(/<[^>]+>/g,"")} non è registrata: mancava il RIR. Se era vera, riscrivila.`); return true; }   // serie completa, o ripetuta: si registra subito
+      (st.cur.lineQ ||= []).push(s); save(); bot(`Ho letto anche <b>${kgTxt(s.kg)} × ${s.reps}</b>. ${P.need==="rir"?"Prima dimmi il RIR di":"Prima rispondi per la serie"} <b>${wTxt(P.kg,P.unit||prefUnit())} × ${P.reps}</b>.`); drawChips(); return true; }
     if(P&&P.need!=="ai"&&s.kg==null&&s.reps!=null&&P.need==="rir") return false;
     st.cur.pending=null; ricorda(text); logSet(s); return true; }
   const giu=S.every((x,k)=>!k||x.kg<S[k-1].kg), una=r.righe.length===1, rir=S.map(x=>x.rir).filter(x=>x!=null), kw=r.drop||st.cur.dropMode;
@@ -154,17 +161,17 @@ AZIONI (es = numero dell'esercizio, n = numero della serie in quell'esercizio; s
 {"tipo":"sposta","es":2,"n":1,"a_es":1}
 {"tipo":"attrezzo","es":1,"valore":"bilanciere","anche_fatte":false} valore bilanciere o manubri; anche_fatte=true se parla di serie già registrate.
 {"tipo":"carrucola","es":1,"rapporto":2} rapporto 2 = il carico reale è metà del pacco, 1 = senza carrucola. Vale anche per le serie già fatte.
-{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"} maniglia, attacco o impugnatura diversa dalla solita su serie GIÀ registrate (elenco dei numeri n). Senza "serie" vale per le prossime. valore breve in italiano: corda, barra dritta, barra a V, barra EZ, maniglia singola, triangolo, presa neutra… Non è un cambio di esercizio.
+{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"} maniglia, attacco o impugnatura diversa dalla solita su serie GIÀ registrate (elenco dei numeri n). Senza "serie" vale per le prossime. valore breve in italiano: corda, barra dritta, barra a V, barra EZ, maniglia singola, triangolo, presa neutra… Non è un cambio di esercizio. Vale anche per una MACCHINA diversa dalla solita (leva, fulcro, pacco diversi): valore "altra macchina", con due azioni, una per le serie già fatte e una senza "serie" per le prossime.
 {"tipo":"vai","es":3} passa a un esercizio di oggi.
 {"tipo":"cambia_esercizio","nome":"..."} sostituisce quello corrente (macchina occupata, ne fa un altro al suo posto).
 {"tipo":"aggiungi_esercizio","nome":"..."} esercizio in più, non in elenco.
 {"tipo":"recupero","secondi":120}
-{"tipo":"comando","nome":"annulla"} nomi: annulla, ripristina, storico, riepilogo, fine, fatto (giro a tempo completato).
+{"tipo":"comando","nome":"annulla"} se c'è una serie a metà toglie solo quella, altrimenti l'ultima registrata; nomi: annulla, ripristina, storico, riepilogo, fine, fatto (giro a tempo completato).
 REGOLE
 1. Usa solo numeri detti dall'utente o presenti nella seduta. Non inventare e non completare a caso.
 2. Prima capisci se parla di una serie NUOVA o di una GIÀ registrata: "erano", "era", "non 10 ma 12", "sbagliato", "manca", "hai dimenticato" = modifica (o scalino mancante). "I 35 erano kg" = la serie con 35 va in kg.
 3. "E un drop set" dopo due serie registrate separate = unisci: modifica la prima con tutti gli scalini ed elimina la seconda.
-4. Se c'è una serie a metà e il messaggio la completa, manda la serie intera.
+4. Se c'è una serie a metà e il messaggio la completa, manda la serie intera. Se dice che quella a metà è sbagliata o mai fatta, comando annulla; non eliminare serie registrate.
 5. Se nomina un esercizio dell'elenco, usa il suo numero; se non è nell'elenco e fa una serie lì, metti prima cambia_esercizio o aggiungi_esercizio (se quello corrente ha già serie, aggiungi), poi la serie senza es.
 6. Se è una domanda, un commento o una richiesta di consiglio: "azioni":[] e "domanda":true. Un commento con un fatto utile sull'ultima serie può essere anche una modifica con nota.
 7. Se restano due interpretazioni davvero diverse, "azioni":[] e in "chiedi" UNA domanda breve e concreta. Testo senza senso (dettatura casuale): chiedi. Non chiedere quando il senso è chiaro.
@@ -174,6 +181,7 @@ ESEMPI
 "60kg 10 rep 1 rir seated row" con Seated row = es 4 → {"azioni":[{"tipo":"vai","es":4},{"tipo":"serie","es":4,"kg":60,"unita":"kg","rip":10,"rir":1}]}
 "era sul pacco con la carrucola" → {"azioni":[{"tipo":"carrucola","rapporto":2}]}
 "quelle da 20 rep le ho fatte con la barra dritta" con es 5 n1 ×20, n2 ×12, n3 ×20 → {"azioni":[{"tipo":"attacco","es":5,"serie":[1,3],"valore":"barra dritta"}]}
+"la macchina era diversa, il fulcro è più vicino" con es 5 n1 → {"azioni":[{"tipo":"attacco","es":5,"serie":[1],"valore":"altra macchina"},{"tipo":"attacco","es":5,"valore":"altra macchina"}]}
 "il macchinario sembra più pesante del solito" → {"azioni":[],"domanda":true}`;
 const NOTA_FOTO=`\n\nAL MESSAGGIO È ALLEGATA UNA FOTO: guardala per capire a che cosa si riferisce (maniglia o attacco del cavo, attrezzo, macchinario, pacco pesi con il perno, manubri). Le parole dell'utente dicono che cosa fare, la foto completa quello che manca ("fatte con" + foto di una barra = attacco "barra dritta"). Usa numeri letti nella foto solo se si leggono bene. Se la foto non basta, "chiedi" dicendo che cosa vedi. Non rispondere mai che non vedi immagini.`;
 const AZ_TIPI=["serie","attacco","modifica","elimina","sposta","attrezzo","carrucola","vai","cambia_esercizio","aggiungi_esercizio","recupero","comando"];
@@ -191,6 +199,9 @@ function gara(calls,valida,passo,tetto){ return new Promise(ok=>{ const errs=[],
 let codaAI=Promise.resolve();
 let fotoRiprova=null;
 function interpreta(text,img){ const cur=st.cur, es=cur.exIdx, p=codaAI.then(()=>st.cur===cur?interpreta1(text,es,img):null).catch(e=>{ console.log(e); if(st.cur) bot("Qualcosa è andato storto con questo messaggio: "+esc(e.message||e)); }); codaAI=p; return p; }
+/* due concetti che il modello gratuito a volte scambia per commenti */
+const SBAGL=/sbagliat|digitat\w* male|scritt\w* male|errore|non (?:l'?\s*)?ho (?:mai )?(?:fatt|effettuat)|non esiste|non c'è mai stata/i;
+const MACCH=/(?:macchin\w*|attrezzo|macchinario)\b.{0,25}\b(?:divers\w*|nuov[ao]|non (?:è|era) (?:la|lo) (?:stess\w*|solit\w*))|(?:altr[ao]|divers[ao]|nuov[ao])\s+(?:macchin\w*|attrezzo|palestra)/i;
 async function interpreta1(text,es,img){ fotoRiprova=null; const dt=(img?"📷 ":"")+text;
   if(!aiReady()||navigator.onLine===false) return senzaAI(text,aiReady()?"telefono offline":"nessuna chiave AI",img);
   const cur=st.cur, recent=cur.chat.slice(-9,-1).filter(m=>m.who!=="sys").map(m=>(m.who==="user"?"Utente: ":"App: ")+m.text.replace(/<[^>]+>/g," ").replace(/\s+/g," ").slice(0,160)).join("\n");
@@ -203,6 +214,9 @@ async function interpreta1(text,es,img){ fotoRiprova=null; const dt=(img?"📷 "
   if(j.azioni.length){ const no=controlla(j.azioni,text,es); if(no&&no.chiedi){ diario(dt,"chiesto: "+no.chiedi,j,meta); cur.pending={need:"conferma",az:j.azioni,text,es}; save(); bot(no.chiedi); return drawChips(); }
     if(no){ diario(dt,"✗ azione non valida: "+no.err,j,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(`Non ho cambiato niente: ${esc(no.err)}. Dimmi esercizio, serie e valore giusto, per esempio <i>«la serie 2 erano 12 kg»</i>.`); return drawChips(); }
     diario(dt,"ok",j,meta); esegui(j.azioni,text,es); if(j.domanda&&/\?/.test(text)) return askAI(text,img); return; }
+  if(j.domanda&&!/\?/.test(text)){
+    if(aMeta()&&SBAGL.test(text)){ diario(dt,"ok",{azioni:"serie a metà tolta"},meta); return lasciaMeta(); }
+    if(MACCH.test(text)&&!isTimeIt(item())){ const n=setsOf(es).filter(x=>x.sec==null).length, v="altra macchina", az=[...(n?[{tipo:"attacco",es:es+1,serie:setsOf(es).map((_,k)=>k+1),valore:v}]:[]),{tipo:"attacco",es:es+1,valore:v}]; diario(dt,"ok",{azioni:az},meta); esegui(az,text,es); setsOf(es).forEach(x=>{ if(!x.note) x.note=text.replace(/\s+/g," ").slice(0,120); }); save(); return; } }
   if(j.domanda){ diario(dt,"domanda",null,meta); return askAI(text,img); }
   diario(dt,"chiesto: "+j.chiedi,null,meta); if(!cur.pending) cur.pending={need:"ai"}; save(); bot(esc(j.chiedi)); drawChips(); }
 
@@ -235,6 +249,10 @@ function controlla(az,text,es){ const L=curList(), n0=L.length; let nuovi=0; con
       if(a.kg!=null&&!(a.kg>0&&a.kg<=700)||a.rip!=null&&!(a.rip>=1&&a.rip<=60&&a.rip%1===0)||a.rir!=null&&!(a.rir>=0&&a.rir<=10)) return {err:"valori impossibili"};
       if(a.scalini&&(a.scalini.length<2||a.scalini.some(d=>!(d.kg>0&&d.kg<=700&&d.rip>=1&&d.rip<=60&&d.rip%1===0)))) return {err:"drop set incompleto"};
       nt(a.kg); nt(a.rip); if(a.rir) nt(a.rir); (a.scalini||[]).forEach(d=>{ nt(d.kg); nt(d.rip); }); } }
+  /* l'AI vuole togliere una serie registrata ma i numeri detti sono di un'altra: chiedo prima */
+  if(!az.some(a=>/^(modifica|sposta|serie)$/.test(a.tipo))) for(const a of az){ const via=a.tipo==="elimina"?setsOf((a.es||es+1)-1)[a.n-1]:a.tipo==="comando"&&a.nome==="annulla"&&!aMeta()?setsOf(es)[setsOf(es).length-1]:null; if(!via||via.sec!=null) continue;
+    const R=[...text.matchAll(/(\d+)\s*(?:rep|rip|volte|colpi)/gi)].map(m=>+m[1]), N=(text.match(/\d+(?:[.,]\d+)?/g)||[]).map(z=>+z.replace(',','.')), ha=[via.kg,via.v,via.pv,via.reps,via.rir,a.n,...(via.drop||[]).flatMap(d=>[d.kg,d.v,d.reps])], rr=[via.reps,...(via.drop||[]).map(d=>d.reps)];
+    if(R.some(v=>!rr.includes(v))||N.length&&!N.some(v=>ha.some(h=>h!=null&&Math.abs(h-v)<0.05))) return {chiedi:`Vuoi togliere <b>${esc(setTxt0(via))}</b>, che è già registrata?`}; }
   if(az.some(a=>a.tipo==="comando"&&a.nome==="fine")) return {chiedi:"Chiudo la seduta?"};
   if(strani.length) return {chiedi:`Ho capito: <b>${esc(az.map(azTxt).join(" · "))}</b>. Confermi?`};
   return null; }
@@ -271,7 +289,7 @@ function esegui(az,text,es){ const c=st.cur, snap={cur:JSON.stringify({...c,chat
       else if(a.tipo==="aggiungi_esercizio"||setsOf(c.exIdx).length){ addExToSession(id); qui=curList().findIndex(y=>y[0]===id); if(qui<0) qui=c.exIdx; else if(qui!==c.exIdx) goEx(qui); }
       else { swapTo(id); qui=c.exIdx; } }
     else if(a.tipo==="recupero") startTimer(a.secondi);
-    else if(a.tipo==="comando"){ ({annulla:()=>annullaAI()||undoSet(),ripristina:redoSet,storico:()=>showHistoryEx(),riepilogo:()=>sessionLog(),fine:finishSession,fatto:()=>isTimeIt(item())?logTimed():null})[a.nome](); if(st.cur!==c) return; }
+    else if(a.tipo==="comando"){ ({annulla:()=>lasciaMeta()||annullaAI()||undoSet(),ripristina:redoSet,storico:()=>showHistoryEx(),riepilogo:()=>sessionLog(),fine:finishSession,fatto:()=>isTimeIt(item())?logTimed():null})[a.nome](); if(st.cur!==c) return; }
   }
   da.forEach(({k,x,a})=>{ const S=setsOf(k), j=S.indexOf(x); if(j<0) return; S.splice(j,1); toc.add(k); const nm=esc(EX[curList()[k][0]].n);
     if(a.tipo==="elimina") msg.push(`Tolta da ${nm}: ${esc(setTxt0(x))}`); else { const d=a.a_es-1; setsOf(d).push(x); toc.add(d); msg.push(`${esc(setTxt0(x))}: da ${nm} a <b>${esc(EX[curList()[d][0]].n)}</b>`); } });
