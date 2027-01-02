@@ -2,7 +2,7 @@
    Tutti i dati restano nel browser (localStorage) del telefono. */
 
 const LS = "gymcoach_v1";
-const APP_VERSION = "234";
+const APP_VERSION = "235";
 const $ = s => document.querySelector(s);
 
 /* ---------------- stato ---------------- */
@@ -301,6 +301,10 @@ function plan(id,it,curSets){
   if(p){ const eq=win.map(x=>x.sets.filter(y=>Math.abs(y.kg/kg(p)-1)<0.01)).filter(x=>x.length); if(eq.length&&(mode==="ok"||mode==="more"||mode==="few"||mode==="resta")) at=eq.reduce((a,b)=>b[0].reps>a[0].reps?b:a); }
   const cima=win[0].sets.filter(x=>x.kg>=kg(p)*0.995).length>=n&&win[0].sets.every(x=>x.reps>=hi);
   if(mode==="up"&&base!==win[0]&&p&&30*(e/kg(p)-1)<lo-0.5){ p=ref.pv!=null?ref.pv:valOf(ref); mode="more"; }   // la migliore dice di salire, l'insieme no
+  /* ultima seduta: tutte le serie in cima al range allo stesso peso, e la forza di riferimento basta per restare nel range col gradino dopo → si sale, anche con andamento in calo */
+  if(p&&["ok","more","all","resta"].includes(mode)&&!cur.length){ const q=win[0].sets.filter(x=>Math.abs(x.kg/top.kg-1)<0.01), P0=top.pv!=null?top.pv:valOf(top), su=R2(P0+loadStep(id,unitOf(top),P0)), ku=(toKg(su,unitOf(top))-(top.cw||0))/(top.rp||1)*(top.gf||1);
+    const tutteSu=q.length>1&&q.length===win[0].sets.length&&q.every(x=>x.reps>=hi), resto=30*(e/ku-1);
+    if(tutteSu&&resto>=lo){ ref=q.reduce((a,b)=>b.reps>a.reps?b:a); u=unitOf(top); pack=top.pv!=null; p=su; mode="up"; } }
   const step=p?loadStep(id,u,p):0, up=R2(p+step), pct=p&&kg(p)?kg(up)/kg(p)-1:0;
   const need=p&&kg(p)?Math.ceil(30*((1+lo/30)*kg(up)/kg(p)-1)-1e-6):hi, upAt=Math.max(hi,need);   // ripetizioni che servono per restare nel range col peso nuovo
   /* obiettivo per ogni serie: la seconda segue il tuo calo abituale a parità di peso */
@@ -309,6 +313,7 @@ function plan(id,it,curSets){
   const g1 = Math.min(p&&mode!=="few"?capR(p):99, mode==="up"||mode==="down"||mode==="rientro"||mode==="torna" ? clamp(lr(p),Math.min(lo,Math.max(1,lr(p))),hi) : mode==="all" ? hi
     : Math.max(ult.length?Math.min(cima?upAt:hi,ult[0].reps+piu):1, Math.min(cima?upAt:hi, at[0]?at[0].reps+2:99, lr(p)+((bs.rir||0)>=1?0:1))));
   const goals=[Math.max(1,Math.floor(g1+0.01))]; for(let k=1;k<n;k++) goals.push(Math.floor(0.01+Math.min(g1,Math.max(Math.round(g1*Math.pow(ratio,k)),ult[k]?ult[k].reps+piu:0,Math.min(lo,g1)))));
+  if(ult.length&&mode!=="resta"&&!cur.length){ const mx=Math.max(...ult.map(F)); goals.forEach((g,k)=>{ goals[k]=Math.min(g,Math.max(Math.min(lo,g),Math.floor(mx+2)),k?goals[k-1]:99); }); }   // con lo stesso peso, al massimo 2 rep oltre la serie migliore dell'ultima volta
   if(mode==="resta") goals.forEach((g,k)=>{ if(ult[k]) goals[k]=Math.min(g,Math.max(lo,ult[k].reps+2)); if(k) goals[k]=Math.min(goals[k],goals[k-1]); });   // al massimo 2 rep in più di quelle fatte davvero
   /* una serie finita sotto il minimo del range con questo peso: lo dico, e non chiedo più di 2 rep in più (minimo del range) */
   const sotto=p&&["ok","more","few","all"].includes(mode)?ult.findIndex((x,k)=>k>0&&x.reps<lo&&ult[0].reps>=lo):-1;
@@ -317,7 +322,7 @@ function plan(id,it,curSets){
   const lt=x=>wTxt(x,u)+(isBar(ref)?" per lato (bilanciere)":pack?" sul pacco":""), pc=`${Math.round(pct*100)}%`;
   let leva, perche;
   if(mode==="rientro"){ leva="riparti"; perche=`Sono passati ${gap} giorni: riparti un po' più leggero, poi torni su in fretta.`; }
-  else if(mode==="torna"){ leva="peso"; perche=`Il ${dateTxt(base.date)} hai fatto ${wTxt(from.pv!=null?from.pv:valOf(from),unitOf(from))} × ${from.reps}, la migliore delle ultime 3 sedute. ${kg(p)>top.kg*1.005?"L'ultima volta eri più leggero: risali un gradino alla volta.":"Con il peso di oggi punta a più ripetizioni, poi risali."}`; }
+  else if(mode==="torna"){ leva="peso"; perche=`Il ${dateTxt(base.date)} hai fatto ${wTxt(from.pv!=null?from.pv:valOf(from),unitOf(from))} × ${from.reps}, la migliore delle ultime 3 sedute. ${kg(p)>top.kg*1.005?(Math.max(...base.sets.map(x=>x.kg))>top.kg*1.005?"L'ultima volta eri più leggero: risali un gradino alla volta.":`L'ultima volta ${lt(top.pv!=null?top.pv:valOf(top))} × ${top.reps}: sali di un gradino.`):"Con il peso di oggi punta a più ripetizioni, poi risali."}`; }
   else if(mode==="resta"){ leva="ripetizioni"; perche=T.k==="calo"?`Nelle ultime sedute sei in calo: resta sul peso dell'ultima volta, riprendi le ripetizioni e poi sali (regola pratica).`:`L'ultima volta l'ultima serie è scesa sotto le ${lo} rep: resta su questo peso finché tutte le serie sono nel range (regola pratica).`; }
   else if(mode==="up"){ leva="peso"; perche=`Hai chiuso il range (${hi} rep) con ${lt(ref.pv!=null?ref.pv:valOf(ref))}: aumenta il peso, le ripetizioni caleranno ed è normale.`; }
   else if(mode==="down"){ leva="peso"; perche=`Con ${lt(ref.pv!=null?ref.pv:valOf(ref))} non arrivi a ${lo} rep: un gradino in meno e ricostruisci.`; }
@@ -325,13 +330,15 @@ function plan(id,it,curSets){
   else if(upAt>30){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: troppo. Aggiungi ripetizioni fino a 30, oppure usa micro-pesi o una variante più dura.`; }
   else if(pct>0.1){ leva="ripetizioni"; perche=`Il gradino dopo vale +${pc}: prima arriva a ${upAt} rep, così a ${lt(up)} resti nel range.`; }
   else if(mode==="all"){ leva="ripetizioni"; perche=`Una serie è già in cima: porta anche le altre a ${hi}, poi sali.`; }
+  else if(ult.some(x=>x.reps<lo)){ const k=ult.findIndex(x=>x.reps<lo); leva="ripetizioni"; perche=`L'ultima volta la ${k+1}ª serie era a ${ult[k].reps} rep, sotto il minimo di ${lo}: stesso peso, prima porta tutte le serie tra ${lo} e ${hi}.`; }
   else { leva="ripetizioni"; perche=`Sei dentro il range ${lo}–${hi}: aggiungi ripetizioni, il peso sale dopo.`; }
   if(sotto>0) perche=`L'ultima volta la prima serie era nel range, la ${sotto+1}ª è scesa a ${ult[sotto].reps} rep, sotto il minimo di ${lo}: stesso peso finché tutte restano tra ${lo} e ${hi} (regola pratica).`;
+  { const gia=p?win.flatMap(x=>x.sets).filter(x=>Math.abs(x.kg/kg(p)-1)<0.01).map(x=>x.reps):[]; if(mode==="up"&&gia.length&&Math.max(...gia)<lo) perche=`Con ${lt(p)} finora sei arrivato a ${Math.max(...gia)} rep, sotto il minimo di ${lo}. Con ${wTxt(ref.pv!=null?ref.pv:valOf(ref),u)} ne hai fatte ${ref.reps}: riprova, e se resti sotto ${lo} torna lì.`; }
   let avviso=sotto>0?`La ${sotto+1}ª serie è scesa a ${ult[sotto].reps} rep, sotto il minimo di ${lo}: recupera ${it[4]<120?"2 minuti":"1 minuto in più"}; se non basta, falla un gradino più leggera.`:"";
   if(T.k==="calo"&&mode!=="up") avviso=`📉 In calo del ${Math.round(-T.d*100)}% nelle ultime sedute: niente aumenti forzati${causes.length?` · possibile causa: ${causes[0]}`:""}.`;
-  else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${kg(p)>Math.max(...win[0].sets.map(x=>x.kg))*1.005?"cambio leva, un gradino di peso in più":W.n<10?`aggiungi 1 serie (${W.g}: ${kgTxt(W.n)} a settimana)`:"cambia leva, prova una prima serie più pesante e una più leggera con più ripetizioni"}.`;
+  else if(T.k==="stallo"&&mode!=="up") avviso=`➖ Fermo da ${T.R.length} sedute: ${kg(p)>Math.max(...win[0].sets.map(x=>x.kg))*1.005?"cambio leva, un gradino di peso in più":W.n<10&&n<3?`aggiungi 1 serie (${W.g}: ${kgTxt(W.n)} a settimana)`:"se anche oggi le rep non salgono, la volta dopo prova una serie più pesante e una più leggera"}.`;
   if(p&&g1<lo&&mode!=="rientro") avviso=`Sotto il range ${lo}–${hi}, ma il gradino più leggero sarebbe troppo piccolo: recupera ${it[4]<=90?"2 minuti":"1 minuto in più"} e risali fino a ${lo}.${avviso?" "+avviso:""}`;
-  const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rep`, quando=mode==="up"||!p||upAt>30?"":`${lt(up)} quando fai ${upAt} rep in tutte le serie`;
+  const tgt=p?`${lt(p)} × ${goals.join(" · ")}`:`${goals.join(" · ")} rep`, quando=mode==="up"||!p||upAt>hi+5?"":`${lt(up)} quando fai ${upAt} rep in tutte le serie`;
   const k=R2(kg(p));
   return {v:u==="lb"?R2(fromKg(k,"lb")):k,u,kg:k,up:mode==="up",mode,leva,goals,tgt,perche,avviso,quando,T,W,causes,pct,upAt,upTxt:lt(up),gap,ratio,base,win,E3,e,
     txt:`**${tgt}**${quando?` · ${quando}`:""}${avviso?`\n${avviso}`:""}`};

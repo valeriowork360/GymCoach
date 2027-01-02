@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Allenamento</title>
 <meta name="theme-color" content="#0e0f11">
-<meta name="app-version" content="234">
+<meta name="app-version" content="235">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=234">
+<link rel="stylesheet" href="style.css?v=235">
 </head>
 <body>
 <div id="app">
@@ -120,7 +120,7 @@
 /* paracadute all'avvio: distingue "rete lenta" (aspetta, e sparisce da solo) da "errore vero" (propone la riparazione). Ogni caso resta scritto in gc_avvii e va nel backup */
 (function(){
   var t0=Date.now(), stato="", $=function(i){ return document.getElementById(i); };
-  window.gcLog=function(o){ try{ var L=JSON.parse(localStorage.getItem("gc_avvii")||"[]"); o.t=Date.now(); o.v="234"; o.rete=navigator.onLine; o.nuovo=true; L.push(o); localStorage.setItem("gc_avvii",JSON.stringify(L.slice(-30))); }catch(e){} };
+  window.gcLog=function(o){ try{ var L=JSON.parse(localStorage.getItem("gc_avvii")||"[]"); o.t=Date.now(); o.v="235"; o.rete=navigator.onLine; o.nuovo=true; L.push(o); localStorage.setItem("gc_avvii",JSON.stringify(L.slice(-30))); }catch(e){} };
   function show(s,msg){ if(window.__appOk||stato==="errore"||stato===s) return; stato=s; var e=s==="errore", b=$("bootErr");
     $("bootT").textContent=e?"L'app non è partita":"Connessione lenta"; $("bootP").textContent=e?"I tuoi dati sono sul telefono e non vengono toccati.":"Sto ancora caricando: questa schermata sparisce da sola. I tuoi dati non vengono toccati.";
     $("bootFix").textContent=e?"Ripara e ricarica":"Ricarica"; $("bootMsg").textContent=msg?"Dettaglio: "+msg:""; b.hidden=false; b.style.display="flex"; if(e) gcLog({tipo:"errore all'avvio",msg:msg}); }
@@ -144,11 +144,11 @@
   };
 })();
 </script>
-<script src="data.js?v=234"></script>
-<script src="foods_base.js?v=234"></script>
-<script src="studi.js?v=234"></script>
-<script src="chat.js?v=234"></script>
-<script src="salva.js?v=234"></script>
-<script src="app.js?v=234"></script>
+<script src="data.js?v=235"></script>
+<script src="foods_base.js?v=235"></script>
+<script src="studi.js?v=235"></script>
+<script src="chat.js?v=235"></script>
+<script src="salva.js?v=235"></script>
+<script src="app.js?v=235"></script>
 </body>
 </html>
